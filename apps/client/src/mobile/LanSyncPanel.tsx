@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SyncButton } from "../SyncButton";
+import { feedbackMessage } from "../feedback-message";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
-import {
-  mobileStorage,
-  mobileDatabaseName,
-} from "../mobile-storage";
+import { mobileStorage, mobileDatabaseName } from "../mobile-storage";
 import {
   WorkspaceRejectedError,
   type EntityCommand,
@@ -35,15 +35,14 @@ const accountRequest = async (options: {
 type State = Awaited<ReturnType<typeof mobileStorage.entityState>>;
 export function LanSyncPanel({
   refresh,
-  visible,
+  buttonSlot,
 }: {
   refresh: () => Promise<void>;
-  visible: boolean;
+  buttonSlot: HTMLDivElement | null;
 }) {
-  const [message, setMessage] = useState("正在检查局域网配对"),
-    [state, setState] = useState<State | null>(null),
-    [expanded, setExpanded] = useState(false);
-  const busy = useRef(false),
+  const [message, setMessage] = useState(""),
+    [state, setState] = useState<State | null>(null);
+  const running = useRef<Promise<string> | null>(null),
     refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const resolution = useRef<Parameters<
@@ -119,44 +118,43 @@ export function LanSyncPanel({
     }
     throw Error("同步积压较多，将继续读取");
   }
-  async function sync() {
-    if (!Capacitor.isNativePlatform()) {
-      setMessage("浏览器预览模式（同步在 Android 应用中自动运行）");
-      return;
-    }
-    if (busy.current || document.visibilityState === "hidden") return;
-    busy.current = true;
+  async function runSync(manual: boolean) {
+    let refreshNeeded = manual;
     try {
+      if (!Capacitor.isNativePlatform()) return "已刷新本机预览数据";
       const config = await native.status();
       if (config.databaseName !== (await mobileDatabaseName())) {
-        setMessage("账号已切换，正在重新打开工作空间");
-        return;
+        return "账号已切换，请重新打开工作空间";
       }
       if (!config.configured) {
-        setMessage("局域网未配对");
-        return;
+        return "尚未连接同步账号";
       }
       await mobileStorage.lanBind({ ...config, workspaceId: "local" });
       let current = await mobileStorage.entityState();
       setState(current);
       if (!current.active) {
-        setMessage("当前工作空间未接入同步");
-        return;
+        return "当前工作空间未接入同步";
       }
-      setMessage("正在同步工作空间");
+      // Pulls commit page by page. Show committed pages even if a later upload fails.
+      refreshNeeded = true;
       await pull();
-      for (let i = 0; i < 10; i++) {
+      let recoveredGeneration = false;
+      // A manual pass also drains offline edits spanning more than ten projects.
+      for (let i = 0; manual || i < 10; i++) {
         const command = await mobileStorage.entityPrepare();
         if (!command) break;
+        const generation = (await mobileStorage.entityState()).generation;
         const r = await accountRequest({
           method: "POST",
-          path: `/v1/entities/commands?generation=${(await mobileStorage.entityState()).generation}`,
+          path: `/v1/entities/commands?generation=${generation}`,
           body: command,
         });
         if (r.status === 409) {
           const code = (r.body as { error?: string }).error ?? "CONFLICT";
           if (code === "GENERATION_CHANGED") {
+            if (recoveredGeneration) throw Error("服务持续变化，请稍后重试");
             await snapshot();
+            recoveredGeneration = true;
             continue;
           }
           await mobileStorage.entityReject(
@@ -166,28 +164,41 @@ export function LanSyncPanel({
           throw Error("远端内容或关联已变化，已保留本机内容，请处理冲突后重试");
         }
         if (r.status !== 200) throw Error(`服务返回 ${r.status}`);
-        await mobileStorage.entityAck(
-          command,
-          (r.body as { entities: WorkspaceEntity[] }).entities,
-        );
+        const receipt = r.body as {
+          entities: WorkspaceEntity[];
+          generation: string;
+        };
+        if (receipt.generation !== generation)
+          throw Error("服务已变化，请重新同步");
+        await mobileStorage.entityAck(command, receipt.entities);
       }
       await pull();
       current = await mobileStorage.entityState();
       setState(current);
-      setMessage(
-        current.rejected
-          ? "有一批内容未通过关联校验，请展开同步面板修复"
-          : current.conflicts.length
-            ? `${current.conflicts.length} 批内容冲突待处理`
-            : "工作空间自动同步已运行",
-      );
-      await refreshRef.current();
+      return current.rejected
+        ? "有一批修改需要修复"
+        : current.conflicts.length
+          ? `已刷新，${current.conflicts.length} 批修改有冲突`
+          : "同步完成";
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "同步失败，稍后自动重试");
       setState(await mobileStorage.entityState().catch(() => null));
+      return feedbackMessage(e);
     } finally {
-      busy.current = false;
+      if (refreshNeeded) await refreshRef.current();
     }
+  }
+  function sync(manual = false): Promise<string> {
+    if (!manual && (running.current || document.visibilityState === "hidden"))
+      return running.current ?? Promise.resolve("");
+    const next = (running.current ?? Promise.resolve())
+      .then(() => runSync(manual))
+      .catch(feedbackMessage);
+    running.current = next;
+    void next.then((result) => {
+      setMessage(result);
+      if (running.current === next) running.current = null;
+    });
+    return next;
   }
   useEffect(() => {
     void sync();
@@ -213,7 +224,7 @@ export function LanSyncPanel({
       await mobileStorage.entityResolve(...args);
       resolution.current = null;
       setPending(false);
-      await sync();
+      await sync(true);
     } catch (e) {
       setMessage(String(e));
       if (
@@ -287,97 +298,89 @@ export function LanSyncPanel({
       repairPending.current = null;
       repairBase.current = null;
       setRepairDraft("");
-      await sync();
+      await sync(true);
     } catch (e) {
       setMessage(String(e));
       if (e instanceof WorkspaceRejectedError) repairPending.current = null;
     }
   }
-  if (!visible) return null;
   return (
-    <aside className="pm-lan-sync">
-      <button
-        data-testid="lan-sync-status"
-        onClick={() => setExpanded(!expanded)}
-      >
-        {message}
-      </button>
-      <button data-testid="lan-sync-now" onClick={() => void sync()}>
-        同步
-      </button>
-      {pending && <button onClick={() => void retry()}>重试冲突处理</button>}
-      {expanded && (
-        <div>
-          {state?.rejected && (
-            <div>
-              <p>
-                关联校验失败，本机数据已保留。可返回相应页面修改，或在下面修复这一批内容；不得更改编号和类型。
-              </p>
-              <textarea
-                aria-label="修复同步内容"
-                value={repairDraft || String(state.rejected.payload)}
-                onChange={(e) => {
-                  repairBase.current ??= state.rejectedLocal;
-                  setRepairDraft(e.target.value);
-                }}
-              />
-              <button onClick={() => void repair()}>保存修复并重试</button>
-            </div>
+    <>
+      {buttonSlot &&
+        createPortal(
+          <SyncButton mobile sync={() => sync(true)} status={message} />,
+          buttonSlot,
+        )}
+      {(state?.rejected || !!state?.conflicts.length || pending) && (
+        <details className="pm-lan-sync">
+          <summary>处理同步冲突</summary>
+          {message && <p role="status">{message}</p>}
+          {pending && (
+            <button onClick={() => void retry()}>重试冲突处理</button>
           )}
-          <p>
-            自动同步任务、项目、安排、收件箱及其他工作空间内容。
-          </p>
-          <p>
-            最近成功：
-            {state?.lastSuccess
-              ? new Date(state.lastSuccess).toLocaleString()
-              : "尚未同步"}
-          </p>
-          {state?.conflicts.map((c) => (
-            <div key={c.operationId} data-testid="entity-sync-conflict">
-              <p>{c.batch.entities.length} 项关联内容存在冲突</p>
-              <p>本机版本</p>
-              <pre>{JSON.stringify(c.local, null, 2)}</pre>
-              <p>远端版本</p>
-              <pre>
-                {JSON.stringify(
-                  c.batch.entities.map((e) => ({
-                    kind: e.kind,
-                    data: e.data,
-                    deleted: e.deleted,
-                  })),
-                  null,
-                  2,
-                )}
-              </pre>
-              <button onClick={() => resolve(c, true)}>保留本机版本</button>
-              <button onClick={() => resolve(c, false)}>采用服务端</button>
-              <details>
-                <summary>逐项编辑合并内容</summary>
+          <div>
+            {state?.rejected && (
+              <div>
                 <p>
-                  编辑 data 与 deleted
-                  保留双方需要的字段；条目编号、类型及创建时间保持不变。
+                  关联校验失败，本机数据已保留。可返回相应页面修改，或在下面修复这一批内容；不得更改编号和类型。
                 </p>
                 <textarea
-                  aria-label="合并冲突内容"
-                  value={
-                    mergeDrafts[c.operationId] ??
-                    JSON.stringify(c.batch.entities, null, 2)
-                  }
+                  aria-label="修复同步内容"
+                  value={repairDraft || String(state.rejected.payload)}
                   onChange={(e) => {
-                    mergeBases.current[c.operationId] ??= c.expected;
-                    setMergeDrafts({
-                      ...mergeDrafts,
-                      [c.operationId]: e.target.value,
-                    });
+                    repairBase.current ??= state.rejectedLocal;
+                    setRepairDraft(e.target.value);
                   }}
                 />
-                <button onClick={() => mergeConflict(c)}>保存合并版本</button>
-              </details>
-            </div>
-          ))}
-        </div>
+                <button onClick={() => void repair()}>保存修复并重试</button>
+              </div>
+            )}
+            {state?.conflicts.map((c) => (
+              <div key={c.operationId} data-testid="entity-sync-conflict">
+                <p>{c.batch.entities.length} 项关联内容存在冲突</p>
+                <p>本机版本</p>
+                <pre>{JSON.stringify(c.local, null, 2)}</pre>
+                <p>远端版本</p>
+                <pre>
+                  {JSON.stringify(
+                    c.batch.entities.map((e) => ({
+                      kind: e.kind,
+                      data: e.data,
+                      deleted: e.deleted,
+                    })),
+                    null,
+                    2,
+                  )}
+                </pre>
+                <button onClick={() => resolve(c, true)}>保留本机版本</button>
+                <button onClick={() => resolve(c, false)}>采用服务端</button>
+                <details>
+                  <summary>逐项编辑合并内容</summary>
+                  <p>
+                    编辑 data 与 deleted
+                    保留双方需要的字段；条目编号、类型及创建时间保持不变。
+                  </p>
+                  <textarea
+                    aria-label="合并冲突内容"
+                    value={
+                      mergeDrafts[c.operationId] ??
+                      JSON.stringify(c.batch.entities, null, 2)
+                    }
+                    onChange={(e) => {
+                      mergeBases.current[c.operationId] ??= c.expected;
+                      setMergeDrafts({
+                        ...mergeDrafts,
+                        [c.operationId]: e.target.value,
+                      });
+                    }}
+                  />
+                  <button onClick={() => mergeConflict(c)}>保存合并版本</button>
+                </details>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
-    </aside>
+    </>
   );
 }

@@ -23,6 +23,7 @@ import "./redesign.css";
 import "./game.css";
 import "./xiuxian.css";
 import "./pomodoro.css";
+import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { initializeTheme } from "./theme-preferences";
 
 const root = document.getElementById("root");
@@ -32,21 +33,21 @@ const MobileApp = lazy(() =>
     default: module.MobileApp,
   })),
 );
-void initializeTheme().then(() =>
-  createRoot(root).render(
-    <StrictMode>
-      {isTauri() ? (
-        <div className="desktop-shell">
-          <TitleBar />
-          <App />
-        </div>
-      ) : isMobileSurface() ? (
-        <Suspense fallback={<p role="status">正在打开本机工作空间…</p>}>
-          <MobileApp />
-        </Suspense>
-      ) : (
+initializeTheme();
+createRoot(root).render(
+  <StrictMode>
+    {isTauri() ? (
+      <div className="desktop-shell">
+        <TitleBar />
+        <DesktopUpdateNotice />
         <App />
-      )}
-    </StrictMode>,
-  ),
+      </div>
+    ) : isMobileSurface() ? (
+      <Suspense fallback={<p role="status">正在打开本机工作空间…</p>}>
+        <MobileApp />
+      </Suspense>
+    ) : (
+      <App />
+    )}
+  </StrictMode>,
 );

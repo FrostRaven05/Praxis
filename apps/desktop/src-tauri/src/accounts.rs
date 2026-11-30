@@ -293,21 +293,6 @@ fn same_host(base: &str, url: &str) -> Result<String, String> {
     }
     Ok(target.to_string())
 }
-fn open_download(url: &str) -> Result<(), String> {
-    let mut command = if cfg!(windows) {
-        let mut command = std::process::Command::new("rundll32");
-        command.args(["url.dll,FileProtocolHandler", url]);
-        command
-    } else {
-        let mut command = std::process::Command::new("xdg-open");
-        command.arg(url);
-        command
-    };
-    command
-        .spawn()
-        .map(|_| ())
-        .map_err(|_| "无法打开下载页面。".into())
-}
 #[tauri::command]
 pub async fn account_change_password(
     mut change: PasswordChange,
@@ -363,13 +348,10 @@ pub async fn account_change_password(
 #[tauri::command]
 pub async fn app_release_check(
     app: tauri::AppHandle,
-    accounts: State<'_, Accounts>,
 ) -> Result<serde_json::Value, String> {
-    let _guard = accounts.lock.lock().await;
     let current = app.package_info().version.to_string();
-    let (base, ca_pem) = endpoint(&accounts)?;
-    let response = client(&ca_pem)?
-        .get(format!("{base}/app/release"))
+    let response = client("")?
+        .get(format!("{DEFAULT_ACCOUNT_BASE_URL}/app/release"))
         .send()
         .await
         .map_err(|_| "暂时无法检查更新。")?;
@@ -405,11 +387,49 @@ pub async fn app_release_check(
     }))
 }
 #[tauri::command]
-pub async fn app_release_open(accounts: State<'_, Accounts>, url: String) -> Result<(), String> {
-    let _guard = accounts.lock.lock().await;
-    let (base, _) = endpoint(&accounts)?;
-    let target = same_host(&base, &url)?;
-    open_download(&target)
+pub async fn app_release_open(app: tauri::AppHandle, url: String, install: bool) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    use tauri::Manager;
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = LOCK.lock().await;
+    let info = app_release_check(app.clone()).await?;
+    let release = &info["release"];
+    let version = release["version"].as_str().ok_or("暂无可用更新。")?;
+    let parse = |v: &str| v.split('.').map(str::parse::<u32>).collect::<Result<Vec<_>,_>>();
+    if parse(version).map_err(|_| "版本无效")? <= parse(&app.package_info().version.to_string()).map_err(|_| "版本无效")?
+        || release["windows"]["url"].as_str() != Some(url.as_str()) {
+        return Err("更新信息已变化，请重新检查。".into());
+    }
+    let target = same_host(DEFAULT_ACCOUNT_BASE_URL, &url)?;
+    let hash = release["windows"]["sha256"].as_str().ok_or("缺少安装包校验信息。")?;
+    let dir = app.path().app_cache_dir().map_err(|_| "无法访问缓存")?.join("updates");
+    std::fs::create_dir_all(&dir).map_err(|_| "无法创建更新缓存")?;
+    let path = dir.join(format!("Praxis-{version}-{hash}.exe"));
+    let valid = std::fs::File::open(&path).ok().is_some_and(|mut file| {
+        let mut digest = Sha256::new();
+        std::io::copy(&mut file, &mut digest).is_ok() && format!("{:x}", digest.finalize()).eq_ignore_ascii_case(hash)
+    });
+    if !valid {
+        let mut response = client("")?.get(target).timeout(std::time::Duration::from_secs(600))
+            .send().await.and_then(|r| r.error_for_status()).map_err(|_| "安装包下载失败，请重试。")?;
+        let mut file = tempfile::NamedTempFile::new_in(&dir).map_err(|_| "无法写入缓存")?;
+        let mut digest = Sha256::new();
+        let mut size = 0usize;
+        while let Some(chunk) = response.chunk().await.map_err(|_| "下载中断，请重试。")? {
+            size += chunk.len();
+            if size > 512 * 1024 * 1024 { return Err("安装包过大".into()); }
+            digest.update(&chunk);
+            file.write_all(&chunk).map_err(|_| "保存安装包失败")?;
+        }
+        if !format!("{:x}",digest.finalize()).eq_ignore_ascii_case(hash) { return Err("安装包校验失败。".into()); }
+        file.persist(&path).map_err(|_| "无法保存更新")?;
+    }
+    if install {
+        std::process::Command::new(path).args(["/UPDATE", "/P", "/R"]).spawn().map_err(|_| "无法启动安装程序。")?;
+        app.exit(0);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

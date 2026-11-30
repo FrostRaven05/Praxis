@@ -10,6 +10,7 @@ export function AppUpdate() {
   const [current, setCurrent] = useState("");
   const [text, setText] = useState("正在检查更新…");
   const [url, setUrl] = useState<string | null>(null);
+  const [hash, setHash] = useState("");
   const [busy, setBusy] = useState(false);
   async function check() {
     if (busy) return;
@@ -22,6 +23,7 @@ export function AppUpdate() {
         result.release,
         releasePlatform(),
       );
+      setHash(result.release?.[releasePlatform()]?.sha256 ?? "");
       setCurrent(result.current);
       setText(next.text);
       setUrl(next.url);
@@ -41,7 +43,7 @@ export function AppUpdate() {
     <>
       <h3 className="settings-group-title">软件更新</h3>
       <p className="settings-update-note">
-        发现新版本后打开下载页面。安装由你确认，不会在使用中替换当前程序。
+        在应用内下载更新，校验完成后启动系统安装程序。
       </p>
       <div className="settings-rows">
         <div className="settings-row">
@@ -56,17 +58,22 @@ export function AppUpdate() {
                 type="button"
                 className="settings-row-button"
                 disabled={busy}
-                onClick={() =>
-                  void openAppRelease(url).catch((error) =>
+                onClick={async () => {
+                  setBusy(true);
+                  setText("正在准备安装包…");
+                  try {
+                    await openAppRelease(url, hash);
+                    setText("请在系统安装窗口中确认更新。");
+                  } catch (error) {
                     setText(
-                      error instanceof Error
-                        ? error.message
-                        : "无法打开下载页面。",
-                    ),
-                  )
-                }
+                      error instanceof Error ? error.message : String(error),
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
               >
-                下载新版本
+                安装更新
               </button>
             )}
             <button
@@ -75,7 +82,7 @@ export function AppUpdate() {
               disabled={busy}
               onClick={() => void check()}
             >
-              {busy ? "正在检查…" : "检查更新"}
+              检查更新
             </button>
           </span>
         </div>

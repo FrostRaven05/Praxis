@@ -186,6 +186,7 @@ export function MobileApp() {
 
   const saving = useRef(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const [syncSlot, setSyncSlot] = useState<HTMLDivElement | null>(null);
   const pending = useRef<WorkspaceCommand | null>(null);
   const initializedDate = useRef(false),
     lastToday = useRef("");
@@ -244,13 +245,18 @@ export function MobileApp() {
   }, []);
 
   async function refresh(background = false, reportFailure = false) {
-    if (background && draftActive.current) return;
+    const deferForDraft = () => {
+      if (!background || !draftActive.current) return false;
+      window.dispatchEvent(new Event("praxis-lan-sync"));
+      return true;
+    };
+    if (deferForDraft()) return;
     const sequence = ++refreshSequence.current;
     try {
       const next = await mobileStorage.workspaceSnapshot();
       if (
         sequence !== refreshSequence.current ||
-        (background && draftActive.current)
+        deferForDraft()
       )
         return;
       const zone = String(
@@ -1035,40 +1041,43 @@ export function MobileApp() {
       )}
       <header className="pm-header">
         <div className={isDailySection ? "pm-top pm-top-daily" : "pm-top"}>
-          {section === "projects" && projectFilter ? (
-            <button
-              type="button"
-              aria-label="返回项目列表"
-              className="pm-icon"
-              disabled={busy || childBusy || Boolean(pending.current)}
-              onClick={() => {
-                if (canNavigate()) setProjectFilter("");
-              }}
-            >
-              <MobileNavIcon name="back" />
-            </button>
-          ) : (
-            <button
-              ref={menuButton}
-              type="button"
-              aria-label="打开菜单"
-              aria-expanded={menu}
-              disabled={
-                loading ||
-                busy ||
-                !!pending.current ||
-                !!editing ||
-                childBusy ||
-                !!organizing
-              }
-              className="pm-icon"
-              onClick={() => {
-                if (menu || canNavigate()) setMenu(!menu);
-              }}
-            >
-              ☰
-            </button>
-          )}
+          <div className="pm-top-leading">
+            {section === "projects" && projectFilter ? (
+              <button
+                type="button"
+                aria-label="返回项目列表"
+                className="pm-icon"
+                disabled={busy || childBusy || Boolean(pending.current)}
+                onClick={() => {
+                  if (canNavigate()) setProjectFilter("");
+                }}
+              >
+                <MobileNavIcon name="back" />
+              </button>
+            ) : (
+              <button
+                ref={menuButton}
+                type="button"
+                aria-label="打开菜单"
+                aria-expanded={menu}
+                disabled={
+                  loading ||
+                  busy ||
+                  !!pending.current ||
+                  !!editing ||
+                  childBusy ||
+                  !!organizing
+                }
+                className="pm-icon"
+                onClick={() => {
+                  if (menu || canNavigate()) setMenu(!menu);
+                }}
+              >
+                ☰
+              </button>
+            )}
+            <div ref={setSyncSlot} />
+          </div>
           <div className="pm-top-title">
             <span className="pm-brand-chip">
               <span className="pm-brand-mark">P</span>Praxis
@@ -1176,6 +1185,7 @@ export function MobileApp() {
           </div>
         )}
       </header>
+      <LanSyncPanel refresh={() => refresh(true, true)} buttonSlot={syncSlot} />
       {menu && (
         <MobileDrawer
           triggerRef={menuButton}
@@ -1709,10 +1719,6 @@ export function MobileApp() {
             )}
           </>
         )}
-        <LanSyncPanel
-          refresh={() => refresh(true)}
-          visible={false}
-        />
       </main>
 
       {["todos", "tasks", "calendar", "projects"].includes(section) &&

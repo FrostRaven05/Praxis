@@ -1,8 +1,7 @@
 import { feedbackMessage } from "./feedback-message";
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "./native-recovery";
-import { TaskPanelIcon } from "./TaskPanelIcon";
-import "./lan-sync.css";
+import { SyncButton } from "./SyncButton";
 type Status = {
   state?: string;
   message?: string;
@@ -10,7 +9,10 @@ type Status = {
   entityConflicts?: number;
   entityPending?: number;
   entityCursor?: number;
+  generation?: string | null;
 };
+const dataRevision = (s: Status) =>
+  `${s.generation ?? ""}:${s.entityCursor ?? 0}`;
 export type SyncedEntity = {
   id: string;
   kind: string;
@@ -78,6 +80,8 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
   const [mergeDraft, setMergeDraft] = useState<Record<string, string>>({});
   const [mergeTokens, setMergeTokens] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLButtonElement>(null);
+  const manualRevision = useRef(0);
+  const lastRevision = useRef("");
   function close() {
     setOpen(false);
     trigger.current?.focus();
@@ -85,25 +89,37 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
   useEffect(() => {
     if (!isTauri()) return;
     let active = true;
-    let last: string | undefined;
+    let polling = false;
     const poll = async () => {
+      if (polling) return;
+      polling = true;
+      const revisionAtStart = manualRevision.current;
       try {
         const s = await invoke<Status>("lan_sync_status");
-        const c = await invoke<Conflict[]>("lan_entity_conflicts");
-        if (!active) return;
+        if (!active || revisionAtStart !== manualRevision.current) return;
         setStatus(s);
-        setConflicts(c);
-        const revision = `${s.entityCursor ?? 0}:${s.lastSuccess ?? ""}`;
-        if (s.lastSuccess && revision !== last) {
-          last = revision;
+        const revision = dataRevision(s);
+        if (s.lastSuccess && revision !== lastRevision.current) {
+          lastRevision.current = revision;
           onRefresh();
         }
+        if (!s.entityConflicts) {
+          setConflicts([]);
+          setOpen(false);
+        } else if (open) {
+          const c = await invoke<Conflict[]>("lan_entity_conflicts");
+          if (active && revisionAtStart === manualRevision.current)
+            setConflicts(c);
+        }
       } catch {
-        if (active)
-          setStatus({
+        if (active && revisionAtStart === manualRevision.current)
+          setStatus((previous) => ({
+            ...previous,
             state: "offline",
             message: "同步状态暂不可用，本机操作不受影响",
-          });
+          }));
+      } finally {
+        polling = false;
       }
     };
     void poll();
@@ -112,7 +128,22 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
       active = false;
       clearInterval(timer);
     };
-  }, [onRefresh]);
+  }, [onRefresh, open]);
+  async function syncNow() {
+    try {
+      const s = await invoke<Status>("lan_sync_now");
+      ++manualRevision.current;
+      setStatus(s);
+      lastRevision.current = dataRevision(s);
+      if (s.state !== "online")
+        return feedbackMessage(s.message ?? "同步服务暂不可用，请重试。");
+      if (s.entityConflicts) return `已刷新，${s.entityConflicts} 批修改有冲突`;
+      if (s.entityPending) return `已刷新，${s.entityPending} 批修改待上传`;
+      return "同步完成";
+    } finally {
+      onRefresh();
+    }
+  }
   async function submit(command: Resolution) {
     if (busy) return;
     setBusy(true);
@@ -182,51 +213,30 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
   const pendingCount = status.entityPending ?? 0;
   const conflictCount = status.entityConflicts ?? 0;
   const statusLabel = `同步：${stateLabel}；待上传 ${pendingCount}；冲突 ${conflictCount}`;
-  // The detail view only exists to resolve conflicts; otherwise the icon is a
-  // plain status indicator and never opens a popup.
   const hasConflicts = conflictCount > 0 || conflicts.length > 0;
   const iconState = hasConflicts ? "conflict" : (status.state ?? "offline");
-  const iconContent = (
-    <>
-      <TaskPanelIcon name="sync" />
-      <span className="lan-sync-indicator" aria-hidden="true" />
-    </>
-  );
   return (
     <aside className="lan-sync" aria-label="局域网同步">
-      {hasConflicts ? (
+      <SyncButton sync={syncNow} status={statusLabel} state={iconState} />
+      {hasConflicts && (
         <button
-          data-testid="lan-sync-status"
+          type="button"
           ref={trigger}
-          className="lan-sync-icon"
-          data-state={iconState}
-          title={`${statusLabel}，点击处理冲突`}
-          aria-label={statusLabel}
+          className="lan-sync-repair"
           aria-haspopup="dialog"
           aria-controls="lan-sync-detail"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
         >
-          {iconContent}
+          处理冲突
         </button>
-      ) : (
-        <span
-          data-testid="lan-sync-status"
-          className="lan-sync-icon"
-          role="img"
-          data-state={iconState}
-          title={statusLabel}
-          aria-label={statusLabel}
-        >
-          {iconContent}
-        </span>
       )}
       {open && hasConflicts && (
         <section
           id="lan-sync-detail"
           className="lan-sync-detail"
           role="dialog"
-          aria-label="工作空间同步"
+          aria-label="处理同步冲突"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();
@@ -235,21 +245,9 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
           }}
         >
           <button className="lan-sync-close" autoFocus onClick={close}>
-            关闭同步详情
+            关闭
           </button>
-          <h2>工作空间同步</h2>
-          <p role="status">
-            {stateLabel} · 待上传 {pendingCount} · 冲突 {conflictCount}
-          </p>
-          <p>
-            任务、项目、安排、记录、习惯等内容自动同步。修改先保存在本机，连接恢复后继续上传。
-          </p>
-          <p>
-            最近成功：
-            {status.lastSuccess
-              ? new Date(status.lastSuccess).toLocaleString()
-              : "尚未同步"}
-          </p>
+          <h2>处理同步冲突</h2>
           {status.message && <p role="status">{status.message}</p>}
           {error && <p role="alert">{feedbackMessage(error)}</p>}
           {pending && (

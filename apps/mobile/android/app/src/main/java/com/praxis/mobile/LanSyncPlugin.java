@@ -120,12 +120,12 @@ import javax.net.ssl.*;
   @PluginMethod public void appReleaseCheck(PluginCall call){ executor.execute(()->{
     HttpsURLConnection connection=null;
     try {
-      JSONObject current=config();
-      String base=current!=null&&current.has("baseUrl")?current.getString("baseUrl"):"https://todo.frostraven05.com";
+
+      String base="https://todo.frostraven05.com";
       String version="0.1.0";
       try { version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName; } catch(Exception ignored){}
       connection=(HttpsURLConnection)new URL(base+"/app/release").openConnection();
-      trust(connection,current==null?"":current.optString("caPem",""));
+
       connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setRequestMethod("GET");
       int code=connection.getResponseCode();
       JSObject result=new JSObject(); result.put("current",version==null?"0.1.0":version);
@@ -136,19 +136,76 @@ import javax.net.ssl.*;
     } catch(Exception e){call.reject("暂时无法检查更新。");}
     finally {if(connection!=null)connection.disconnect();}
   }); }
-  @PluginMethod public void appReleaseOpen(PluginCall call){ executor.execute(()->{
-    try {
-      String url=call.getString("url","");
-      JSONObject current=config();
-      String base=current!=null&&current.has("baseUrl")?current.getString("baseUrl"):"https://todo.frostraven05.com";
-      URL target=new URL(url), origin=new URL(base);
-      if(!"https".equals(target.getProtocol())||target.getUserInfo()!=null||!target.getHost().equals(origin.getHost()))throw new Exception("url");
-      Intent view=new Intent(Intent.ACTION_VIEW,Uri.parse(target.toString()));
-      view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-      getContext().startActivity(view);
-      call.resolve();
-    } catch(Exception e){call.reject("无法打开下载页面。");}
-  }); }
+  private final java.util.concurrent.ExecutorService updates = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+  @PluginMethod public void appReleaseOpen(PluginCall call) {
+    updates.execute(() -> {
+      HttpsURLConnection link = null;
+      File partial = null;
+      try {
+        URL target = new URL(call.getString("url", ""));
+        String hash = call.getString("sha256", "");
+        if (!"https".equals(target.getProtocol()) || !"todo.frostraven05.com".equals(target.getHost())
+            || target.getUserInfo() != null || (target.getPort() != -1 && target.getPort() != 443)
+            || !target.getPath().matches("/releases/([0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6})/Praxis-\\1-android\\.apk")
+            || !hash.matches("[a-fA-F0-9]{64}")) throw new IOException();
+        File dir = new File(getContext().getCacheDir(), "updates");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException();
+        File apk = new File(dir, hash + ".apk");
+        if (!apk.isFile() || !apkDigest(apk).equalsIgnoreCase(hash)) {
+          partial = File.createTempFile("download-", ".tmp", dir);
+          link = (HttpsURLConnection)target.openConnection();
+          link.setInstanceFollowRedirects(false);
+          link.setConnectTimeout(15000);
+          link.setReadTimeout(30000);
+          if (link.getResponseCode() != 200) throw new IOException();
+          try (InputStream in = link.getInputStream(); OutputStream out = new FileOutputStream(partial)) {
+            byte[] buffer = new byte[65536];
+            long total = 0;
+            int n;
+            while ((n = in.read(buffer)) != -1) {
+              total += n;
+              if (total > 512L*1024*1024) throw new IOException();
+              out.write(buffer, 0, n);
+            }
+          }
+          if (!apkDigest(partial).equalsIgnoreCase(hash)) { call.reject("安装包校验失败，请重试。"); return; }
+          if (!partial.renameTo(apk)) throw new IOException();
+        }
+        android.content.pm.PackageManager pm = getContext().getPackageManager();
+        android.content.pm.PackageInfo info = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (info == null || !getContext().getPackageName().equals(info.packageName)
+            || info.versionCode <= pm.getPackageInfo(info.packageName, 0).versionCode) {
+          call.reject("安装包与当前应用或版本不匹配。"); return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
+          Intent settings = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+              Uri.parse("package:" + getContext().getPackageName()));
+          settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+          getContext().startActivity(settings);
+          call.reject("更新已下载。允许安装后，返回点“安装更新”。"); return;
+        }
+        Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName()+".fileprovider", apk);
+        Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive");
+        view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(view);
+        call.resolve();
+      } catch (Exception e) { call.reject("更新失败，请检查网络和存储空间后重试。"); }
+      finally { if (link != null) link.disconnect(); if (partial != null) partial.delete(); }
+    });
+  }
+
+  private String apkDigest(File file) throws Exception {
+    java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+    try (InputStream in = new FileInputStream(file)) {
+      byte[] buffer = new byte[65536];
+      int n;
+      while ((n = in.read(buffer)) != -1) digest.update(buffer, 0, n);
+    }
+    StringBuilder hex = new StringBuilder();
+    for (byte b : digest.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
+    return hex.toString();
+  }
   private SecretKey key() throws Exception {
     KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
     ks.load(null);

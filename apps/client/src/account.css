@@ -71,10 +71,10 @@
   flex-shrink: 0;
   width: 36px;
   height: 36px;
-  border: 1px solid color-mix(in srgb, var(--primary-text) 16%, transparent);
-  border-radius: 10px;
-  background: var(--selected);
-  color: var(--primary-text);
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #a289d2, #70509f);
+  color: white;
   font-size: 16px;
   font-weight: 600;
 }
@@ -869,3 +869,7 @@ button.settings-row:hover:not(:disabled) {
 .settings-shell.is-account-only .account-panel .sidebar-account {
   padding: 0;
 }
+.sidebar-userbar .sidebar-account .account-button-arrow,
+.sidebar-userbar .sidebar-account .account-button-text small { display: none; }
+
+.update-notice { position: fixed; right: 16px; bottom: 16px; z-index: 100; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text-primary); box-shadow: 0 4px 18px #0002; }

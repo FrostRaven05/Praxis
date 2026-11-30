@@ -68,7 +68,7 @@ const server = await createServer({
       },
       load(id) {
         if (id === capId)
-          return `export const Capacitor={isNativePlatform:()=>window.__todoFixture?.mode==='mobile',getPlatform:()=>window.__todoFixture?.mode==='mobile'?'android':'web'};export const registerPlugin=()=>new Proxy({},{get:(_,key)=>key==='then'?undefined:async(...args)=>key==='aiRequest'?window.__todoFixture.aiRequest(...args):key==='accountStatus'?window.__todoFixture.account():key==='status'?{configured:false,databaseName:'praxis',baseUrl:''}:key==='addListener'?{remove:async()=>{}}:undefined});`;
+          return `export const Capacitor={isNativePlatform:()=>window.__todoFixture?.mode==='mobile',getPlatform:()=>window.__todoFixture?.mode==='mobile'?'android':'web'};export const registerPlugin=(name)=>new Proxy({},{get:(_,key)=>key==='then'?undefined:async(...args)=>name==='LanSync'&&window.__todoFixture?.syncPlugin?.[key]?window.__todoFixture.syncPlugin[key](...args):key==='aiRequest'?window.__todoFixture.aiRequest(...args):key==='accountStatus'?window.__todoFixture.account():key==='status'?{configured:false,databaseName:'praxis',baseUrl:''}:key==='addListener'?{remove:async()=>{}}:undefined});`;
         if (id === nativeId)
           return `export const mobileStorage=new Proxy({},{get:(_,key)=>(...args)=>window.__todoFixture.mobileStorage[key](...args)});export const mobileDatabaseName=async()=>'praxis';`;
         if (id === entryId)
@@ -113,6 +113,13 @@ try {
     page.setDefaultTimeout(10000);
     if (scenario === "inline" || scenario === "remaining") await page.clock.install({ time: new Date() });
     await page.goto(`${base}__personal-todo?mode=${mode}`);
+    if (scenario === "sync") {
+      const { runSyncScenario } = await import("./fixtures/manual-sync-scenario.mjs");
+      await runSyncScenario(page, mode);
+      checks.push(`${mode}: manual sync refreshes the open task list`);
+      await context.close();
+      continue;
+    }
     if (scenario === "feedback") {
       const { runFeedbackScenario } = await import("./fixtures/feedback-scenario.mjs");
       await runFeedbackScenario(page, mode, evidence, checks);

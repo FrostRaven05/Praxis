@@ -178,6 +178,9 @@ async fn cycle(db: &LocalDatabase, path: &Path) -> Result<Value, String> {
             .send()
             .await
             .map_err(|_| "离线或证书验证失败；本机内容已保留")?;
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err("登录已过期，请重新登录。".into());
+        }
         if response.status().as_u16() == 409 {
             let detail: Value = decode(response).await.unwrap_or(json!({}));
             if detail["error"] == "GENERATION_CHANGED" {
@@ -238,6 +241,9 @@ async fn recover_snapshot(
             .send()
             .await
             .map_err(|_| "无法读取恢复快照；本机内容已保留")?;
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err("登录已过期，请重新登录。".into());
+        }
         if !response.status().is_success() {
             return Err("恢复快照已变化或无法读取；本机内容已保留，下轮重试".into());
         }
@@ -282,6 +288,9 @@ async fn pull_changes(
             .send()
             .await
             .map_err(|_| "离线或证书验证失败；本机内容已保留")?;
+        if response.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return Err("登录已过期，请重新登录。".into());
+        }
         if !response.status().is_success() {
             let detail: Value = decode(response).await.unwrap_or(json!({}));
             if detail["error"] == "INVALID_CURSOR" {
@@ -303,26 +312,36 @@ async fn pull_changes(
     Err("同步积压较多，本机内容已保留，稍后继续".into())
 }
 pub struct LanRuntime {
+    pub pairing_path: PathBuf,
+    pub cycle_lock: tokio::sync::Mutex<()>,
     pub status: tokio::sync::RwLock<Value>,
 }
-pub fn start(app: tauri::AppHandle, path: PathBuf) {
+#[tauri::command]
+pub async fn lan_sync_now(app: tauri::AppHandle) -> Value {
+    let runtime = app.state::<LanRuntime>();
+    // A click during a scheduled cycle gets a fresh pass after that cycle commits.
+    let _guard = runtime.cycle_lock.lock().await;
+    let db = app.state::<LocalDatabase>();
+    let status = match cycle(&db, &runtime.pairing_path).await {
+        Ok(s) => s,
+        Err(message) => {
+            let mut s = match db.get(None).await {
+                Ok(store) => store.entities_status().await.unwrap_or(json!({})),
+                Err(_) => json!({}),
+            };
+            s["state"] = json!(if runtime.pairing_path.exists() { "offline" } else { "unpaired" });
+            s["message"] = json!(message);
+            s
+        }
+    };
+    *runtime.status.write().await = status.clone();
+    let _ = app.emit("praxis-lan-sync", &status);
+    status
+}
+pub fn start(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         loop {
-            let db = app.state::<LocalDatabase>();
-            let status = match cycle(&db, &path).await {
-                Ok(s) => s,
-                Err(message) => {
-                    let mut s = match db.get(None).await {
-                        Ok(store) => store.entities_status().await.unwrap_or(json!({})),
-                        Err(_) => json!({}),
-                    };
-                    s["state"] = json!(if path.exists() { "offline" } else { "unpaired" });
-                    s["message"] = json!(message);
-                    s
-                }
-            };
-            *app.state::<LanRuntime>().status.write().await = status.clone();
-            let _ = app.emit("praxis-lan-sync", status);
+            lan_sync_now(app.clone()).await;
             tokio::time::sleep(Duration::from_secs(5)).await;
         }
     });

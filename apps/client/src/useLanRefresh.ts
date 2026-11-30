@@ -19,29 +19,35 @@ export function useLanRefresh<T>(
   }
   useEffect(() => {
     let active = true;
+    let reading = false;
     const update = async () => {
-      pending.current = true;
-      if (latest.current.blocked) return;
-      const token = ++sequence.current;
+      if (reading || !pending.current || latest.current.blocked) return;
+      reading = true;
+      pending.current = false;
+      const token = sequence.current;
       try {
         const value = await latest.current.read();
-        if (active && token === sequence.current && !latest.current.blocked) {
-          latest.current.apply(value);
-          pending.current = false;
+        if (active && token === sequence.current) {
+          if (latest.current.blocked) pending.current = true;
+          else latest.current.apply(value);
         }
       } catch {
-        // Preserve the last usable snapshot. The next sync retries this read.
+        if (active && token === sequence.current) pending.current = true;
+      } finally {
+        reading = false;
       }
     };
-    window.addEventListener("praxis-lan-sync", update);
-    const timer = setInterval(() => {
-      if (pending.current && !latest.current.blocked) void update();
-    }, 1000);
+    const request = () => {
+      pending.current = true;
+      void update();
+    };
+    window.addEventListener("praxis-lan-sync", request);
+    const timer = setInterval(() => void update(), 1000);
     return () => {
       active = false;
       ++sequence.current;
       clearInterval(timer);
-      window.removeEventListener("praxis-lan-sync", update);
+      window.removeEventListener("praxis-lan-sync", request);
     };
   }, []);
 }

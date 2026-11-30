@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <g transform="rotate(-4 512 512)">
-    <rect x="40" y="40" width="944" height="944" rx="189" fill="#b8432f"/>
-    <text x="519" y="797" text-anchor="middle" font-family="KaiTi, STKaiti, 楷体, serif" font-size="820" font-weight="700" fill="#fff6ea">P</text>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><rect x="48" y="48" width="928" height="928" rx="208" fill="#7955ab"/><path fill="#fff" fill-rule="evenodd" d="M332 235h205c135 0 218 75 218 197s-83 202-218 202h-77v155H332zm128 117v166h74c58 0 92-30 92-85s-35-81-92-81z"/></svg>

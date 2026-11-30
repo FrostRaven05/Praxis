@@ -34,10 +34,13 @@
   grid-template-columns: 84px minmax(0, 1fr) 84px;
 }
 
+.pm-app .pm-top-leading,
 .pm-app .pm-top-actions {
   flex: none;
   display: flex;
   gap: 4px;
+}
+.pm-app .pm-top-actions {
   justify-content: flex-end;
 }
 

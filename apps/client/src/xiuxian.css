@@ -930,3 +930,9 @@
   background: var(--primary-text);
   transition: width 220ms ease;
 }
+
+.workspace.modern-workspace .sidebar :is(.nav-item, .sidebar-more, .lan-sync-icon) svg,
+.pm-app .pm-top .pm-icon svg,
+.pm-app nav.pm-bottom button svg {
+  color: var(--primary-text);
+}

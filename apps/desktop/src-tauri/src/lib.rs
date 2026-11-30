@@ -880,9 +880,11 @@ pub fn run() {
                 store: OnceCell::new(),
             });
             app.manage(lan_sync::LanRuntime {
+                pairing_path: workspace_dir.join("lan-sync.dpapi"),
+                cycle_lock: tokio::sync::Mutex::new(()),
                 status: tokio::sync::RwLock::new(serde_json::json!({"state":"starting"})),
             });
-            lan_sync::start(app.handle().clone(), workspace_dir.join("lan-sync.dpapi"));
+            lan_sync::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -907,6 +909,7 @@ pub fn run() {
             lan_entity_resolve,
             lan_entity_edit,
             lan_sync_status,
+            lan_sync::lan_sync_now,
             lan_sync_conflicts,
             lan_sync_resolve,
             lan_capture_edit,

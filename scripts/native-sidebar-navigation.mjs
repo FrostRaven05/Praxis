@@ -145,11 +145,9 @@ try {
   await expect(sync).toHaveAttribute("aria-label", /同步：.*待上传.*冲突/);
   expect(await sync.innerText()).toBe("");
   expect((await sync.boundingBox()).width).toBeLessThanOrEqual(44);
-  // Without conflicts the sync icon is a status indicator and opens no popup.
+  await expect(sync).toHaveRole("button");
   await sync.click();
-  await expect(
-    page.getByRole("dialog", { name: "工作空间同步" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   checks.sidebarSimplifiedAndSyncIconWorks = true;
   await page.screenshot({
     path: join(evidence, "sidebar.png"),

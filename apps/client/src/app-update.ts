@@ -8,7 +8,7 @@ import {
 
 const native = registerPlugin<{
   appReleaseCheck(): Promise<{ current: string; release: AppRelease | null }>;
-  appReleaseOpen(args: { url: string }): Promise<void>;
+  appReleaseOpen(args: { url: string; sha256: string }): Promise<void>;
 }>("LanSync");
 
 export function releasePlatform(): ReleasePlatform {
@@ -22,16 +22,15 @@ export function checkAppRelease() {
     );
   if (Capacitor.isNativePlatform()) return native.appReleaseCheck();
   return Promise.resolve({
-    current: "1.0.5",
+    current: "1.0.6",
     release: null as AppRelease | null,
   });
 }
 
-export function openAppRelease(url: string) {
-  if (isTauri()) return invoke<void>("app_release_open", { url });
-  if (Capacitor.isNativePlatform()) return native.appReleaseOpen({ url });
-  window.open(url, "_blank", "noopener");
-  return Promise.resolve();
+export async function openAppRelease(url: string, sha256: string, install = true) {
+  if (isTauri()) return invoke<void>("app_release_open", { url, install });
+  if (Capacitor.getPlatform() === "android") return native.appReleaseOpen({ url, sha256 });
+  throw new Error("请在 Praxis 应用内更新。");
 }
 
 export function describeRelease(

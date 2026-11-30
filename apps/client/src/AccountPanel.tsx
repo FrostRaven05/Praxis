@@ -38,33 +38,20 @@ export function AccountButton({
     };
   }, []);
   const user = status?.user;
-  const initial = user?.displayName
-    ? Array.from(user.displayName.trim())[0]?.toUpperCase()
-    : null;
   return (
     <button
       className="sidebar-account"
       type="button"
       disabled={disabled}
       onClick={onClick}
+      title={user?.displayName || "登录 Praxis 账号"}
       aria-label={`账号：${user?.displayName || "未登录"}`}
     >
       <span className="account-avatar" aria-hidden="true">
-        {initial ? (
-          initial
-        ) : (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="12" cy="8.5" r="3.5" />
-            <path d="M5 19.5a7 7 0 0 1 14 0" />
-          </svg>
-        )}
+        <svg viewBox="0 0 32 32" fill="currentColor">
+          <circle cx="16" cy="11" r="5" />
+          <path d="M5 27a11 11 0 0 1 22 0c-6 3-16 3-22 0Z" />
+        </svg>
       </span>
       <span className="account-button-text">
         <strong>{user?.displayName || "登录 Praxis 账号"}</strong>

@@ -1909,13 +1909,13 @@ impl Store {
                 .fetch_one(&self.pool)
                 .await
                 .map_err(err)?;
-        let last: Option<String> =
-            sqlx::query_scalar("SELECT last_success FROM lan_entity_state WHERE singleton=1")
+        let (last, cursor, generation): (Option<String>, i64, Option<String>) =
+            sqlx::query_as("SELECT last_success,cursor,generation FROM lan_entity_state WHERE singleton=1")
                 .fetch_one(&self.pool)
                 .await
                 .map_err(err)?;
         Ok(
-            json!({"entityPending":pending,"entityConflicts":conflicts,"entityCursor":self.entities_cursor().await?,"lastSuccess":last,"pending":pending,"conflicts":conflicts}),
+            json!({"entityPending":pending,"entityConflicts":conflicts,"entityCursor":cursor,"generation":generation,"lastSuccess":last,"pending":pending,"conflicts":conflicts}),
         )
     }
     pub async fn entities_prepare(&self, device: &str) -> StoreResult<Vec<Command>> {
