@@ -1,0 +1,37 @@
+{
+  "version": "1.0.7",
+  "sourceCommit": "ab6606f6b41c36d153dc63334c483c021213f415",
+  "artifacts": {
+    "windows": {
+      "bytes": 172575064,
+      "url": "https://todo.frostraven05.com/releases/1.0.7/Praxis-1.0.7-windows-x64-setup.exe",
+      "sha256": "e45f87f7b1d7809176a4976046c851fad640c1b13f75f7ca89430f2f4af4dbff"
+    },
+    "android": {
+      "bytes": 179676902,
+      "url": "https://todo.frostraven05.com/releases/1.0.7/Praxis-1.0.7-android.apk",
+      "sha256": "2a17d38ea3a47b39264f8678a96af3b5c577c573a0d0c5fed2a7e79d0817f15f"
+    }
+  },
+  "apkFrontendMatchesFreshSourceBuild": true,
+  "apkFrontendFilesCompared": 72,
+  "apkZipIntegrity": true,
+  "noPrivateKeyOrDatabaseInApk": true,
+  "androidSignerSha256": "d3cbcc6d98364ff17ed206963afcd3374ca0031f752dc8d85494d665a42f85f7",
+  "androidVersionCode": 8,
+  "androidDebuggable": false,
+  "typescriptChecks": true,
+  "vitestPassed": 395,
+  "rustPassed": 194,
+  "manualSyncBrowserChecks": 2,
+  "feedbackBrowserChecks": 9,
+  "buildInputsUnchanged": true,
+  "status": "published and publicly verified",
+  "androidDeviceInstallTestThisRelease": false,
+  "verifiedAt": "2026-11-30T15:56:57.126Z",
+  "publicVerification": "publication.json",
+  "deploymentVerification": "deployment.json",
+  "windowsUpgradeFrom": "1.0.6",
+  "windowsTaskAndNotesPreserved": true,
+  "productionTableCountsPreserved": true
+}

@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-30",
+  "executedAt": "2026-11-30T15:50:41.357Z",
+  "passed": true,
+  "environment": "headless Chromium; real App/MobileApp and personal modules; synthetic native/Capacitor test doubles, not device acceptance",
+  "checks": [
+    "desktop: manual sync refreshes the open task list",
+    "mobile: manual sync refreshes the open task list"
+  ],
+  "errors": []
+}

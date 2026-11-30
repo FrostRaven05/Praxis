@@ -34,6 +34,7 @@
 - [1.0.3 客户端、后端与安装包发布](installer-release-1.0.3.md)
 - [1.0.4 注册关闭、恢复机制与升级兼容](installer-release-1.0.4.md)
 - [1.0.6 手动同步、紫色主题与应用内更新](installer-release-1.0.6.md)
+- [1.0.7 工作空间读取优化与同步冲突处理](installer-release-1.0.7.md)
 - [Docker / ECS 部署与维护](deploy-ecs.md)
 
 ## 验证与历史
