@@ -1,0 +1,52 @@
+{
+  "version": "1.0.6",
+  "backup": "/opt/praxis/backups/before-installers-20261130T150014Z",
+  "databaseIntegrity": "ok",
+  "tableCountsBefore": {
+    "captures": 0,
+    "capture_changes": 0,
+    "sync_entities": 434,
+    "sync_entity_versions": 584,
+    "sync_entity_changes": 137,
+    "sync_entity_migrations": 1,
+    "sync_entity_upgrades": 1,
+    "account_users": 1,
+    "account_sessions": 4,
+    "admin_sessions": 0,
+    "admin_audit": 48,
+    "ai_runs": 19,
+    "admin_ai_settings": 1,
+    "account_deleted_users": 9
+  },
+  "tableCountsAfter": {
+    "captures": 0,
+    "capture_changes": 0,
+    "sync_entities": 434,
+    "sync_entity_versions": 584,
+    "sync_entity_changes": 137,
+    "sync_entity_migrations": 1,
+    "sync_entity_upgrades": 1,
+    "account_users": 1,
+    "account_sessions": 4,
+    "admin_sessions": 0,
+    "admin_audit": 48,
+    "ai_runs": 19,
+    "admin_ai_settings": 1,
+    "account_deleted_users": 9
+  },
+  "backendUpdated": false,
+  "previousImage": "sha256:66a29cbdf4dc5521f83fa7849313413a708ae87beadec05dce665eb83b58b505",
+  "currentImage": "sha256:66a29cbdf4dc5521f83fa7849313413a708ae87beadec05dce665eb83b58b505",
+  "routingUnchanged": true,
+  "artifactHashesVerified": true,
+  "artifacts": {
+    "windows": {
+      "url": "https://todo.frostraven05.com/releases/1.0.6/Praxis-1.0.6-windows-x64-setup.exe",
+      "sha256": "4e94f4b435a2220cc3f4fc0aa1ab9e7542a7d5bc1fd64adbd966c2cfda8eb8b1"
+    },
+    "android": {
+      "url": "https://todo.frostraven05.com/releases/1.0.6/Praxis-1.0.6-android.apk",
+      "sha256": "ec5cf99389f5f9656cceb6bff11d0f7c1be52141723ca10a82f13f3cde8b2d78"
+    }
+  }
+}

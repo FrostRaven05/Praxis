@@ -1,0 +1,11 @@
+{
+  "verifiedAt": "2026-11-30T14:58:16.261Z",
+  "version": "1.0.6",
+  "scope": "Final release executable; embedded application identifier only is changed to isolate user data",
+  "checks": [
+    "Final Windows release executable starts as 1.0.6 using an identifier-isolated copy",
+    "Synthetic guest task survives release-process restart and manual sync while unpaired",
+    "Purple theme renders in light and dark system modes"
+  ],
+  "errors": []
+}
