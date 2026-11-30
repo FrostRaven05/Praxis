@@ -49,15 +49,12 @@ pub(super) async fn wire_row(
     tx: &mut Transaction<'_, Sqlite>,
     e: &Entity,
     row: &Value,
+    primary_keys: &[&str],
 ) -> StoreResult<Value> {
     let mut row = row.clone();
-    let cols = columns(tx, &s(&e.data, "table")).await?;
-    // Native aliases retain their local FK identity; the serialized row keeps its original wire key.
-    for (c, _, _, _, pk) in cols {
-        if pk > 0 && c != "owner_id" {
-            if let Some(v) = val(&e.data, "row").get(&c) {
-                row[&c] = v.clone();
-            }
+    for &name in primary_keys {
+        if let Some(v) = val(&e.data, "row").get(name) {
+            row[name] = v.clone();
         }
     }
     for (field, target) in [("label_id", "labels"), ("plan_id", "daily_plan_items")] {
@@ -237,11 +234,10 @@ pub(super) async fn adapt(
     }
     Ok(())
 }
-pub(super) async fn collisions(
-    tx: &mut Transaction<'_, Sqlite>,
+pub(super) fn collisions(
+    current: &BTreeMap<String, Entity>,
     remote: &[Entity],
-) -> StoreResult<Vec<Entity>> {
-    let current = snapshot(tx).await?;
+) -> Vec<Entity> {
     let mut collisions = BTreeMap::new();
     for e in remote
         .iter()
@@ -259,7 +255,7 @@ pub(super) async fn collisions(
             }
         }
     }
-    Ok(collisions.into_values().collect())
+    collisions.into_values().collect()
 }
 fn same_logical(a: &Entity, b: &Entity) -> bool {
     a.kind == b.kind
@@ -273,7 +269,8 @@ pub(super) async fn adopt(
     remote: &[Entity],
     selected: &mut Vec<Entity>,
 ) -> StoreResult<()> {
-    let collisions = collisions(tx, remote).await?;
+    let current = snapshot(tx).await?;
+    let collisions = collisions(&current, remote);
     for prior in collisions {
         let canonical = remote
             .iter()

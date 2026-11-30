@@ -8,6 +8,8 @@ export function feedbackMessage(error: unknown): string {
     return "内容已更新，请刷新后重试。";
   if (/UNAUTHORIZED|登录已失效|登录已过期|401\b/.test(text))
     return "登录已过期，请重新登录。";
+  if (/UNIQUE constraint failed: daily_plan_items\.owner_id, daily_plan_items\.task_id, daily_plan_items\.execution_date/i.test(text))
+    return "同一任务在同一天有重复安排，本次同步未完成。";
   if (/SQLITE_FULL|ENOSPC|quota exceeded|存储空间不足/i.test(text))
     return "存储空间不足，请清理后重试。";
   if (

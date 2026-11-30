@@ -312,6 +312,7 @@ async fn pull_changes(
     Err("同步积压较多，本机内容已保留，稍后继续".into())
 }
 pub struct LanRuntime {
+    pub workspace_read: tokio::sync::Notify,
     pub pairing_path: PathBuf,
     pub cycle_lock: tokio::sync::Mutex<()>,
     pub status: tokio::sync::RwLock<Value>,
@@ -340,6 +341,10 @@ pub async fn lan_sync_now(app: tauri::AppHandle) -> Value {
 }
 pub fn start(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
+        // Let the first workspace read use the single database connection before
+        // a recovery snapshot takes it. Other startup views still sync on schedule.
+        let runtime = app.state::<LanRuntime>();
+        let _ = tokio::time::timeout(Duration::from_secs(5), runtime.workspace_read.notified()).await;
         loop {
             lan_sync_now(app.clone()).await;
             tokio::time::sleep(Duration::from_secs(5)).await;

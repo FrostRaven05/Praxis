@@ -1,6 +1,12 @@
 import { expect } from "@playwright/test";
 
 export async function runSyncScenario(page, mode) {
+  if (mode === "desktop") {
+    await expect(page.locator(".today-content")).toBeVisible();
+    const counts = await page.evaluate(() => window.__todoFixture.nativeReads);
+    expect(counts.productivity_snapshot).toBe(1);
+    expect(counts.trash_snapshot ?? 0).toBe(0);
+  }
   await page.getByRole("button", { name: "杂事", exact: true }).first().click();
   await expect(
     page.getByText("没有日期的独立任务", { exact: true }).first(),
@@ -183,5 +189,26 @@ export async function runSyncScenario(page, mode) {
     await expect(
       page.getByRole("status").filter({ hasText: /503/ }),
     ).toBeVisible();
+  }
+  if (mode === "desktop") {
+    await page.evaluate(() => {
+      const original = window.__TAURI_INTERNALS__.invoke;
+      window.__TAURI_INTERNALS__.invoke = (name, args) => {
+        if (name === "lan_sync_status")
+          return Promise.resolve({ entityConflicts: 1, message: "UNIQUE constraint failed: daily_plan_items.owner_id, daily_plan_items.task_id, daily_plan_items.execution_date" });
+        if (name === "lan_entity_conflicts")
+          return Promise.resolve([{ operationId: "a", local: [], remote: [], message: "两端内容已变化" }]);
+        return original(name, args);
+      };
+    });
+    const repair = page.getByRole("button", { name: "处理冲突" });
+    await repair.click();
+    const dialog = page.getByRole("dialog", { name: "处理同步冲突" });
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.evaluate(el => el.matches(":modal"))).toBe(true);
+    await expect(dialog).toContainText("同一任务在同一天有重复安排");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(repair).toBeFocused();
   }
 }

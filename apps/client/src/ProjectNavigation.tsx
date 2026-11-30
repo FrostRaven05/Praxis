@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { personalProjectList, type WorkSnapshot } from "@praxis/application";
 import { feedbackMessage } from "./feedback-message";
-import { personalTasks } from "./personal-task-storage";
+import { readPersonalWork } from "./personal-task-storage";
 import { ProjectIcon } from "./ProjectIcon";
 import { useProjectList } from "./useProjectList";
 
 export function ProjectNavigation({
   revision,
+  dayWorkspace,
   disabled,
   selectedId,
   overviewSelected,
@@ -15,6 +16,7 @@ export function ProjectNavigation({
   onList,
 }: {
   revision: number;
+  dayWorkspace?: WorkSnapshot | null | undefined;
   disabled: boolean;
   selectedId: string | null;
   overviewSelected: boolean;
@@ -23,15 +25,17 @@ export function ProjectNavigation({
   onList: () => void;
 }) {
   const { items, error, loading, reload } = useProjectList(revision);
-  const [work, setWork] = useState<WorkSnapshot | null>(null);
+  const [separateWorkspace, setWork] = useState<WorkSnapshot | null>(null);
 
+  const shared = dayWorkspace !== undefined;
+  const work = shared ? dayWorkspace : separateWorkspace;
   useEffect(() => {
+    if (shared) return;
     let active = true;
     const read = () => {
-      void personalTasks
-        .read()
+      void readPersonalWork()
         .then((next) => {
-          if (active) setWork(next.work);
+          if (active) setWork(next);
         })
         .catch(() => {});
     };
@@ -41,7 +45,7 @@ export function ProjectNavigation({
       active = false;
       window.removeEventListener("focus", read);
     };
-  }, [revision]);
+  }, [revision, shared]);
 
   const progressMap = useMemo(() => {
     const map = new Map<string, { done: number; total: number; percentage: number }>();

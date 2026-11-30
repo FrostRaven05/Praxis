@@ -296,9 +296,10 @@ async fn habit_command(
 
 #[tauri::command]
 async fn productivity_snapshot(
+    runtime: State<'_, lan_sync::LanRuntime>,
     database: State<'_, LocalDatabase>,
 ) -> Result<serde_json::Value, String> {
-    database
+    let snapshot = database
         .get(None)
         .await?
         .productivity_snapshot()
@@ -306,7 +307,9 @@ async fn productivity_snapshot(
         .map_err(|e| {
             database.record_error("productivity_read", None, &e);
             "无法读取工作空间，请重试。".into()
-        })
+        });
+    runtime.workspace_read.notify_one();
+    snapshot
 }
 #[tauri::command]
 async fn productivity_command(
@@ -880,6 +883,7 @@ pub fn run() {
                 store: OnceCell::new(),
             });
             app.manage(lan_sync::LanRuntime {
+                workspace_read: tokio::sync::Notify::new(),
                 pairing_path: workspace_dir.join("lan-sync.dpapi"),
                 cycle_lock: tokio::sync::Mutex::new(()),
                 status: tokio::sync::RwLock::new(serde_json::json!({"state":"starting"})),

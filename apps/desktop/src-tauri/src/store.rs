@@ -76,6 +76,8 @@ pub struct CaptureCommand {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DailyTask {
+    #[serde(default)]
+    pub notes: String,
     pub status_reason: String,
     pub project_status: Option<String>,
     pub important: bool,
@@ -156,7 +158,7 @@ fn default_day_period() -> String {
     "morning".into()
 }
 
-const TASK_PROJECTION: &str = "SELECT t.id AS task_id, p.id AS plan_id, t.title,
+const TASK_PROJECTION: &str = "SELECT t.id AS task_id, p.id AS plan_id, t.title, t.notes,
     t.status_reason,(SELECT status FROM projects WHERE id=t.project_id AND owner_id=t.owner_id) AS project_status,t.important,t.deadline,p.execution_date, p.is_focus,p.focus_rank,p.day_period,p.day_rank,p.estimated_minutes, t.created_at, t.project_id, CASE WHEN t.waiting=1 THEN 'waiting' ELSE t.status END AS status, t.source, t.version, t.active_completion_id,
     (SELECT execution_date FROM execution_records e WHERE e.id=t.active_completion_id AND e.revoked_at IS NULL) AS completion_date
     FROM tasks t JOIN daily_plan_items p ON p.task_id = t.id AND p.owner_id = t.owner_id";

@@ -63,6 +63,7 @@ import {
   type DayPeriod,
   type PlanChange,
   type WorkTask,
+  type WorkSnapshot,
   timeDay,
 } from "@praxis/application";
 import {
@@ -74,6 +75,7 @@ import {
 
 const todayTasks = new CaptureToday(taskStorage);
 async function listedDay(date: string) {
+  if (desktopAvailable) return todayTasks.list(date);
   const [tasks, personal] = await Promise.all([
     todayTasks.list(date),
     personalTasks.read().catch(() => null),
@@ -141,6 +143,7 @@ export function App() {
   const [projectForm, setProjectForm] = useState<"new" | "edit" | null>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [dayWorkspace, setDayWorkspace] = useState<WorkSnapshot | null>(null);
   const [projectRevision, setProjectRevision] = useState(0);
   const projectsChanged = useCallback(
     () => setProjectRevision((n) => n + 1),
@@ -1395,6 +1398,7 @@ export function App() {
         </nav>
         {desktopAvailable && (
           <ProjectNavigation
+            dayWorkspace={view === "day" && desktopAvailable ? dayWorkspace : undefined}
             revision={projectRevision}
             disabled={
               projectBusy ||
@@ -1444,6 +1448,7 @@ export function App() {
         <PersonalTodoHome revision={projectRevision} externalBusy={personalAgent!==null} onBusyChange={setInboxBusy} onOpenProject={openProject} focusRevision={captureFocusRevision} onChanged={projectsChanged} />
       ) : view === "day" && desktopAvailable ? (
         <ProductivityView
+          onSnapshot={setDayWorkspace}
           renderToday={renderDailyView}
           dailyNavigation={
             <DateStrip
@@ -1454,11 +1459,11 @@ export function App() {
             />
           }
           dailyDate={displayedDate}
-          dailyRevision={items
+          dailyRevision={loadedDate.current ? items
             .map((task) =>
               [task.taskId, task.version, task.status, task.isFocus].join(":"),
             )
-            .join("|")}
+            .join("|") : undefined}
           externalBusy={
             planningBusy ||
             saving ||

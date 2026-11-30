@@ -130,6 +130,7 @@ export function ProductivityView({
   onChanged,
   onBusyChange,
   renderToday,
+  onSnapshot,
   dailyNavigation,
   dailyDate,
   externalBusy = false,
@@ -148,12 +149,13 @@ export function ProductivityView({
   searchRevision?: number;
   onChanged: () => void;
   onBusyChange: (v: boolean) => void;
+  onSnapshot?: (snapshot: WorkSnapshot) => void;
   renderToday?: (content: TodayContent) => ReactNode;
   dailyNavigation?: ReactNode;
   dailyDate?: string;
   externalBusy?: boolean;
   onTabChange?: (tab: string) => void;
-  dailyRevision?: string;
+  dailyRevision?: string | undefined;
   onZoneChange?: (zone: string) => void;
   editorOnly?: boolean;
   settingsOnly?: boolean;
@@ -201,7 +203,14 @@ export function ProductivityView({
   const automaticBlocked = useRef(false);
   automaticBlocked.current = locked;
   const readGeneration = useRef(0);
-  useLanRefresh(readWork, setData, locked);
+  const hasSnapshot = useRef(false);
+  const acceptSnapshot = useCallback((snapshot: WorkSnapshot) => {
+    hasSnapshot.current = true;
+    onSnapshot?.(snapshot);
+    setData(snapshot);
+    setReadFailure("");
+  }, [onSnapshot]);
+  useLanRefresh(readWork, acceptSnapshot, locked);
   const openedId = useRef<string | null>(null);
   useEffect(() => {
     if (!initialTaskId && !initialProjectId && !initialReviewId)
@@ -226,25 +235,34 @@ export function ProductivityView({
     const generation = ++readGeneration.current;
     try {
       const s = await readWork();
-      if (generation === readGeneration.current && (!automatic || !automaticBlocked.current)) {
-        setData(s);
-        setReadFailure("");
+      if (generation === readGeneration.current && (!automatic || !automaticBlocked.current || !hasSnapshot.current)) {
+        acceptSnapshot(s);
       }
       return s;
     } catch (failure) {
-      if (generation === readGeneration.current && (!automatic || !automaticBlocked.current)) setReadFailure(errorText(failure));
+      if (generation === readGeneration.current && (!automatic || !automaticBlocked.current || !hasSnapshot.current))
+        setReadFailure(errorText(failure));
       throw failure;
     }
   };
   useEffect(() => {
-    void refresh(true).catch(() => {});
-  }, [tab]);
+    // A StrictMode remount can cancel this read before it reaches native storage.
+    let active = true;
+    queueMicrotask(() => {
+      if (active && (!hasSnapshot.current || !automaticBlocked.current))
+        void refresh(true).catch(() => {});
+    });
+    return () => { active = false; };
+  }, [tab, externalBusy]);
+  const previousRevision = useRef(dailyRevision);
   useEffect(() => {
-    if (dailyRevision !== undefined && !automaticBlocked.current)
+    const previous = previousRevision.current;
+    previousRevision.current = dailyRevision;
+    // The first list_day response and the initial snapshot share daily preparation.
+    if (previous !== undefined && previous !== dailyRevision && !automaticBlocked.current)
       void refresh(true).catch(() => {});
-  }, [dailyRevision, externalBusy]);
+  }, [dailyRevision]);
   useEffect(() => {
-    void refresh(true).catch(() => {});
     const timer = setInterval(() => setClock(new Date()), 15000);
     const onFocus = () => {
       if (!automaticBlocked.current)
@@ -402,11 +420,14 @@ export function ProductivityView({
     return (
       <section className={editorOnly ? "work-overlay" : "work-view"}>
         <p role={shownError ? "alert" : "status"}>{shownError ? feedbackMessage(shownError) : "正在读取本地工作空间…"}</p>
-        <button
-          onClick={() => void refresh().catch(() => {})}
-        >
-          重新加载
-        </button>
+        {shownError && (
+          <button onClick={() => {
+            setReadFailure("");
+            void refresh().catch(() => {});
+          }}>
+            重新加载
+          </button>
+        )}
         {editorOnly && <button onClick={closeEditor}>关闭任务编辑</button>}
       </section>
     );

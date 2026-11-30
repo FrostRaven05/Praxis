@@ -77,12 +77,15 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<Resolution | null>(null),
     [open, setOpen] = useState(false);
+  const [readError, setReadError] = useState("");
   const [mergeDraft, setMergeDraft] = useState<Record<string, string>>({});
   const [mergeTokens, setMergeTokens] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const manualRevision = useRef(0);
   const lastRevision = useRef("");
   function close() {
+    dialog.current?.close();
     setOpen(false);
     trigger.current?.focus();
   }
@@ -107,9 +110,16 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
           setConflicts([]);
           setOpen(false);
         } else if (open) {
-          const c = await invoke<Conflict[]>("lan_entity_conflicts");
-          if (active && revisionAtStart === manualRevision.current)
-            setConflicts(c);
+          try {
+            const c = await invoke<Conflict[]>("lan_entity_conflicts");
+            if (active && revisionAtStart === manualRevision.current) {
+              setConflicts(c);
+              setReadError("");
+            }
+          } catch {
+            if (active && revisionAtStart === manualRevision.current)
+              setReadError("冲突详情读取失败，正在重试。");
+          }
         }
       } catch {
         if (active && revisionAtStart === manualRevision.current)
@@ -214,6 +224,10 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
   const conflictCount = status.entityConflicts ?? 0;
   const statusLabel = `同步：${stateLabel}；待上传 ${pendingCount}；冲突 ${conflictCount}`;
   const hasConflicts = conflictCount > 0 || conflicts.length > 0;
+  useEffect(() => {
+    if (open && hasConflicts && dialog.current && !dialog.current.open)
+      dialog.current.showModal();
+  }, [open, hasConflicts]);
   const iconState = hasConflicts ? "conflict" : (status.state ?? "offline");
   return (
     <aside className="lan-sync" aria-label="局域网同步">
@@ -232,23 +246,23 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
         </button>
       )}
       {open && hasConflicts && (
-        <section
+        <dialog
+          ref={dialog}
           id="lan-sync-detail"
           className="lan-sync-detail"
-          role="dialog"
           aria-label="处理同步冲突"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              close();
-            }
+          onCancel={(event) => {
+            event.preventDefault();
+            close();
           }}
         >
           <button className="lan-sync-close" autoFocus onClick={close}>
             关闭
           </button>
           <h2>处理同步冲突</h2>
-          {status.message && <p role="status">{status.message}</p>}
+          {status.message && <p role="status">{feedbackMessage(status.message)}</p>}
+          {readError && <p role="alert">{readError}</p>}
+          {!readError && !conflicts.length && <p role="status">正在读取冲突详情…</p>}
           {error && <p role="alert">{feedbackMessage(error)}</p>}
           {pending && (
             <button disabled={busy} onClick={() => void submit(pending)}>
@@ -258,7 +272,7 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
           {conflicts.map((c) => (
             <details key={c.operationId} data-testid="entity-sync-conflict">
               <summary>{c.local.length} 项关联内容同步冲突</summary>
-              <p>{c.message}</p>
+              <p>{feedbackMessage(c.message)}</p>
               <div className="lan-sync-versions">
                 <section>
                   <h3>本机版本</h3>
@@ -330,7 +344,7 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
               </details>
             </details>
           ))}
-        </section>
+        </dialog>
       )}
     </aside>
   );

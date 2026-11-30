@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "./native-recovery";
 import { isMobileSurface } from "./mobile-surface";
-import { type WorkSnapshot } from "@praxis/application";
+import { personalTaskQuery, type WorkSnapshot } from "@praxis/application";
 import {
   mobileStorage,
   mobileDatabaseName,
@@ -36,6 +36,12 @@ export const personalTasks = isMobileSurface()
       sendTrash: (command) => invoke<void>("trash_command", { command }),
     });
 export const readPersonalWork = async () => {
+  if (isTauri()) {
+    // The desktop process is bound to one workspace until account restart.
+    const work = await invoke<WorkSnapshot>("productivity_snapshot");
+    const query = personalTaskQuery(work, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    return { ...work, tasks: query.tasks };
+  }
   const result = await personalTasks.read();
   return { ...result.work, tasks: result.query.tasks };
 };

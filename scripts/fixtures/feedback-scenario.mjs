@@ -99,8 +99,8 @@ export async function runFeedbackScenario(page, mode, evidence, checks) {
   });
   await home
     .getByRole("button", {
-      name: mode === "desktop" ? "标为完成" : /^完成：/,
-      exact: mode === "desktop",
+      name: "标为完成",
+      exact: true,
     })
     .first()
     .click();

@@ -82,8 +82,12 @@ button.lan-sync-icon:hover:not(:disabled) {
 }
 .lan-sync-detail {
   position: fixed;
-  z-index: 80;
-  inset: 8vh 8vw;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  overflow-wrap: anywhere;
   padding: 24px;
   overflow: auto;
   background: var(--surface, #fff);
@@ -91,6 +95,9 @@ button.lan-sync-icon:hover:not(:disabled) {
   border: 1px solid #ccc;
   border-radius: 16px;
   box-shadow: 0 12px 48px #0003;
+}
+.lan-sync-detail::backdrop {
+  background: #19172466;
 }
 .lan-sync-close {
   float: right;

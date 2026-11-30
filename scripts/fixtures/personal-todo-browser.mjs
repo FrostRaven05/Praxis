@@ -123,6 +123,7 @@ export function installFixture(mode) {
     applies: 0,
     writeFault: null,
     readFault: false,
+    nativeReads: {},
     readAfterWriteFault: false,
     current: () => accounts.get(f.owner),
     work: () => {
@@ -650,6 +651,7 @@ export function installFixture(mode) {
       transformCallback: () => 0,
       unregisterCallback: () => {},
       invoke: async (command, args = {}) => {
+        f.nativeReads[command] = (f.nativeReads[command] ?? 0) + 1;
         if (command === "account_status") return f.account();
         if (command === "productivity_snapshot") return f.work();
         if (command === "productivity_command")

@@ -337,13 +337,29 @@ async fn snapshot(tx: &mut Transaction<'_, Sqlite>) -> StoreResult<BTreeMap<Stri
     let zone = zone.unwrap_or("Asia/Hong_Kong".into());
     for (table, kind) in TABLES {
         let cols = columns(tx, table).await?;
+        let primary_keys: Vec<&str> = cols.iter()
+            .filter(|(name, _, _, _, pk)| *pk > 0 && name != "owner_id")
+            .map(|(name, _, _, _, _)| name.as_str())
+            .collect();
+        let native_key = |row: &Value| -> Value {
+            Value::Object(primary_keys.iter()
+                .map(|&name| (name.to_owned(), val(row, name).clone()))
+                .collect())
+        };
+        // Several wire IDs can share a native row. Index them once per table.
+        let mut aliases_by_key = BTreeMap::<String, Vec<String>>::new();
+        if *kind == "desktop_row" {
+            let aliases: Vec<(String, String)> = sqlx::query_as(
+                "SELECT id,native_key FROM lan_entities WHERE native_table=? AND native_key IS NOT NULL AND deleted=0 ORDER BY id"
+            ).bind(table).fetch_all(&mut **tx).await.map_err(err)?;
+            for (id, raw) in aliases {
+                if let Ok(stored) = serde_json::from_str::<Value>(&raw) {
+                    aliases_by_key.entry(native_key(&stored).to_string()).or_default().push(id);
+                }
+            }
+        }
         for row in rows(tx, table).await? {
-            let key: Map<String, Value> = cols
-                .iter()
-                .filter(|(c, _, _, _, pk)| *pk > 0 && c != "owner_id")
-                .map(|(c, _, _, _, _)| (c.clone(), val(&row, c).clone()))
-                .collect();
-            let key = Value::Object(key);
+            let key = native_key(&row);
             let id = if *kind != "desktop_row" && *kind != "settings" {
                 s(&row, "id")
             } else if *kind == "settings" {
@@ -354,16 +370,7 @@ async fn snapshot(tx: &mut Transaction<'_, Sqlite>) -> StoreResult<BTreeMap<Stri
             } else {
                 stable(table, &key)
             };
-            let aliases = if *kind == "desktop_row" {
-                identity::aliases(tx, table, &key).await?
-            } else {
-                vec![]
-            };
-            let ids = if aliases.is_empty() {
-                vec![id]
-            } else {
-                aliases
-            };
+            let ids = aliases_by_key.remove(&key.to_string()).unwrap_or_else(|| vec![id]);
             for id in ids {
                 let mut row = row.clone();
                 let wire_kind = if *kind == "record" {
@@ -394,7 +401,7 @@ async fn snapshot(tx: &mut Transaction<'_, Sqlite>) -> StoreResult<BTreeMap<Stri
                 row.as_object_mut().unwrap().remove("plan_version");
                 if *kind == "desktop_row" {
                     let row = if let Some(e) = old.get(&id) {
-                        identity::wire_row(tx, e, &row).await?
+                        identity::wire_row(tx, e, &row, &primary_keys).await?
                     } else {
                         row.clone()
                     };
@@ -2078,7 +2085,7 @@ impl Store {
                 .filter(|e| old.get(&e.id).map_or(true, |o| e.version > o.version))
                 .cloned()
                 .collect();
-            let identity_collisions = identity::collisions(&mut tx, &remote).await?;
+            let identity_collisions = identity::collisions(&current, &remote);
             let mut merged = Vec::new();
             let mut projected = Vec::new();
             let mut dirty = !identity_collisions.is_empty();
@@ -2600,16 +2607,15 @@ impl Store {
         let mut conflicts = Vec::new();
         let mut ids = BTreeSet::new();
         let mut merged = Vec::new();
-        let identity_collisions = identity::collisions(&mut tx, remote).await?;
+        let mut identity_collisions = BTreeMap::new();
         for e in remote {
             check(e)?;
             if !ids.insert(e.id.clone()) {
                 return Err("恢复快照包含重复实体".into());
             }
-            if !identity::collisions(&mut tx, &[e.clone()])
-                .await?
-                .is_empty()
-            {
+            let collisions = identity::collisions(&local, std::slice::from_ref(e));
+            if !collisions.is_empty() {
+                identity_collisions.extend(collisions.into_iter().map(|item| (item.id.clone(), item)));
                 conflicts.push(e.clone());
                 continue;
             }
@@ -2698,7 +2704,7 @@ impl Store {
                 .filter_map(|e| local.get(&e.id).map(|l| as_change(l, Some(e))))
                 .chain(
                     identity_collisions
-                        .iter()
+                        .values()
                         .map(|l| as_change(l, old.get(&l.id))),
                 )
                 .collect();
