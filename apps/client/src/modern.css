@@ -191,11 +191,6 @@
   background: var(--surface-secondary);
   line-height: 1;
 }
-.workspace.modern-workspace .reference-day .date-strip-weekday {
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 500;
-}
 .workspace.modern-workspace .reference-day .date-strip-number {
   color: var(--text-primary);
   font-size: 15px;
@@ -221,10 +216,6 @@
   background: var(--primary);
   color: var(--on-primary);
 }
-.workspace.modern-workspace
-  .reference-day
-  .date-strip-day.is-selected
-  .date-strip-weekday,
 .workspace.modern-workspace
   .reference-day
   .date-strip-day.is-selected
@@ -1199,7 +1190,7 @@
   }
 }
 
-/* Keep the time switch and bounded date cards in one shared toolbar. */
+/* Date navigation stays within the schedule toolbar. */
 .workspace.modern-workspace .timeline-header {
   display: flex;
   align-items: center;
@@ -1221,30 +1212,6 @@
   align-items: center;
   gap: 16px;
   min-width: 0;
-}
-.workspace.modern-workspace .timeline-switcher {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  background: transparent;
-}
-.workspace.modern-workspace .timeline-switcher button {
-  min-width: 72px;
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-card);
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.workspace.modern-workspace .timeline-switcher button[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--primary-text);
-  border-color: color-mix(in srgb, var(--primary) 15%, var(--surface-card));
 }
 .workspace.modern-workspace .timeline-more {
   position: relative;
@@ -1387,25 +1354,6 @@
   background: var(--surface-secondary);
   font-size: 11px;
 }
-.workspace.modern-workspace .upcoming-toolbar {
-  padding: 20px 28px;
-}
-.workspace.modern-workspace .upcoming-range {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 0 28px 24px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.workspace.modern-workspace .upcoming-day {
-  border-top: 1px solid var(--line);
-}
-.workspace.modern-workspace .upcoming-day .work-row {
-  margin: 0 28px;
-}
-.workspace.modern-workspace .upcoming-range select,
 .workspace.modern-workspace .reference-day .work-row select {
   min-height: 36px;
   padding: 6px 10px;
@@ -1441,9 +1389,6 @@
     height: 30px;
     min-height: 30px;
   }
-  .workspace.modern-workspace .reference-day .date-strip-weekday {
-    font-size: 10px;
-  }
   .workspace.modern-workspace .reference-day .date-strip-number {
     font-size: 14px;
   }
@@ -1465,12 +1410,6 @@
   .workspace.modern-workspace .timeline-header {
     padding: 16px 16px 20px;
   }
-  .workspace.modern-workspace .upcoming-toolbar {
-    padding: 20px 16px;
-  }
-  .workspace.modern-workspace .upcoming-range {
-    padding: 0 16px 24px;
-  }
   .workspace.modern-workspace .timeline-attention {
     margin-inline: 16px;
     padding-inline: 16px;
@@ -1481,9 +1420,6 @@
   }
   .workspace.modern-workspace .timeline-independent {
     padding-inline: 20px;
-  }
-  .workspace.modern-workspace .upcoming-day .work-row {
-    margin-inline: 20px;
   }
   .workspace.modern-workspace .reference-day .work-row {
     grid-template-columns: 24px minmax(0, 1fr) auto;

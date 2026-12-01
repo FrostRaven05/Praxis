@@ -1,9 +1,11 @@
 import { feedbackMessage } from "../feedback-message";
+import praxisMark from "../../landing/mark.svg";
 import "../personal-shell.css";
 import "../feedback.css";
 import { AccountPage } from "../AccountPanel";
 import { PersonalProjectForm } from "../PersonalProjectForm";
 import { PersonalAgentPanel } from "../PersonalAgentPanel";
+import { TaskDeadlinePicker } from "../DatePicker";
 import {
   PersonalProjectList,
   PersonalProjectProgress,
@@ -84,7 +86,6 @@ const labels: Record<string, string> = {
   stats: "数据复盘",
   settings: "我的",
   inbox: "收件箱",
-  habits: "习惯",
   repeat: "重复任务",
   records: "记录",
   review: "回顾",
@@ -132,7 +133,7 @@ export function MobileApp() {
     [searchQuery, setSearchQuery] = useState("");
   const [basicProject, setBasicProject] = useState(false);
   const [captureTitle, setCaptureTitle] = useState("");
-  const [showAllRecommendations, setShowAllRecommendations] = useState(false);
+  const [captureDeadline, setCaptureDeadline] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
@@ -181,7 +182,6 @@ export function MobileApp() {
 
   useEffect(() => {
     setDayHandoff(null);
-    setShowAllRecommendations(false);
   }, [date, section]);
 
   const saving = useRef(false);
@@ -682,6 +682,7 @@ export function MobileApp() {
       updatedAt: new Date().toISOString(),
       data: {
         title: trimmed,
+        dueDate: captureDeadline || null,
         status: "todo",
         executionDate: date,
         dayPeriod: defaultPeriodForDate(
@@ -698,7 +699,10 @@ export function MobileApp() {
       },
     };
     const ok = await save(freshEntity, freshEntity.data);
-    if (ok) setCaptureTitle("");
+    if (ok) {
+      setCaptureTitle("");
+      setCaptureDeadline("");
+    }
   }
 
   async function toggleTaskCompletion(
@@ -753,7 +757,7 @@ export function MobileApp() {
       );
     setAcceptingId(taskId);
     try {
-      await save(
+        return await save(
         entity,
         mobileScheduleTaskPatch(entity, targetDate, resolvedPeriod),
       );
@@ -866,7 +870,7 @@ export function MobileApp() {
   const scheduled = mobileScheduledForDate(entities, date, timeZone);
   const recommendations =
     section === "tasks" && personalWork
-      ? recommendBacklog(personalWork, scheduled.dailyTasks, date, timeZone, 30)
+      ? recommendBacklog(personalWork, scheduled.dailyTasks, date, timeZone, 1)
       : [];
   const projectNames = new Map(
     projects.map((p) => [p.id, text(p, "title")]),
@@ -1019,7 +1023,8 @@ export function MobileApp() {
             startPomodoroFor(task);
           }}
           onScheduleToday={async (taskId) => {
-            await scheduleTaskIdForDate(taskId, date);
+            if (!(await scheduleTaskIdForDate(taskId, today)))
+              throw Error("未能确认已加入今日，请重试。");
           }}
         />
       )}
@@ -1080,7 +1085,7 @@ export function MobileApp() {
           </div>
           <div className="pm-top-title">
             <span className="pm-brand-chip">
-              <span className="pm-brand-mark">P</span>Praxis
+              <img className="pm-brand-mark" src={praxisMark} alt="" />Praxis
               <span className="pm-brand-dot">.</span>
             </span>
             <h1>{headerTitle}</h1>
@@ -1169,10 +1174,11 @@ export function MobileApp() {
                     key={d}
                     type="button"
                     className={`${isSelected ? "selected" : ""}${isTodayCell ? " is-today" : ""}`}
+                    aria-label={`${d}${isTodayCell ? " 今天" : ""}`}
                     aria-pressed={isSelected}
+                    aria-current={isTodayCell ? "date" : undefined}
                     onClick={() => chooseDate(d)}
                   >
-                    <small>{["一", "二", "三", "四", "五", "六", "日"][i]}</small>
                     <b>{Number(d.slice(-2))}</b>
                     <i
                       className={`pm-week-dot${dayHasTasks[i] ? " has-items" : ""}`}
@@ -1281,6 +1287,10 @@ export function MobileApp() {
                     onKeyDown={ime.onKeyDown}
                   />
                   {captureTitle.trim() && (
+                      <TaskDeadlinePicker value={captureDeadline} onChange={setCaptureDeadline}
+                        disabled={busy || childBusy || Boolean(pending.current)} />
+                    )}
+                    {captureTitle.trim() && (
                     <button
                       type="submit"
                       className="pm-capture-submit"
@@ -1298,9 +1308,9 @@ export function MobileApp() {
                     onStartPomodoro={(task) =>
                       startPomodoroFor({ id: task.id, title: task.title })
                     }
-                    onScheduleToday={(task) =>
-                      scheduleTaskIdForDate(task.id, date)
-                    }
+                    onScheduleToday={async (task) => {
+                      if (!(await scheduleTaskIdForDate(task.id, date))) throw Error("未能加入日程");
+                    }}
                     onCompleteParent={async (task) => {
                       const parent = tasks.find((t) => t.id === task.id);
                       if (parent) await toggleTaskCompletion(parent);
@@ -1320,7 +1330,7 @@ export function MobileApp() {
                   >
                     <div className="pm-recommendations-head">
                       <h2>
-                        建议任务 <span>{recommendations.length}</span>
+                        建议任务
                       </h2>
                       <button
                         type="button"
@@ -1335,10 +1345,7 @@ export function MobileApp() {
                       </button>
                     </div>
                     <ul className="pm-rec-list">
-                      {(showAllRecommendations
-                        ? recommendations
-                        : recommendations.slice(0, 5)
-                      ).map((row) => {
+                      {recommendations.map((row) => {
                         const projectName = row.task.projectId
                           ? projectNames.get(row.task.projectId)
                           : "杂事";
@@ -1409,17 +1416,6 @@ export function MobileApp() {
                         );
                       })}
                     </ul>
-                    {recommendations.length > 5 && (
-                      <button
-                        type="button"
-                        className="pm-rec-more"
-                        onClick={() => setShowAllRecommendations((v) => !v)}
-                      >
-                        {showAllRecommendations
-                          ? "收起建议"
-                          : `展开其余 ${recommendations.length - 5} 项`}
-                      </button>
-                    )}
                   </section>
                 )}
 

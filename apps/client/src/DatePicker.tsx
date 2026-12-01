@@ -16,6 +16,15 @@ import {
   shiftCalendarMonth,
 } from "./calendar-controls";
 
+export function TaskDeadlinePicker({ value, onChange, disabled }: {
+  value: string;
+  onChange: (date: string) => void;
+  disabled: boolean;
+}) {
+  return <DatePicker label="截止日期（可选）" value={value} onChange={onChange}
+    display={value ? `截止 ${value}` : "截止日期（可选）"} disabled={disabled} clearable />;
+}
+
 export function DatePicker({
   value,
   onChange,

@@ -62,6 +62,7 @@ async fn account_workspaces_keep_local_tasks_separate_after_reopening() {
     let a = Store::open(&a_path).await.unwrap();
     let b = Store::open(&b_path).await.unwrap();
     let command = praxis_desktop_lib::store::CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: id(),
         plan_id: id(),

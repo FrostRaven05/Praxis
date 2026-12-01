@@ -615,7 +615,7 @@ export class AiService {
       /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v));
     if (
       input.context.tasks.some((t) =>
-        [t.plannedStart, t.plannedEnd, t.executionDate].some(
+        [t.plannedStart, t.plannedEnd, t.executionDate, t.deadlineDate].some(
           (d) => d != null && !validDay(d),
         ),
       ) ||

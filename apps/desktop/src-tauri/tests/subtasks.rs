@@ -110,6 +110,7 @@ async fn splitting_scheduled_parent_requires_confirmation_and_preserves_plan_his
     .await
     .unwrap();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: parent.clone(),
         plan_id: plan.clone(),
@@ -269,6 +270,7 @@ async fn finished_children_can_complete_the_parent_on_the_day_list() {
     let plan = id();
     let child = id();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: parent.clone(),
         plan_id: plan.clone(),

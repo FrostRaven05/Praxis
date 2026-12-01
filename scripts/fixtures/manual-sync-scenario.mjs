@@ -97,8 +97,7 @@ export async function runSyncScenario(page, mode) {
   ).toBeVisible();
   await expect(sync).toBeEnabled();
   if (mode === "desktop") {
-    await page.locator(".project-list-link").click();
-    const list = page.getByRole("region", { name: "个人项目列表" });
+    const list = page.getByRole("navigation", { name: "项目列表" });
     await expect(list.getByText("个人项目甲", { exact: true })).toBeVisible();
     await page.evaluate(() => {
       const f = window.__todoFixture;
@@ -197,7 +196,16 @@ export async function runSyncScenario(page, mode) {
         if (name === "lan_sync_status")
           return Promise.resolve({ entityConflicts: 1, message: "UNIQUE constraint failed: daily_plan_items.owner_id, daily_plan_items.task_id, daily_plan_items.execution_date" });
         if (name === "lan_entity_conflicts")
-          return Promise.resolve([{ operationId: "a", local: [], remote: [], message: "两端内容已变化" }]);
+          return Promise.resolve([{
+            operationId: "a", token: "snapshot-a",
+            bases: { t: { title: "旧名", notes: "原备注", priority: 1, tags: ["旧标签"] } },
+            local: [{ id:"t", kind:"task", data:{title:"本机名",notes:"本机备注",priority:2,tags:["本机标签"]},deleted:false }],
+            remote: [{ id:"t", kind:"task", data:{title:"云端名",notes:"云端备注",priority:1,tags:["旧标签","云端标签"]},deleted:false }],
+          }]);
+        if (name === "lan_entity_resolve") {
+          window.__todoFixture.resolution = args;
+          return Promise.resolve();
+        }
         return original(name, args);
       };
     });
@@ -207,6 +215,16 @@ export async function runSyncScenario(page, mode) {
     await expect(dialog).toBeVisible();
     await expect.poll(() => dialog.evaluate(el => el.matches(":modal"))).toBe(true);
     await expect(dialog).toContainText("同一任务在同一天有重复安排");
+    await expect(dialog.getByRole("radio")).toHaveCount(4);
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    const save = dialog.getByRole("button",{name:"保存合并结果"});
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("radio",{name:"标题 · 云端"}).check();
+    await dialog.getByRole("radio",{name:"备注 · 本机"}).check();
+    await save.click();
+    await expect.poll(() => page.evaluate(() => window.__todoFixture.resolution?.merged[0].data)).toEqual({
+      title:"云端名", notes:"本机备注", priority:2, tags:["云端标签","本机标签"]
+    });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(repair).toBeFocused();

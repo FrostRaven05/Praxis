@@ -76,6 +76,7 @@ async fn mixed_task_and_habit_reorder_is_atomic_on_stale_versions_and_outbox_fai
     let task = id();
     let plan = id();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: task.clone(),
         plan_id: plan.clone(),

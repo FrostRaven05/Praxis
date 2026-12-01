@@ -5,13 +5,12 @@ import {
   accountStorage,
   type AccountStatus,
 } from "./account-storage";
-import { ThemeSettings } from "./ThemeSettings";
 import { ProjectIcon } from "./ProjectIcon";
 import { useProjectList } from "./useProjectList";
 import { AppUpdate } from "./AppUpdate";
 import "./account.css";
 
-export type SettingsSection = "account" | "appearance" | "general";
+export type SettingsSection = "account" | "general";
 
 export function AccountButton({
   onClick,
@@ -225,7 +224,6 @@ export function AccountPage({
   );
   const nav = [
     ["account", "账户与安全"],
-    ["appearance", "外观"],
     ["general", "通用"],
   ] as const;
   const shell = (
@@ -560,14 +558,6 @@ export function AccountPage({
         )}
       </section>
       )}
-      {section === "appearance" && (
-        <section aria-labelledby={`${id}-theme-heading`}>
-          <header className="settings-pane-heading">
-            <h2 id={`${id}-theme-heading`}>外观</h2>
-          </header>
-          <ThemeSettings />
-        </section>
-      )}
       {section === "general" && (
         <section aria-labelledby={`${id}-general-heading`}>
           <header className="settings-pane-heading">
@@ -635,12 +625,6 @@ function SettingsNavIcon({ name }: { name: SettingsSection }) {
     strokeWidth: 1.7,
     "aria-hidden": true as const,
   };
-  if (name === "appearance")
-    return (
-      <svg {...common}>
-        <path d="M4 14a8 8 0 0 1 14-5l2 2-3 1 1 3-2 2-3-1-2 2-2-2-3 1 1-3-3-1 2-2" />
-      </svg>
-    );
   if (name === "general")
     return (
       <svg {...common}>

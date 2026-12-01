@@ -730,3 +730,17 @@ it("rolls back malformed UUID and empty continuation pages", async () => {
     db.close();
   }
 });
+it("merges concurrent task tag membership without blocking the batch", async () => {
+  const {db,storage}=setup();
+  try {
+    await storage.lanBind(binding);
+    const task=entity("task",{title:"Tagged",status:"todo",tags:["old"]});
+    await storage.entityPull(page([task]));
+    await save(storage,{...task,data:{...task.data,tags:["local"]}},1);
+    await storage.entityPull(page([{...task,version:2,data:{...task.data,tags:["old","remote"]}}],2));
+    expect((await storage.entityState()).conflicts).toHaveLength(0);
+    expect((await storage.workspaceSnapshot()).entities.find(e=>e.id===task.id)?.data.tags).toEqual(["local","remote"]);
+  } finally {
+    db.close();
+  }
+});

@@ -58,15 +58,15 @@ try {
   await start();
   await expect(page.locator(".account-avatar svg")).toBeVisible();
   await page.getByRole("button", {name: "设置", exact: true}).click();
-  await page.getByRole("button", {name: "外观", exact: true}).click();
-  await expect(page.getByText("紫府", {exact:true})).toBeVisible();
+  await expect(page.getByRole("button", {name: "外观", exact: true})).toHaveCount(0);
+  await expect(page.getByRole("button", {name: "通用", exact: true})).toBeVisible();
   await expect(page.locator('input[type="color"], [role="radio"]')).toHaveCount(0);
   for (const colorScheme of ["light","dark"]) {
     await page.emulateMedia({colorScheme});
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary").trim().toUpperCase())).toBe("#C8BDE8");
     await page.screenshot({path:join(evidence, "theme-"+colorScheme+".png")});
   }
-  checks.push("Purple accent survives legacy preferences in light and dark modes; single appearance and profile icon visible.");
+  checks.push("Purple accent survives legacy preferences in light and dark modes; appearance settings removed and profile icon visible.");
   expect(errors).toEqual([]);
   await writeFile(
     join(evidence, "verification.json"),

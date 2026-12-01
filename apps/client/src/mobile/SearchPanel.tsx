@@ -95,7 +95,6 @@ export function SearchPanel({
                 "task",
                 "project",
                 "record",
-                "habit",
                 "strategy",
                 "decision",
                 "review",

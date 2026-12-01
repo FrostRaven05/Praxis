@@ -682,6 +682,7 @@ async fn native_daily_plan_collision_preserves_existing_arrangement_and_accepts_
     let task = id();
     let plan = id();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: task.clone(),
         plan_id: plan.clone(),
@@ -781,6 +782,7 @@ async fn preexisting_workspace_upload_receipts_quiesce_without_feedback_loop() {
     let (_d, s) = setup().await;
     let task = id();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: task,
         plan_id: id(),

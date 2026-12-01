@@ -1,5 +1,6 @@
 import { feedbackMessage } from "./feedback-message";
 import { cleanAiProse } from "./ai-prose";
+import { useImeSubmit } from "./useImeSubmit";
 import { useEffect, useRef, useState } from "react";
 import {
   AI_MAX_TASKS,
@@ -14,6 +15,7 @@ import {
   draftParentKeys,
   draftReadyLeafTasks,
   newPersonalAgentDraft,
+  nextConversation,
   personalAgentApply,
   personalAgentBasis,
   personalAgentKey,
@@ -25,6 +27,7 @@ import {
   type PersonalAgentMode,
   type PersonalAgentSnapshot,
   type PersonalAgentTask,
+  type NextMessage,
 } from "./personal-agent-model";
 import "./personal-agent.css";
 
@@ -52,6 +55,9 @@ export function PersonalAgentPanel({
   port?: typeof personalAgentStorage;
 }) {
   const creatingProject = mode === "decompose" && !projectId;
+  const ime = useImeSubmit();
+  const [reply, setReply] = useState("");
+  const [localPick, setLocalPick] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null),
     alive = useRef(false),
     key = useRef<string | null>(null),
@@ -152,6 +158,7 @@ export function PersonalAgentPanel({
   }
 
   useEffect(() => {
+    let closed = false;
     alive.current = true;
     const previous =
       document.activeElement instanceof HTMLElement
@@ -164,12 +171,12 @@ export function PersonalAgentPanel({
           projectId,
           creatingProject ? { newProject: true } : undefined,
         );
-        if (!alive.current) return;
+        if (closed) return;
         setSnapshot(fresh);
         key.current = personalAgentKey(fresh, mode);
         const raw = localStorage.getItem(key.current),
           saved = restorePersonalAgentDraft(raw, fresh, mode);
-        if (raw && !saved) {
+        if (raw && !saved && mode !== "next") {
           setError("上次保存的草稿无法读取，请点「重新开始」。");
           return;
         }
@@ -195,17 +202,18 @@ export function PersonalAgentPanel({
           setStale(true);
         try {
           const service = await port.status();
-          if (alive.current) setEnabled(service.enabled);
+          if (!closed) setEnabled(service.enabled);
         } catch {
           /* 未连接时不额外提示 */
         }
       } catch (e) {
-        if (alive.current) setError(fail(e));
+        if (!closed) setError(fail(e));
       } finally {
-        if (alive.current) setLoading(false);
+        if (!closed) setLoading(false);
       }
     })();
     return () => {
+      closed = true;
       alive.current = false;
       stopPoll();
       dialog.current?.close();
@@ -213,7 +221,7 @@ export function PersonalAgentPanel({
     };
   }, []);
 
-  async function generate(overrideInput?: string) {
+  async function generate(overrideInput?: string, conversation?: NextMessage[]) {
     if (busyRef.current || !draftRef.current || !snapshot) return;
     const current = draftRef.current;
     if (current.pending || current.receipt) return;
@@ -253,7 +261,7 @@ export function PersonalAgentPanel({
             input: nextInput,
             constraints:
               mode === "next"
-                ? "用自然亲切的个人助理口吻推荐一个已有任务先做，不新建任务、不改日期状态。文字简洁易读，严禁出现任何任务ID、UUID或「只读约束」等系统术语。"
+                ? "结合先前对话和用户最新要求，从当前可执行任务中推荐一项，考虑截止日期。若没有合适的任务，问一个简短问题。不新建或修改任务，回复中不出现 ID 或系统术语。"
                 : creatingProject
                   ? "用自然简洁的助理口吻新建个人项目并拆成两级任务与依赖；不配置估时或奖励，文字中不要出现任务ID或系统术语。"
                   : "用自然简洁的助理口吻拆成两级或平铺任务与依赖；不配置估时或奖励，文字中不要出现任务ID或系统术语。",
@@ -262,7 +270,7 @@ export function PersonalAgentPanel({
       if (!request.input || request.input.length > 8000)
         throw Error("请先填写项目目标。");
       if (!unresolved) {
-        if (key.current && current.request)
+        if (mode === "decompose" && key.current && current.request)
           localStorage.setItem(
             key.current + ":history:" + current.request.id,
             JSON.stringify(current),
@@ -274,6 +282,7 @@ export function PersonalAgentPanel({
           {
             ...current,
             input: overrideInput ?? current.input,
+            ...(conversation ? { conversation } : {}),
             request,
             run: null,
             tasks: [],
@@ -281,6 +290,7 @@ export function PersonalAgentPanel({
           },
           true,
         );
+        if (conversation) setReply("");
       }
       stopPoll();
       polls.current = 0;
@@ -507,10 +517,10 @@ export function PersonalAgentPanel({
   };
 
   const renderNextTaskActions = (taskId: string, title: string) => {
-    const contextTask = source?.tasks.find((t) => t.id === taskId);
+    const contextTask = snapshot?.context.tasks.find((t) => t.id === taskId);
     const alreadyToday =
       scheduledIds.has(taskId) ||
-      (source?.date != null && contextTask?.executionDate === source.date);
+      (snapshot?.context.date != null && contextTask?.executionDate === snapshot.context.date);
     return (
       <div className="pa-next-actions">
         {onStartPomodoro && (
@@ -523,7 +533,7 @@ export function PersonalAgentPanel({
               onClose();
             }}
           >
-            ▶ 番茄钟开干
+            开始专注
           </button>
         )}
         {onScheduleToday && (
@@ -538,19 +548,6 @@ export function PersonalAgentPanel({
               : alreadyToday
                 ? "已在今日"
                 : "+ 加入今日"}
-          </button>
-        )}
-        {onOpenTask && (
-          <button
-            type="button"
-            className="pa-btn pa-btn-ghost"
-            disabled={working || schedulingId !== null}
-            onClick={() => {
-              onClose();
-              onOpenTask(taskId);
-            }}
-          >
-            查看
           </button>
         )}
       </div>
@@ -754,10 +751,31 @@ export function PersonalAgentPanel({
     );
   };
 
+  const savedProposal = mode === "next" && !stale && run?.status === "ready" ? run.proposal : null;
+  const proposal = savedProposal?.suggestedTaskId &&
+    !snapshot?.context.personal?.candidateTaskIds?.includes(savedProposal.suggestedTaskId)
+    ? null : savedProposal;
+  const localSuggestion = snapshot?.suggestions[localPick] ?? snapshot?.suggestions[0];
+  const suggestedId = proposal ? proposal.suggestedTaskId : localSuggestion?.taskId;
+  const suggestedTask = snapshot?.context.tasks.find((task) => task.id === suggestedId);
+  const nextText = proposal
+    ? [...new Set([proposal.summary, proposal.nextAction, proposal.question]
+        .map(cleanAiProse).filter((line) => line && line !== suggestedTask?.title))].join("\n")
+    : localSuggestion?.reason ?? "";
+  const history = stale ? [] : draft?.conversation ?? [];
+  const latestMessage = history.at(-1);
+
+  function sendReply() {
+    if (!reply.trim() || !enabled || locked || ime.blocked() || schedulingId) return;
+    const previous = [suggestedTask?.title, nextText].filter(Boolean).join("\n");
+    const turn = nextConversation(history, previous, reply);
+    void generate(turn.input, turn.messages);
+  }
+
   return (
     <dialog
       ref={dialog}
-      className="personal-agent-dialog"
+      className={mode === "next" ? "personal-agent-dialog pa-next-dialog" : "personal-agent-dialog"}
       aria-label="行动助手"
       onCancel={(e) => {
         e.preventDefault();
@@ -777,14 +795,6 @@ export function PersonalAgentPanel({
             {!creatingProject && snapshot?.context.project?.name && (
               <span className="pa-project-pill">
                 {snapshot.context.project.name}
-              </span>
-            )}
-            {mode === "next" && snapshot && (
-              <span className="pa-stats-pill">
-                共 {snapshot.facts.taskCount} 项
-                {snapshot.facts.overdue > 0
-                  ? ` · ${snapshot.facts.overdue} 项逾期`
-                  : ""}
               </span>
             )}
           </div>
@@ -817,126 +827,58 @@ export function PersonalAgentPanel({
 
           {mode === "next" && snapshot && (
             <div className="pa-next-view">
-              <section
-                className="pa-next-list"
-                aria-label="系统下一步建议"
-              >
-                {!snapshot.suggestions.length ? (
-                  <p className="pa-empty">
-                    目前没有可直接推进的任务，可以去新建或拆解一个目标。
-                  </p>
-                ) : (
-                  snapshot.suggestions.map((t, index) => (
-                    <article
-                      className={`pa-next-card${index === 0 ? " is-top" : ""}`}
-                      key={t.taskId}
-                    >
-                      <div className="pa-next-card-head">
-                        <strong className="pa-next-title">{t.title}</strong>
-                        <span className="pa-tag">{t.reason}</span>
-                      </div>
-                      {renderNextTaskActions(t.taskId, t.title)}
-                    </article>
-                  ))
-                )}
-              </section>
-
-              <section className="pa-ai-pick">
+              {latestMessage?.role === "user" && (
+                <p className="pa-user-message" aria-label="你的要求">{latestMessage.text}</p>
+              )}
+              <section aria-label="下一步建议" aria-live="polite">
                 {unresolved ? (
                   <div className="pa-running-bar">
-                    <span role="status">
-                      {working ? "AI 正在分析下一步…" : "等待查询结果"}
-                    </span>
-                    <button
-                      type="button"
-                      className="pa-btn"
-                      disabled={working}
-                      onClick={() => void query()}
-                    >
-                      查询
-                    </button>
-                    <button
-                      type="button"
-                      className="pa-btn pa-btn-ghost"
-                      disabled={busyRef.current}
-                      onClick={() => void cancel()}
-                    >
-                      停止
-                    </button>
+                    <span role="status">{working ? "正在调整建议…" : "上次调整还没有返回结果。"}</span>
+                    {!working && <button type="button" className="pa-btn"
+                      onClick={() => void generate()}>重试</button>}
+                    <button type="button" className="pa-btn pa-btn-ghost" disabled={busyRef.current}
+                      onClick={() => void cancel()}>停止</button>
                   </div>
-                ) : run?.proposal ? (
-                  <div
-                    className="pa-ai-pick-card"
-                    aria-label="AI生成内容"
-                  >
-                    <div className="pa-ai-pick-head">
-                      <span>✦ AI 推荐先做</span>
-                      <button
-                        type="button"
-                        className="pa-icon-btn"
-                        disabled={working || !enabled}
-                        onClick={startAgain}
-                      >
-                        换个建议
-                      </button>
-                    </div>
-                    {stale && (
-                      <p className="pa-warn" role="alert">
-                        任务已更新，可点「换个建议」重新读取。
-                      </p>
+                ) : suggestedTask || nextText ? (
+                  <div className="pa-ai-pick-card">
+                    {suggestedTask && <h3 className="pa-ai-pick-task">{suggestedTask.title}</h3>}
+                    {nextText && <p className="pa-ai-pick-summary">{nextText}</p>}
+                    {suggestedTask?.deadlineDate && (
+                      <small>截止 {suggestedTask.deadlineDate}</small>
                     )}
-                    {(() => {
-                      const pickedTask = run.proposal.suggestedTaskId
-                        ? source?.tasks.find(
-                            (t) => t.id === run.proposal?.suggestedTaskId,
-                          )
-                        : null;
-                      const summaryText = cleanAiProse(run.proposal.summary);
-                      const nextActionText = cleanAiProse(
-                        run.proposal.nextAction,
-                      );
-                      return (
-                        <>
-                          {pickedTask && (
-                            <h3 className="pa-ai-pick-task">
-                              {pickedTask.title}
-                            </h3>
-                          )}
-                          {summaryText && (
-                            <p className="pa-ai-pick-summary">{summaryText}</p>
-                          )}
-                          {nextActionText &&
-                            nextActionText !== pickedTask?.title && (
-                              <p className="pa-ai-pick-action">
-                                <span>下一步</span>
-                                {nextActionText}
-                              </p>
-                            )}
-                          {run.proposal.suggestedTaskId &&
-                            renderNextTaskActions(
-                              run.proposal.suggestedTaskId,
-                              pickedTask?.title ?? nextActionText,
-                            )}
-                        </>
-                      );
-                    })()}
+                    {suggestedTask && renderNextTaskActions(suggestedTask.id, suggestedTask.title)}
                   </div>
                 ) : (
-                  <div className="pa-ai-pick-trigger">
-                    <button
-                      type="button"
-                      className="pa-btn"
-                      disabled={!enabled || working || stale}
-                      onClick={() => void generate()}
-                    >
-                      ✦ 让 AI 挑一个最值得先做的
-                    </button>
-                    {!enabled && !loading && (
-                      <span className="pa-muted-hint">未配置 AI 模型</span>
-                    )}
-                  </div>
+                  <p className="pa-empty">目前没有可直接开始的任务。</p>
                 )}
               </section>
+              {run?.status === "failed" && (
+                <p className="pa-error" role="alert">{run.error?.message ?? "调整失败，请重试。"}</p>
+              )}
+              {run?.status === "cancelled" && <p role="status">已停止调整。</p>}
+              {(localSuggestion || proposal?.question) && (
+                enabled ? (
+                  <form className="pa-clarify-row" aria-label="对话调整建议"
+                    onSubmit={(event) => { event.preventDefault(); sendReply(); }}>
+                    <input aria-label="调整建议" placeholder="说说你的想法，比如「我只有十分钟」"
+                      value={reply} maxLength={2000} disabled={locked || schedulingId !== null}
+                      onCompositionStart={ime.onCompositionStart} onCompositionEnd={ime.onCompositionEnd}
+                      onKeyDown={ime.onKeyDown} onChange={(event) => setReply(event.target.value)} />
+                    <button type="submit" className="pa-btn pa-btn-primary"
+                      disabled={locked || schedulingId !== null || !reply.trim()}>发送</button>
+                  </form>
+                ) : !loading && (
+                  <div className="pa-running-bar">
+                    {snapshot.suggestions.length > 1 && !proposal && !unresolved && (
+                      <button type="button" className="pa-btn" disabled={schedulingId !== null}
+                        onClick={() => setLocalPick((n) => (n + 1) % snapshot.suggestions.length)}>
+                        换一个
+                      </button>
+                    )}
+                    <span className="pa-muted-hint">连接 AI 后可对话调整建议。</span>
+                  </div>
+                )
+              )}
             </div>
           )}
 

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { DailyTask, WorkSnapshot, WorkTask } from "@praxis/application";
-import { dayTimeline, recommendBacklog, upcomingDayRows } from "./day-timeline";
+import { dayTimeline, recommendBacklog } from "./day-timeline";
 
 const zone = "Asia/Hong_Kong";
 const date = "2026-10-11";
@@ -120,27 +120,6 @@ test("retains unscheduled deadlines, overdue follow-ups and focus, while excludi
   ]);
   expect(result.periods).toEqual({ morning: [], afternoon: [], evening: [] });
 });
-test("upcoming keeps daily schedules and deduplicates tasks with multiple date reasons", () => {
-  const data = snapshot([
-    task("scheduled"),
-    task("both", {
-      plan: { kind: "date", date },
-      deadline: { kind: "date", date },
-    }),
-    task("done", { plan: { kind: "date", date }, status: "completed" }),
-  ]);
-  data.legacyPlans = [
-    { taskId: "scheduled", date, focus: 0, rank: 0 },
-    { taskId: "both", date, focus: 0, rank: 1 },
-  ];
-  expect(
-    upcomingDayRows(data, date, zone).map((row) => [row.task.id, row.reasons]),
-  ).toEqual([
-    ["scheduled", ["安排"]],
-    ["both", ["计划", "截止"]],
-  ]);
-});
-
 test("suggestions list parent tasks from active projects and miscellaneous work, and skip subtasks", () => {
   const tasks = [
     task("plain"),

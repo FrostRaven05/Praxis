@@ -86,3 +86,19 @@
     border-radius: 0;
   }
 }
+/* The brand asset carries its own purple tile in both color schemes. */
+.workspace.modern-workspace img.brand-mark {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  object-fit: contain;
+}
+.pm-app img.pm-brand-mark {
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  object-fit: contain;
+}

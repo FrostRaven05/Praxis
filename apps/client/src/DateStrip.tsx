@@ -14,10 +14,7 @@ export function DateStrip({
 }) {
   const value = new Date(date + "T12:00:00Z");
   const monday = shiftDate(date, -((value.getUTCDay() + 6) % 7));
-  const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-  const shortWeekdays = ["日", "一", "二", "三", "四", "五", "六"];
-  const weekday = weekdays[value.getUTCDay()];
-  const label = `${value.getUTCMonth() + 1}月${value.getUTCDate()}日 ${weekday}`;
+  const label = `${value.getUTCMonth() + 1}月${value.getUTCDate()}日`;
   return (
     <div className="date-strip-row">
       <nav className="date-strip" aria-label="日期导航">
@@ -34,7 +31,6 @@ export function DateStrip({
         <div className="date-strip-days">
           {Array.from({ length: 7 }, (_, index) => {
             const item = shiftDate(monday, index);
-            const itemDate = new Date(item + "T12:00:00Z");
             return (
               <button
                 key={item}
@@ -45,9 +41,6 @@ export function DateStrip({
                 aria-current={item === today ? "date" : undefined}
                 onClick={() => onSelect(item)}
               >
-                <span className="date-strip-weekday" aria-hidden="true">
-                  {shortWeekdays[itemDate.getUTCDay()]}
-                </span>
                 <span className="date-strip-number">{item.slice(-2)}</span>
               </button>
             );

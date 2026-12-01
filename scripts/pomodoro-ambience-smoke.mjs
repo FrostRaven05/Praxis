@@ -21,7 +21,7 @@ const tracks = Object.values(manifest.categories).flatMap(
   (group) => group.variants,
 );
 assert.equal(Object.keys(manifest.categories).length, 12);
-assert.equal(tracks.length, 48);
+assert.equal(tracks.length, 12);
 for (const track of tracks) {
   const bytes = await readFile(resolve("apps/client/public", track.file));
   assert.equal(bytes.length, track.bytes, track.file);
@@ -105,13 +105,6 @@ try {
       await menu
         .getByRole("menuitemradio", { name: group.name, exact: true })
         .click();
-      const picker = page.getByRole("combobox", {
-        name: `${group.name}音轨`,
-        exact: true,
-      });
-      await expect(picker.locator("option")).toHaveCount(group.variants.length);
-      const last = group.variants.at(-1);
-      await picker.selectOption(last.id);
       await expect
         .poll(() =>
           page.evaluate(() => {
@@ -124,12 +117,9 @@ try {
               : "";
           }),
         )
-        .toBe(last.file);
+        .toBe(group.variants[0].file);
     }
     await menu.getByRole("menuitemradio", { name: "猫", exact: true }).click();
-    await expect(
-      page.getByRole("combobox", { name: "猫音轨", exact: true }),
-    ).toHaveValue("Cat purr 2");
     await expect
       .poll(() =>
         page.evaluate(() => Number.isFinite(window.__audio.at(-2)?.duration)),
@@ -164,16 +154,16 @@ try {
       .toBe(true);
 
     // A failed asset must reset the selected control and announce a retry.
-    await page.route("**/ambience/ppbzy/cat/2.mp3", (route) =>
+    await page.route("**/ambience/ppbzy/cat/1.mp3", (route) =>
       route.fulfill({ status: 404, body: "missing audio" }),
     );
     await trigger.click();
     await menu.getByRole("menuitemradio", { name: "猫", exact: true }).click();
     await expect(trigger).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("status")).toContainText("环境音播放失败");
-    await page.unroute("**/ambience/ppbzy/cat/2.mp3");
+    await page.unroute("**/ambience/ppbzy/cat/1.mp3");
     checks.push(
-      `${mode}: 12 categories, all variant menus, playback, remembered cat variant, crossfade loop, stop and missing-asset recovery`,
+      `${mode}: 12 categories, single-track playback, crossfade loop, stop and missing-asset recovery`,
     );
 
     if (mode === "desktop") {

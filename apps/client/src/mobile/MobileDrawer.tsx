@@ -110,7 +110,6 @@ export function MobileDrawer(props: Props) {
           <div className="pm-drawer-primary">
             {link("tasks", "今日", <TaskPanelIcon name="sun" />)}
             {link("todos", "杂事", <TaskPanelIcon name="check" />)}
-            {link("habits", "习惯", <MobileNavIcon name="tasks" />)}
             {link("stats", "数据复盘", <MobileNavIcon name="stats" />)}
           </div>
           <section

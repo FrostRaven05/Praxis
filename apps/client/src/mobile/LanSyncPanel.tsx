@@ -1,3 +1,4 @@
+import { ConflictChoices } from "../ConflictChoices";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SyncButton } from "../SyncButton";
@@ -49,10 +50,8 @@ export function LanSyncPanel({
     typeof mobileStorage.entityResolve
   > | null>(null);
   const [pending, setPending] = useState(false);
-  const [mergeDrafts, setMergeDrafts] = useState<Record<string, string>>({});
   const [repairDraft, setRepairDraft] = useState("");
   const repairBase = useRef<WorkspaceEntity[] | null>(null);
-  const mergeBases = useRef<Record<string, string>>({});
   const repairPending = useRef<WorkspaceCommand | null>(null);
   async function snapshot() {
     let all: WorkspaceEntity[] = [],
@@ -236,39 +235,6 @@ export function LanSyncPanel({
       }
     }
   }
-  function resolve(c: NonNullable<State>["conflicts"][number], keep: boolean) {
-    if (
-      resolution.current ||
-      !confirm(
-        keep
-          ? "保留本机这一批内容，并基于远端版本重新上传？远端版本将留在同步活动历史。"
-          : "采用远端这一批内容？本机版本将留在同步活动历史。",
-      )
-    )
-      return;
-    resolution.current = [c.operationId, keep, c.expected, crypto.randomUUID()];
-    setPending(true);
-    void retry();
-  }
-  function mergeConflict(c: NonNullable<State>["conflicts"][number]) {
-    if (resolution.current) return;
-    try {
-      const entities = JSON.parse(
-        mergeDrafts[c.operationId] ?? JSON.stringify(c.batch.entities),
-      ) as WorkspaceEntity[];
-      resolution.current = [
-        c.operationId,
-        true,
-        mergeBases.current[c.operationId] ?? c.expected,
-        crypto.randomUUID(),
-        entities,
-      ];
-      setPending(true);
-      void retry();
-    } catch {
-      setMessage("合并内容不是有效 JSON，请检查后重试");
-    }
-  }
   async function repair() {
     try {
       if (!repairPending.current) {
@@ -336,47 +302,25 @@ export function LanSyncPanel({
               </div>
             )}
             {state?.conflicts.map((c) => (
-              <div key={c.operationId} data-testid="entity-sync-conflict">
-                <p>{c.batch.entities.length} 项关联内容存在冲突</p>
-                <p>本机版本</p>
-                <pre>{JSON.stringify(c.local, null, 2)}</pre>
-                <p>远端版本</p>
-                <pre>
-                  {JSON.stringify(
-                    c.batch.entities.map((e) => ({
-                      kind: e.kind,
-                      data: e.data,
-                      deleted: e.deleted,
-                    })),
-                    null,
-                    2,
-                  )}
-                </pre>
-                <button onClick={() => resolve(c, true)}>保留本机版本</button>
-                <button onClick={() => resolve(c, false)}>采用服务端</button>
-                <details>
-                  <summary>逐项编辑合并内容</summary>
-                  <p>
-                    编辑 data 与 deleted
-                    保留双方需要的字段；条目编号、类型及创建时间保持不变。
-                  </p>
-                  <textarea
-                    aria-label="合并冲突内容"
-                    value={
-                      mergeDrafts[c.operationId] ??
-                      JSON.stringify(c.batch.entities, null, 2)
-                    }
-                    onChange={(e) => {
-                      mergeBases.current[c.operationId] ??= c.expected;
-                      setMergeDrafts({
-                        ...mergeDrafts,
-                        [c.operationId]: e.target.value,
-                      });
-                    }}
-                  />
-                  <button onClick={() => mergeConflict(c)}>保存合并版本</button>
-                </details>
-              </div>
+              <ConflictChoices
+                key={c.operationId + c.expected}
+                local={c.local}
+                remote={c.batch.entities}
+                bases={c.bases}
+                disabled={pending}
+                onSave={(entities) => {
+                  if (resolution.current) return;
+                  resolution.current = [
+                    c.operationId,
+                    true,
+                    c.expected,
+                    crypto.randomUUID(),
+                    entities,
+                  ];
+                  setPending(true);
+                  void retry();
+                }}
+              />
             ))}
           </div>
         </details>

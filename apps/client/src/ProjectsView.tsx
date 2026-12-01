@@ -1,7 +1,7 @@
 import { feedbackMessage } from "./feedback-message";
 import { PersonalTodoHome } from "./PersonalTodoHome";
 import { PersonalProjectForm } from "./PersonalProjectForm";
-import { PersonalProjectList, PersonalProjectProgress } from "./PersonalProjectList";
+import { PersonalProjectProgress } from "./PersonalProjectList";
 import { desktopProjectSave } from "./personal-project-storage";
 import { personalTasks } from "./personal-task-storage";
 import type { WorkSnapshot } from "@praxis/application";
@@ -27,6 +27,7 @@ export function ProjectsView({
   form,
   onFormChange: setForm,
   onSettings,
+  onCancelForm,
   onOpenPersonalAgent,
 }: {
   selectedId: string | null;
@@ -37,6 +38,7 @@ export function ProjectsView({
   form: "new" | "edit" | null;
   onFormChange: (form: "new" | "edit" | null) => void;
   onSettings: () => void;
+  onCancelForm: () => void;
   onOpenPersonalAgent?: (
     mode: "decompose" | "next",
     projectId?: string,
@@ -177,11 +179,11 @@ export function ProjectsView({
                 createSave={() => desktopProjectSave(form === "edit" ? (selected ?? null) : null)}
                 modal
                 onBusyChange={setFormLocked}
-                onCancel={() => setForm(null)}
+                onCancel={onCancelForm}
                 {...(form === "new" && onOpenPersonalAgent
                   ? {
                       onSwitchToAi: (seed: string) => {
-                        setForm(null);
+                        onCancelForm();
                         onOpenPersonalAgent("decompose", undefined, seed);
                       },
                     }
@@ -201,7 +203,6 @@ export function ProjectsView({
                     返回归档项目
                   </button>
                 )}
-                <button className="project-back-button" disabled={locked} onClick={() => setSelectedId(null)}>← 全部项目</button>
                 <header className="project-summary">
                   <span className="project-summary-icon">
                     <ProjectIcon name="folder" />
@@ -350,18 +351,7 @@ export function ProjectsView({
                 </section>
               </>
             )}
-            {!selected && work && (
-              <PersonalProjectList
-                work={work}
-                disabled={locked || loading}
-                onOpen={setSelectedId}
-                onCreate={() => setForm("new")}
-                {...(onOpenPersonalAgent
-                  ? { onAiCreate: () => onOpenPersonalAgent("decompose") }
-                  : {})}
-                onEdit={id => {if(!items.some(p=>p.id===id)){setError("项目资料已变化，请重新读取后编辑");return;}setSelectedId(id);setForm("edit");}}
-              />
-            )}
+            {!selected && !form && !loading && !error && <p role="status">该项目已移除，请从侧栏选择项目。</p>}
           </div>
         </div>
       </section>

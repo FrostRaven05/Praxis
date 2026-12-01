@@ -7,6 +7,7 @@ import {
 } from "@praxis/application";
 import type { PersonalTodoPort } from "./PersonalTodoHome";
 import { useImeSubmit } from "./useImeSubmit";
+import { TaskDeadlinePicker } from "./DatePicker";
 import "./personal-task-inline.css";
 
 export function quickDates() {
@@ -176,13 +177,14 @@ export function PersonalTaskComposer({
           onCompositionEnd={ime.onCompositionEnd}
           onKeyDown={ime.onKeyDown}
         />
-        {(busy || unknown || committed) && (
+        <TaskDeadlinePicker value={date} onChange={setDate} disabled={locked || !canCreate} />
+        {(title.trim() || busy || unknown || committed) && (
           <button
             type="submit"
             className="primary"
             disabled={disabled || busy}
           >
-            {busy ? "保存中…" : committed ? "重新读取任务" : "重试原操作"}
+            {busy ? "保存中…" : committed ? "重新读取任务" : unknown ? "重试原操作" : "添加"}
           </button>
         )}
       </div>

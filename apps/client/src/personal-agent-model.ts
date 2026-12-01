@@ -7,6 +7,7 @@ import {
 } from "@praxis/application";
 import {
   AI_MAX_TASKS,
+  AI_MAX_INPUT,
   isAiTaskReady,
   validateAiProposal,
   uuidPattern,
@@ -96,6 +97,7 @@ export function personalAgentSnapshot(
       plannedStart: meta.plannedStart ?? null,
       plannedEnd: meta.plannedEnd ?? null,
       executionDate: meta.executionDate ?? null,
+      deadlineDate: personalDeadlineDay(t.deadline),
     };
   });
   const selected = tasks.slice(0, 100);
@@ -136,10 +138,12 @@ export function personalAgentSnapshot(
   ready.sort(
     (a, b) =>
       Number(due(b.id)) - Number(due(a.id)) ||
+      Number(b.deadlineDate === context.date) - Number(a.deadlineDate === context.date) ||
       Number(b.status === "in_progress") - Number(a.status === "in_progress") ||
+      (a.deadlineDate ?? "9999").localeCompare(b.deadlineDate ?? "9999") ||
       a.id.localeCompare(b.id),
   );
-  context.personal!.candidateTaskIds = ready.slice(0, 3).map((t) => t.id);
+  context.personal!.candidateTaskIds = ready.map((t) => t.id);
   const progress = projectId ? base.query.progress(projectId) : null;
   const effective = rows.filter((t) => t.status !== "cancelled");
   return {
@@ -169,9 +173,11 @@ export function personalAgentSnapshot(
       title: t.title,
       reason: due(t.id)
         ? "已逾期，宜先了结"
-        : t.status === "in_progress"
-          ? "已经开始，趁热推进"
-          : "随时可以开始",
+        : t.deadlineDate === context.date
+          ? "今天截止"
+          : t.status === "in_progress"
+            ? "已经开始，趁热推进"
+            : "随时可以开始",
     })),
   };
 }
@@ -194,6 +200,7 @@ export interface PersonalAgentDraft {
   projectOutcome: string;
   mode: PersonalAgentMode;
   input: string;
+  conversation?: NextMessage[];
   addFirstStepToToday: boolean;
   firstStepTaskId: string | null;
   request: AiGenerateRequest | null;
@@ -202,6 +209,25 @@ export interface PersonalAgentDraft {
   pending: AiApplyCommand | null;
   receipt: AiApplyReceipt | null;
 }
+export interface NextMessage {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** Keep complete recent turns, including the suggestion the user is responding to. */
+export function nextConversation(history: NextMessage[], suggestion: string, reply: string) {
+  const messages: NextMessage[] = [
+    ...history,
+    { role: "assistant", text: suggestion.slice(0, 2400) },
+    { role: "user", text: reply.trim() },
+  ];
+  const format = () => messages.map((m) =>
+    (m.role === "user" ? "我：" : "助手：") + m.text,
+  ).join("\n");
+  while (messages.length > 2 && format().length > AI_MAX_INPUT) messages.splice(0, 2);
+  return { messages, input: format() };
+}
+
 export const personalAgentKey = (
   snapshot: PersonalAgentSnapshot,
   mode: PersonalAgentMode,
@@ -434,6 +460,9 @@ export function restorePersonalAgentDraft(
             ""),
       mode,
       input: d.input,
+      ...(mode === "next" && Array.isArray(d.conversation) && d.conversation.every(
+        (m) => m && (m.role === "user" || m.role === "assistant") && typeof m.text === "string",
+      ) ? { conversation: d.conversation } : {}),
       addFirstStepToToday:
         typeof d.addFirstStepToToday === "boolean"
           ? d.addFirstStepToToday
@@ -698,7 +727,7 @@ export function independentAgentMetadata(work: WorkSnapshot): AiContextTask[] {
       status: t.status,
       version: t.version,
       parentId: t.parentId,
-      dependencies: [],
+      dependencies: t.dependencies ?? [],
       estimatedMinutes: null,
       executionDate:
         [

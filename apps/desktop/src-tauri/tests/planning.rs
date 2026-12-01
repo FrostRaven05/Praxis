@@ -6,6 +6,7 @@ async fn focus_and_estimate_persist_without_duplicating_tasks() {
     let path = dir.path().join("p.db");
     let store = Store::open(&path).await.unwrap();
     let c = CaptureCommand {
+        deadline_date: None,
         operation_id: Uuid::new_v4().to_string(),
         task_id: Uuid::new_v4().to_string(),
         plan_id: Uuid::new_v4().to_string(),
@@ -77,6 +78,22 @@ async fn inbox_stays_unscheduled_until_explicit_assignment() {
     assert_eq!(tasks.len(), 1);
     assert_eq!(tasks[0].task_id, c.task_id);
     assert_eq!(store.pending_operations().await.unwrap().len(), 2);
+    let mut undo = praxis_desktop_lib::store::UnscheduleCommand {
+        operation_id:Uuid::new_v4().to_string(), task_id:c.task_id.clone(), plan_id:tasks[0].plan_id.clone(),
+        expected_version:0, execution_date:schedule.execution_date.clone(), occurred_at:c.occurred_at.clone(),
+    };
+    assert!(store.unschedule_task(&undo).await.is_err());
+    undo.expected_version=tasks[0].version;
+    store.unschedule_task(&undo).await.unwrap();
+    let returned=store.list_inbox().await.unwrap();
+    assert_eq!(returned[0].task_id,c.task_id);
+    let mut again=schedule.clone();
+    again.operation_id=Uuid::new_v4().to_string();
+    again.plan_id=Uuid::new_v4().to_string();
+    again.expected_version=returned[0].version;
+    store.accept_suggestion(&again).await.unwrap();
+    store.unschedule_task(&undo).await.unwrap();
+    assert_eq!(store.list_day(&schedule.execution_date).await.unwrap().len(),1);
     store.close().await;
 }
 
@@ -89,6 +106,7 @@ async fn load_keeps_unknown_estimates_and_capacity_zero_distinct() {
     for n in 0..2 {
         store
             .capture(&CaptureCommand {
+                deadline_date: None,
                 operation_id: Uuid::new_v4().to_string(),
                 task_id: Uuid::new_v4().to_string(),
                 plan_id: Uuid::new_v4().to_string(),
@@ -156,6 +174,7 @@ async fn batch_focus_reorder_rolls_back_all_changes_if_one_version_is_stale() {
     for title in ["a", "b"] {
         store
             .capture(&CaptureCommand {
+                deadline_date: None,
                 operation_id: Uuid::new_v4().to_string(),
                 task_id: Uuid::new_v4().to_string(),
                 plan_id: Uuid::new_v4().to_string(),

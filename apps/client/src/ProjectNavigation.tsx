@@ -10,19 +10,15 @@ export function ProjectNavigation({
   dayWorkspace,
   disabled,
   selectedId,
-  overviewSelected,
   onSelect,
   onCreate,
-  onList,
 }: {
   revision: number;
   dayWorkspace?: WorkSnapshot | null | undefined;
   disabled: boolean;
   selectedId: string | null;
-  overviewSelected: boolean;
   onSelect: (id: string) => void;
   onCreate: () => void;
-  onList: () => void;
 }) {
   const { items, error, loading, reload } = useProjectList(revision);
   const [separateWorkspace, setWork] = useState<WorkSnapshot | null>(null);
@@ -32,18 +28,22 @@ export function ProjectNavigation({
   useEffect(() => {
     if (shared) return;
     let active = true;
+    let sequence = 0;
     const read = () => {
+      const request = ++sequence;
       void readPersonalWork()
         .then((next) => {
-          if (active) setWork(next);
+          if (active && request === sequence) setWork(next);
         })
         .catch(() => {});
     };
     read();
     window.addEventListener("focus", read);
+    window.addEventListener("praxis-lan-sync", read);
     return () => {
       active = false;
       window.removeEventListener("focus", read);
+      window.removeEventListener("praxis-lan-sync", read);
     };
   }, [revision, shared]);
 
@@ -69,17 +69,7 @@ export function ProjectNavigation({
     <section className="sidebar-projects" aria-label="项目导航">
       <div className="sidebar-project-heading">
         <h2>
-          <button
-            type="button"
-            className="project-list-link"
-            aria-label="项目总览"
-            aria-current={overviewSelected ? "page" : undefined}
-            title="查看全部项目"
-            disabled={disabled}
-            onClick={onList}
-          >
-            项目 <span className="sidebar-project-count">{visible.length}</span>
-          </button>
+          项目 <span className="sidebar-project-count">{visible.length}</span>
         </h2>
         <button
           className="new-project-button"

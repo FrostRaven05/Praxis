@@ -188,6 +188,10 @@ function merge(
     if (canonical(l) === canonical(b)) v = r;
     else if (canonical(r) === canonical(b) || canonical(l) === canonical(r))
       v = l;
+    else if (key === "tags" && Array.isArray(b) && Array.isArray(l) && Array.isArray(r)
+        && [...b,...l,...r].every(tag => typeof tag === "string")) {
+      v = [...new Set([...l,...r])].filter(tag => !b.includes(tag) || (l.includes(tag) && r.includes(tag))).sort();
+    }
     else if (
       b &&
       l &&

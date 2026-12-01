@@ -62,6 +62,17 @@ async fn project_tasks_share_identity_with_daily_plan_and_survive_restart() {
     assert_eq!(daily[0].project_id, Some(p.project_id.clone()));
     assert_eq!(s.project_tasks(&p.project_id).await.unwrap().len(), 2);
     assert_eq!(s.pending_operations().await.unwrap().len(), 3);
+    let undo = praxis_desktop_lib::store::UnscheduleCommand {
+        operation_id:id(), task_id:daily[0].task_id.clone(), plan_id:daily[0].plan_id.clone(),
+        expected_version:daily[0].version, execution_date:schedule.execution_date.clone(),
+        occurred_at:p.occurred_at.clone(),
+    };
+    s.unschedule_task(&undo).await.unwrap();
+    s.unschedule_task(&undo).await.unwrap();
+    assert!(s.list_day(&schedule.execution_date).await.unwrap().is_empty());
+    assert!(s.project_tasks(&p.project_id).await.unwrap().iter().any(|t| t.task_id==undo.task_id));
+    assert!(s.list_inbox().await.unwrap().is_empty());
+
     s.close().await;
 }
 

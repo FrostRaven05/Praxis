@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 fn command(title: &str) -> CaptureCommand {
     CaptureCommand {
+        deadline_date: None,
         operation_id: Uuid::new_v4().to_string(),
         task_id: Uuid::new_v4().to_string(),
         plan_id: Uuid::new_v4().to_string(),

@@ -84,37 +84,6 @@
   color: var(--text-primary);
 }
 
-/* Today / upcoming switcher as a segmented control */
-.workspace.modern-workspace .timeline-switcher {
-  gap: 2px;
-  padding: 3px;
-  border-radius: 14px;
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .timeline-switcher button {
-  min-width: 64px;
-  min-height: 34px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  box-shadow: none;
-  font-weight: 500;
-  transition:
-    background 160ms var(--ease-out),
-    color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
-}
-.workspace.modern-workspace .timeline-switcher button:hover:not([aria-pressed="true"]) {
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .timeline-switcher button[aria-pressed="true"] {
-  background: var(--surface-card);
-  color: var(--primary-text);
-  font-weight: 600;
-  box-shadow: var(--shadow-soft);
-}
-
 /* Quick capture */
 .workspace.modern-workspace .reference-day .capture-form {
   background: var(--surface-card);
@@ -196,66 +165,6 @@
   transition: background 140ms var(--ease-out);
 }
 
-/* Upcoming view */
-.workspace.modern-workspace .timeline-upcoming {
-  padding: 0 28px 32px;
-}
-.workspace.modern-workspace .upcoming-range {
-  margin: 0 0 4px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.workspace.modern-workspace .upcoming-day {
-  margin-top: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-  overflow: hidden;
-}
-.workspace.modern-workspace .upcoming-day .list-heading {
-  min-height: 44px;
-  margin: 0;
-  padding: 10px 24px;
-  background: color-mix(in srgb, var(--surface-secondary) 55%, var(--surface-card));
-  border-bottom: 1px solid var(--line);
-}
-.workspace.modern-workspace .upcoming-day .list-heading h2 {
-  display: flex;
-  align-items: center;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: var(--font-ui);
-  font-variant-numeric: tabular-nums;
-}
-.workspace.modern-workspace .upcoming-day .list-heading h2 span {
-  min-width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .upcoming-day .period-empty {
-  min-height: 52px;
-  padding: 14px 24px;
-  color: var(--text-tertiary);
-}
-.workspace.modern-workspace .upcoming-day .work-row {
-  margin: 0;
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--line);
-  transition: background 140ms var(--ease-out);
-}
-.workspace.modern-workspace .upcoming-day .work-row:last-child {
-  border-bottom: 0;
-}
-.workspace.modern-workspace .upcoming-day .work-row:hover {
-  background: var(--row-hover);
-}
 .workspace.modern-workspace .work-row-icon {
   color: var(--primary-text);
 }

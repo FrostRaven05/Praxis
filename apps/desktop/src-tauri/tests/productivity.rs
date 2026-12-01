@@ -70,6 +70,7 @@ async fn automatic_postponement_keeps_arrangement_identity_and_merges_date_colli
     let mut captures = Vec::new();
     for title in ["晚间任务", "当天已有安排"] {
         let c = CaptureCommand {
+            deadline_date: None,
             operation_id: id(),
             task_id: id(),
             plan_id: id(),
@@ -496,6 +497,7 @@ async fn partial_subtasks_become_a_new_task_the_next_day() {
     let done = id();
     let left = id();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: parent.clone(),
         plan_id: id(),

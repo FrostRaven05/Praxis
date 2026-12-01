@@ -119,6 +119,7 @@ async fn editing_completed_details_keeps_completion_facts_and_arrangement_estima
     let plan = id();
     let at = "2026-09-19T01:00:00Z".to_string();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: id(),
         task_id: task.clone(),
         plan_id: plan.clone(),

@@ -130,10 +130,10 @@ function empty(title, text = "") {
   return `<div class="empty"><strong>${escape(title)}</strong>${escape(text)}</div>`;
 }
 function renderLogin(message = "") {
-  app.innerHTML = `<div class="login-page"><section class="login-brand"><div class="brand"><span class="brand-mark">p.</span>Praxis</div><h1>让每一个行动，<br>有序发生。</h1><p>连接用户、数据与每一次同步。<br>在一个清晰的工作台里，掌握 Praxis 的运行情况。</p><div class="login-caption">TURN INTENT INTO ACTION.</div></section><section class="login-form-wrap"><div class="eyebrow">PRAXIS ADMIN</div><h2>登录管理控制台</h2><p class="subtitle">使用独立的管理员密钥访问后台。</p><form id="login-form"><label class="field-label" for="admin-token">管理密钥</label><input class="form-input" id="admin-token" name="token" type="password" required maxlength="512" autocomplete="current-password" placeholder="输入管理员密钥"/><div class="login-error" role="alert">${escape(message)}</div><button class="button primary" type="submit">进入控制台 ${icon("arrow")}</button></form><p class="login-help">${icon("shield")} 登录会话有效期为 8 小时。<br>管理密钥由服务维护人员配置，与应用账号独立。</p></section></div>`;
+  app.innerHTML = `<div class="login-page"><section class="login-brand"><div class="brand"><img class="brand-mark" src="/admin/favicon.svg" alt="" />Praxis</div><h1>让每一个行动，<br>有序发生。</h1><p>连接用户、数据与每一次同步。<br>在一个清晰的工作台里，掌握 Praxis 的运行情况。</p><div class="login-caption">TURN INTENT INTO ACTION.</div></section><section class="login-form-wrap"><div class="eyebrow">PRAXIS ADMIN</div><h2>登录管理控制台</h2><p class="subtitle">使用独立的管理员密钥访问后台。</p><form id="login-form"><label class="field-label" for="admin-token">管理密钥</label><input class="form-input" id="admin-token" name="token" type="password" required maxlength="512" autocomplete="current-password" placeholder="输入管理员密钥"/><div class="login-error" role="alert">${escape(message)}</div><button class="button primary" type="submit">进入控制台 ${icon("arrow")}</button></form><p class="login-help">${icon("shield")} 登录会话有效期为 8 小时。<br>管理密钥由服务维护人员配置，与应用账号独立。</p></section></div>`;
 }
 function shell() {
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><div class="brand"><span class="brand-mark">p.</span>Praxis</div><p class="brand-caption">管理控制台</p><p class="nav-label">工作空间</p><nav class="nav" aria-label="后台导航">${[
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><div class="brand"><img class="brand-mark" src="/admin/favicon.svg" alt="" />Praxis</div><p class="brand-caption">管理控制台</p><p class="nav-label">工作空间</p><nav class="nav" aria-label="后台导航">${[
     ["overview", "grid"],
     ["users", "users"],
     ["sync", "sync"],

@@ -420,6 +420,7 @@ async fn existing_native_nested_subtasks_do_not_block_unrelated_sync() {
     let (_dir, s) = setup().await;
     let root = Uuid::new_v4().to_string();
     s.capture(&CaptureCommand {
+        deadline_date: None,
         operation_id: Uuid::new_v4().to_string(),
         task_id: root.clone(),
         plan_id: Uuid::new_v4().to_string(),
@@ -502,4 +503,42 @@ async fn nested_sync_tree_rejects_ancestor_cycles_and_deleted_parents_atomically
         .await
         .unwrap();
     assert_eq!(get(&s, &record.id).await.data["title"], "Next valid batch");
+}
+#[tokio::test]
+async fn duplicate_active_completions_keep_history_and_advance_the_feed() {
+    let (_dir, store) = setup().await;
+    let task = entity("task", json!({"title":"T","status":"completed","executionDate":"2026-10-11","completedAt":"2026-10-11T12:00:00Z"}));
+    store.entities_pull(&feed(vec![task.clone()], 1), "device").await.unwrap();
+    let original = store.entities_snapshot().await.unwrap().into_iter()
+        .find(|e| e.data["table"] == "execution_records").unwrap();
+    let mut earlier = original.clone();
+    earlier.id = Uuid::new_v4().to_string();
+    earlier.data["row"]["id"] = json!(Uuid::new_v4().to_string());
+    earlier.data["row"]["occurred_at"] = json!("2026-10-11T09:00:00Z");
+    store.entities_pull(&feed(vec![earlier.clone()], 2), "device").await.unwrap();
+    let snapshot = store.entities_snapshot().await.unwrap();
+    let previous = snapshot.iter().find(|e| e.id == earlier.id).unwrap();
+    assert_eq!(previous.data["row"]["revoked_at"], "2026-10-11T12:00:00Z");
+    assert!(snapshot.iter().find(|e| e.id == original.id).unwrap().data["row"]["revoked_at"].is_null());
+    let mut later = earlier;
+    later.id = Uuid::new_v4().to_string();
+    later.data["row"]["id"] = json!(Uuid::new_v4().to_string());
+    later.data["row"]["occurred_at"] = json!("2026-10-11T13:00:00Z");
+    store.entities_pull(&feed(vec![later.clone()], 3), "device").await.unwrap();
+    let snapshot = store.entities_snapshot().await.unwrap();
+    assert!(snapshot.iter().find(|e| e.id == later.id).unwrap().data["row"]["revoked_at"].is_null());
+    assert_eq!(snapshot.iter().find(|e| e.id == original.id).unwrap().data["row"]["revoked_at"], "2026-10-11T13:00:00Z");
+}
+
+#[tokio::test]
+async fn concurrent_tag_edits_merge_membership_without_conflict() {
+    let (_dir, store) = setup().await;
+    let mut task = entity("task", json!({"title":"T","status":"todo","tags":["old"]}));
+    store.entities_pull(&feed(vec![task.clone()], 1), "device").await.unwrap();
+    edit(&store, &task.id, "tags", json!(["local"])).await;
+    task.version = 2;
+    task.data["tags"] = json!(["old","remote"]);
+    store.entities_pull(&feed(vec![task.clone()], 2), "device").await.unwrap();
+    assert_eq!(get(&store,&task.id).await.data["tags"], json!(["local","remote"]));
+    assert_eq!(store.entities_conflicts().await.unwrap(),json!([]));
 }

@@ -8,11 +8,13 @@ async fn selected_date_capture_and_quick_add_create_atomic_calendar_arrangements
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("praxis.db")).await.unwrap();
     store.initialize_workspace_zone("Asia/Hong_Kong").await.unwrap();
-    let capture = CaptureCommand { operation_id:id(), task_id:id(), plan_id:id(), title:"明天的任务".into(),
+    let capture = CaptureCommand { deadline_date: Some("2026-10-22".into()), operation_id:id(), task_id:id(), plan_id:id(), title:"明天的任务".into(),
         execution_date:"2026-10-19".into(), time_zone:"Asia/Hong_Kong".into(), occurred_at:"2026-10-18T12:00:00Z".into() };
     let first = store.capture_on_date(&capture).await.unwrap();
     assert_eq!(store.capture_on_date(&capture).await.unwrap(), first);
     assert_eq!(first.execution_date, "2026-10-19");
+    let work = store.productivity_snapshot().await.unwrap();
+    assert_eq!(work["tasks"][0]["deadline"], json!({"kind":"date","date":"2026-10-22"}));
     assert_eq!(first.created_at, "2026-10-18T12:00:00Z");
     assert!(store.list_day("2026-10-18").await.unwrap().is_empty());
     let quick_id = id();

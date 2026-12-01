@@ -187,31 +187,3 @@ export function recommendBacklog(
     )
     .slice(0, limit);
 }
-
-export function upcomingDayRows(
-  snapshot: WorkSnapshot,
-  date: string,
-  zone: string,
-) {
-  return snapshot.tasks
-    .filter((task) => !terminal(task))
-    .flatMap((task) => {
-      const reasons = (
-        [
-          ["plan", "计划"],
-          ["deadline", "截止"],
-          ["followUp", "跟进"],
-        ] as const
-      )
-        .filter(([key]) => timeDay(task[key], zone) === date)
-        .map(([, label]) => label as string);
-      if (
-        !reasons.includes("计划") &&
-        snapshot.legacyPlans.some(
-          (plan) => plan.taskId === task.id && plan.date === date,
-        )
-      )
-        reasons.push("安排");
-      return reasons.length ? [{ task, reasons }] : [];
-    });
-}

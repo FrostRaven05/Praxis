@@ -601,6 +601,11 @@ async fn schedule_task(
 }
 
 #[tauri::command]
+async fn unschedule_task(command: store::UnscheduleCommand, database: State<'_, LocalDatabase>) -> Result<(), String> {
+    database.get(Some(&command.operation_id)).await?.unschedule_task(&command).await
+}
+
+#[tauri::command]
 async fn accept_suggestion(
     command: store::ScheduleCommand,
     database: State<'_, LocalDatabase>,
@@ -847,6 +852,25 @@ async fn cultivation_command(command:store::CultivationCommand,database:State<'_
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
+            #[cfg(target_os = "windows")]
+            tauri::tray::TrayIconBuilder::with_id("praxis")
+                .tooltip("Praxis")
+                .icon(tauri::include_image!("icons/32x32.png"))
+                .on_tray_icon_event(|tray, event| {
+                    use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event {
+                        if let Some(window) = tray.app_handle().get_webview_window("main") {
+                            let _ = window.show();
+                            let _ = window.unminimize();
+                            let _ = window.set_focus();
+                        }
+                    }
+                })
+                .build(app)?;
             let data_dir = app.path().app_data_dir()?;
             let log_dir = app.path().app_log_dir()?;
             // Isolated QA directories can only be selected in debug builds.
@@ -953,6 +977,7 @@ pub fn run() {
             list_inbox,
             schedule_task,
             accept_suggestion,
+            unschedule_task,
             save_project,
             add_project_tasks,
             assign_project,

@@ -45,6 +45,7 @@ export * from "./workspace";
 export * from "./personal-tasks";
 import {
   calendarDate,
+  validCalendarDate,
   type CaptureCommand,
   type DailyTask,
   type TaskStorage,
@@ -77,6 +78,8 @@ export interface SaveCaptureCommand {
 export const MAX_CAPTURE_CHARACTERS = 100_000;
 export class CaptureRejectedError extends Error {}
 const projection = `SELECT t.id AS taskId, p.id AS planId, t.title, p.execution_date AS executionDate,
+(SELECT json_extract(e.payload, '$.deadlineDate') FROM domain_events e
+ WHERE e.owner_id=t.owner_id AND e.task_id=t.id AND e.kind='task_captured') AS deadlineDate,
 t.created_at AS createdAt, t.project_id AS projectId, t.status, t.source
 FROM tasks t JOIN daily_plan_items p ON p.task_id=t.id AND p.owner_id=t.owner_id`;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +89,7 @@ function validate(command: CaptureCommand) {
       uuid.test(id),
     ) ||
     !command.title.trim() ||
+    (command.deadlineDate !== undefined && !validCalendarDate(command.deadlineDate)) ||
     calendarDate(new Date(command.occurredAt), command.timeZone) !==
       command.executionDate
   )

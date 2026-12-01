@@ -143,7 +143,7 @@
   color: var(--primary-text);
 }
 
-/* ---------- 3. 顶部工具栏：切换器 / 日期条 / 操作 ---------- */
+/* ---------- 3. 顶部日期栏 ---------- */
 .workspace.modern-workspace .timeline-header {
   position: sticky;
   top: 0;
@@ -156,30 +156,6 @@
 .workspace.modern-workspace .timeline-navigation {
   flex-wrap: wrap;
   gap: 12px;
-}
-.workspace.modern-workspace .timeline-switcher {
-  gap: 2px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .timeline-switcher button {
-  min-width: 60px;
-  min-height: 32px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .timeline-switcher button[aria-pressed="true"] {
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: var(--shadow-soft);
 }
 .workspace.modern-workspace .reference-day .date-strip-row {
   flex: 0 1 auto;
@@ -379,23 +355,9 @@
 .workspace.modern-workspace .reference-day .capture-form input::placeholder {
   color: var(--text-tertiary);
 }
-.workspace.modern-workspace .reference-day .capture-form::after {
-  content: "Q";
-  flex-shrink: 0;
-  padding: 1px 7px;
-  border: 1px solid var(--hairline);
-  border-radius: 6px;
-  color: var(--text-tertiary);
-  font: 500 11px/18px var(--font-data);
-  transition: opacity 160ms var(--ease-out);
-}
-.workspace.modern-workspace .reference-day .capture-form:focus-within::after {
-  opacity: 0;
-}
-.workspace.modern-workspace
-  .reference-day
-  .capture-form:has(input:disabled)::after {
-  display: none;
+.workspace.modern-workspace .reference-day .capture-form .capture-add {
+  flex: none;
+  color: var(--primary-text);
 }
 .workspace.modern-workspace .reference-day .capture-status {
   color: var(--text-secondary);
@@ -526,12 +488,6 @@
   border-radius: 14px;
   border-color: color-mix(in srgb, var(--warning) 30%, var(--hairline));
   background: var(--warning-surface);
-}
-.workspace.modern-workspace .timeline-upcoming {
-  padding-inline: var(--gutter);
-}
-.workspace.modern-workspace .upcoming-day {
-  border-radius: 14px;
 }
 .workspace.modern-workspace .reference-day .error,
 .workspace.modern-workspace .reference-day .load-error {
@@ -1108,8 +1064,8 @@
   min-width: 0;
   max-width: 36px;
   justify-self: center;
-  min-height: 40px;
-  height: 40px;
+  min-height: 36px;
+  height: 36px;
   padding: 2px;
 }
 .workspace.modern-workspace .reference-day .date-strip-arrow {

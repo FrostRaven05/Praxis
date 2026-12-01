@@ -142,7 +142,7 @@ const manifest = {
 const jobs = [];
 for (const id of categoryIds) {
   const group = groups.find((item) => item.id === id);
-  const variants = group.variants.map((variant, index) => {
+  const variants = group.variants.slice(0, 1).map((variant, index) => {
     const owner = variant.from
       ? groups.find((item) => item.id === variant.from)
       : group;

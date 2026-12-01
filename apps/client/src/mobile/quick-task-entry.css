@@ -324,3 +324,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.pm-app .pm-entry-deadline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.pm-app .pm-entry-deadline input {
+  width: auto;
+  max-width: 60%;
+}

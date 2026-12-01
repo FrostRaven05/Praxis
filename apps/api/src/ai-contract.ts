@@ -25,6 +25,7 @@ export interface AiContextTask {
   plannedStart?: string | null;
   plannedEnd?: string | null;
   executionDate?: string | null;
+  deadlineDate?: string | null;
 }
 export interface AiProjectRecovery {
   version: number;
@@ -213,6 +214,7 @@ export const aiRequestSchema = object({
             plannedStart: nullable(day),
             plannedEnd: nullable(day),
             executionDate: nullable(day),
+            deadlineDate: nullable(day),
           },
           [
             "id",
@@ -257,7 +259,7 @@ export const aiRequestSchema = object({
         {
           scope: { type: "string", enum: ["project", "new_project", "todos"] },
           readAt: text(100, 1),
-          candidateTaskIds: array(id, 3),
+          candidateTaskIds: array(id, 100),
         },
         ["scope", "readAt"],
       ),

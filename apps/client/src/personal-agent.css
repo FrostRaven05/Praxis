@@ -47,8 +47,7 @@
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.personal-agent-dialog .pa-project-pill,
-.personal-agent-dialog .pa-stats-pill {
+.personal-agent-dialog .pa-project-pill {
   font-size: 12px;
   padding: 3px 10px;
   border-radius: 999px;
@@ -581,31 +580,21 @@
   display: grid;
   gap: 16px;
 }
-.personal-agent-dialog .pa-next-list {
-  display: grid;
-  gap: 10px;
+.personal-agent-dialog.pa-next-dialog {
+  width: min(490px, calc(100vw - 24px));
+  height: auto;
+  border-radius: var(--radius-dialog, 18px);
 }
-.personal-agent-dialog .pa-next-card {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+.personal-agent-dialog.pa-next-dialog .pa-shell {
+  height: auto;
+}
+.personal-agent-dialog .pa-user-message {
+  justify-self: end;
+  max-width: 85%;
+  padding: 7px 12px;
+  margin: 0;
+  border-radius: 12px;
   background: var(--surface-secondary);
-  display: grid;
-  gap: 10px;
-}
-.personal-agent-dialog .pa-next-card.is-top {
-  background: var(--surface);
-  border-color: var(--primary-text);
-}
-.personal-agent-dialog .pa-next-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.personal-agent-dialog .pa-next-title {
-  font-size: 15px;
-  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .personal-agent-dialog .pa-next-actions {
@@ -614,7 +603,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.personal-agent-dialog .pa-ai-pick-trigger,
 .personal-agent-dialog .pa-running-bar {
   display: flex;
   align-items: center;
@@ -629,14 +617,6 @@
   display: grid;
   gap: 8px;
 }
-.personal-agent-dialog .pa-ai-pick-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--primary-text);
-}
 .personal-agent-dialog .pa-ai-pick-task {
   margin: 2px 0 0;
   font-size: 16px;
@@ -645,33 +625,13 @@
   color: var(--text-primary);
 }
 .personal-agent-dialog .pa-ai-pick-summary {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   margin: 0;
   font-size: 14px;
   line-height: 1.65;
   color: var(--text-secondary);
 }
-.personal-agent-dialog .pa-ai-pick-action {
-  margin: 0;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--text-primary);
-}
-.personal-agent-dialog .pa-ai-pick-action span {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--selected);
-  color: var(--primary-text);
-  font-size: 11.5px;
-  font-weight: 600;
-  vertical-align: 1px;
-}
-
 @media (max-width: 600px) {
   .personal-agent-dialog {
     width: 100vw;

@@ -34,7 +34,7 @@ mod inbox;
 mod migration_compat;
 #[cfg(test)]
 mod migration_line_ending_tests;
-pub use inbox::{InboxCommand, InboxTask, ScheduleCommand};
+pub use inbox::{InboxCommand, InboxTask, ScheduleCommand, UnscheduleCommand};
 mod planning;
 pub use planning::{CapacityCommand, DayLoad, HabitPlanChange, PlanChange, PlanCommand};
 mod edit;
@@ -71,6 +71,8 @@ pub struct CaptureCommand {
     pub execution_date: String,
     pub time_zone: String,
     pub occurred_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deadline_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, PartialEq)]
@@ -82,6 +84,7 @@ pub struct DailyTask {
     pub project_status: Option<String>,
     pub important: bool,
     pub deadline: Option<String>,
+    pub deadline_date: Option<String>,
     pub task_id: String,
     pub plan_id: String,
     pub title: String,
@@ -159,6 +162,7 @@ fn default_day_period() -> String {
 }
 
 const TASK_PROJECTION: &str = "SELECT t.id AS task_id, p.id AS plan_id, t.title, t.notes,
+    json_extract(t.deadline_value, '$.date') AS deadline_date,
     t.status_reason,(SELECT status FROM projects WHERE id=t.project_id AND owner_id=t.owner_id) AS project_status,t.important,t.deadline,p.execution_date, p.is_focus,p.focus_rank,p.day_period,p.day_rank,p.estimated_minutes, t.created_at, t.project_id, CASE WHEN t.waiting=1 THEN 'waiting' ELSE t.status END AS status, t.source, t.version, t.active_completion_id,
     (SELECT execution_date FROM execution_records e WHERE e.id=t.active_completion_id AND e.revoked_at IS NULL) AS completion_date
     FROM tasks t JOIN daily_plan_items p ON p.task_id = t.id AND p.owner_id = t.owner_id";
@@ -256,6 +260,9 @@ impl Store {
     }
 
     async fn capture_validated(&self, command: &CaptureCommand) -> StoreResult<DailyTask> {
+        if let Some(date) = &command.deadline_date {
+            validate_date(date)?;
+        }
         let payload = serde_json::to_string(command).map_err(|error| error.to_string())?;
         let mut tx = self.pool.begin().await.map_err(|error| error.to_string())?;
         let existing: Option<String> = sqlx::query_scalar(
@@ -274,13 +281,14 @@ impl Store {
             }
         } else {
             sqlx::query(
-                "INSERT INTO tasks(id, owner_id, title, status, source, created_at)
-            VALUES (?, ?, ?, 'todo', 'temporary', ?)",
+                "INSERT INTO tasks(id, owner_id, title, status, source, created_at, deadline_value)
+            VALUES (?, ?, ?, 'todo', 'temporary', ?, ?)",
             )
             .bind(&command.task_id)
             .bind(&self.owner_id)
             .bind(command.title.trim())
             .bind(&command.occurred_at)
+            .bind(command.deadline_date.as_ref().map(|date| serde_json::json!({"kind":"date","date":date}).to_string()))
             .execute(&mut *tx)
             .await
             .map_err(|error| error.to_string())?;

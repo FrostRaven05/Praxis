@@ -162,13 +162,13 @@
   height: 23px;
   flex-shrink: 0;
 }
-.pm-app .pm-stat-tabs {
+:is(.pm-app, .desktop-review) .pm-stat-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 8px 0 16px;
   gap: 4px;
 }
-.pm-app .pm-stat-tabs button {
+:is(.pm-app, .desktop-review) .pm-stat-tabs button {
   border: 0;
   background: transparent;
   color: var(--text-secondary);
@@ -179,7 +179,7 @@
   padding: 10px 0;
   font-size: 12px;
 }
-.pm-app .pm-stat-tabs button[aria-selected="true"] {
+:is(.pm-app, .desktop-review) .pm-stat-tabs button[aria-selected="true"] {
   color: var(--primary-text);
   background: var(--selected);
 }
@@ -193,7 +193,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.pm-app .pm-stat-cards article {
+:is(.pm-app, .desktop-review) .pm-stat-cards article {
   padding: 18px 16px;
   background: var(--primary);
   color: var(--on-primary);
@@ -201,7 +201,7 @@
   border-radius: 18px;
   min-width: 0;
 }
-.pm-app .pm-stat-cards article + article {
+:is(.pm-app, .desktop-review) .pm-stat-cards article + article {
   background: var(--surface);
   color: var(--text-primary);
 }
@@ -225,7 +225,7 @@
   margin: 0;
   line-height: 1.5;
 }
-.pm-app .pm-stat-insight {
+:is(.pm-app, .desktop-review) .pm-stat-insight {
   display: flex;
   gap: 14px;
   align-items: center;
@@ -243,8 +243,8 @@
   font-size: 13px;
   line-height: 1.8;
 }
-.pm-app .pm-chart-card,
-.pm-app .pm-stat-list {
+:is(.pm-app, .desktop-review) .pm-chart-card,
+:is(.pm-app, .desktop-review) .pm-stat-list {
   padding: 20px 16px;
   margin: 14px 0;
   background: var(--surface);
@@ -297,7 +297,7 @@
   line-height: 1.7;
   color: var(--text-secondary);
 }
-.pm-app .pm-review-link {
+:is(.pm-app, .desktop-review) .pm-review-link {
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -625,10 +625,13 @@
   .pm-stat-cards {
     gap: 8px;
   }
-  .pm-app .pm-stat-cards article {
+  :is(.pm-app, .desktop-review) .pm-stat-cards article {
     padding: 16px 12px;
   }
   .pm-stat-tabs {
     gap: 2px;
   }
 }
+
+.desktop-review .pm-stat-tabs svg, .desktop-review .pm-stat-insight svg { width: 22px; height: 22px; flex: none; }
+.desktop-review .pm-stat-chart { max-height: 280px; }

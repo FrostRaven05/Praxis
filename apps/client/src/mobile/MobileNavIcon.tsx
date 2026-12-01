@@ -7,7 +7,6 @@ export type MobileIconName =
   | "focus"
   | "stats"
   | "settings"
-  | "theme"
   | "history"
   | "zone"
   | "play"
@@ -62,11 +61,6 @@ export function MobileNavIcon({ name }: { name: MobileIconName }) {
         <>
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-        </>
-      ) : name === "theme" ? (
-        <>
-          <path d="M20 13a9 9 0 1 0-9 8c4 0 1-5 4-5h2a3 3 0 0 0 3-3Z" />
-          <path d="M7 9h.01M11 6h.01M16 8h.01M6 14h.01" />
         </>
       ) : name === "zone" ? (
         <>

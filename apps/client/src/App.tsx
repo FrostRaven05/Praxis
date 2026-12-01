@@ -1,4 +1,6 @@
+import { invoke } from "./native-recovery";
 import { feedbackMessage } from "./feedback-message";
+import praxisMark from "../landing/mark.svg";
 import "./personal-shell.css";
 import "./feedback.css";
 import { AccountButton, AccountPage, type SettingsSection } from "./AccountPanel";
@@ -7,11 +9,12 @@ import { PersonalTodoHome } from "./PersonalTodoHome";
 import { LanSyncStatus } from "./LanSyncStatus";
 import { useLanRefresh } from "./useLanRefresh";
 import { ProductivityView, type TodayContent } from "./ProductivityView";
-import { dayTimeline, recommendBacklog } from "./day-timeline";
+import { dayTimeline } from "./day-timeline";
 import { DailyHabitTask, readDailyHabits, useDailyHabitTasks } from "./DailyHabitTasks";
 import { createDayPlanRequest, DayPlanSaveError, saveDayPlan, type DayPlanIntent, type DayPlanRequest } from "./day-planning";
 import { HabitDetailPanel } from "./HabitDetailPanel";
 import type { Row as HabitRow } from "./HabitsView";
+import { TaskDeadlinePicker } from "./DatePicker";
 import { DateStrip } from "./DateStrip";
 import { ProjectNavigation } from "./ProjectNavigation";
 import { projectStates, taskStates } from "@praxis/application";
@@ -28,6 +31,7 @@ import { currentSubtask } from "./current-subtask";
 import { computeNextStepHandoff, parentToAutoComplete, type NextStepHandoff } from "./next-step-handoff";
 import { NextStepBanner } from "./NextStepBanner";
 import { TaskAiInspiration } from "./TaskAiInspiration";
+import { DesktopReview } from "./DesktopReview";
 import { ProjectsView } from "./ProjectsView";
 import { InboxView } from "./InboxView";
 import { MobileCaptureView } from "./MobileCaptureView";
@@ -149,9 +153,10 @@ export function App() {
     () => setProjectRevision((n) => n + 1),
     [],
   );
-  const [view, setView] = useState<"todos" | "day" | "inbox" | "projects">(
+  const [view, setView] = useState<"todos" | "day" | "inbox" | "projects" | "review">(
     "day",
   );
+  const beforeProjectForm = useRef(view);
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   useEffect(() => {
@@ -159,9 +164,6 @@ export function App() {
   }, [view, projectId, projectNavigation]);
   const [planningBusy, setPlanningBusy] = useState(false);
   const planningSaving = useRef(false);
-  const [acceptingSuggestion, setAcceptingSuggestion] = useState<string | null>(
-    null,
-  );
   const suggestionSaving = useRef(false);
   const [day, setDay] = useState(localDay);
   const [workspaceZone, setWorkspaceZone] = useState<string | null>(null);
@@ -180,11 +182,11 @@ export function App() {
   const [editBaseline, setEditBaseline] = useState<DailyTask | null>(null);
   const [items, setItems] = useState<DailyTask[]>([]);
   const [title, setTitle] = useState("");
-  const pendingDate = todayTasks.pendingDateFor(title, day.timeZone);
   const [changingId, setChangingId] = useState<string | null>(null);
   const [changeError, setChangeError] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
-  const [showAllRecommendations, setShowAllRecommendations] = useState(false);
+  const [deadlineDate, setDeadlineDate] = useState("");
+  const pendingDate = todayTasks.pendingDateFor(title, day.timeZone, deadlineDate || undefined);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
   const [inspireTaskId, setInspireTaskId] = useState<string | null>(null);
   const completedItems = items.filter((item) => item.status === "completed");
@@ -257,14 +259,14 @@ export function App() {
     planId?: string;
     position: "before" | "after";
   } | null>(null);
-  const planLocked =
+  const planWriteBusy =
     dailyHabits.busy ||
     planningBusy ||
     changingId !== null ||
     saving ||
-    inboxBusy ||
     loading ||
     pendingPlan !== null;
+  const planLocked = planWriteBusy || inboxBusy;
 
   const loadedDate = useRef("");
   const refresh = useCallback(async (date: string) => {
@@ -620,7 +622,7 @@ export function App() {
     try {
       const current = localDay(day.timeZone);
       setDay(current);
-      const task = await todayTasks.add(title, current.timeZone, displayedDate);
+      const task = await todayTasks.add(title, current.timeZone, displayedDate, deadlineDate || undefined);
       const preferredPeriod = defaultPeriodForDate(
         task.executionDate,
         current.date,
@@ -647,6 +649,7 @@ export function App() {
         }
       }
       setTitle("");
+      setDeadlineDate("");
       // A refresh failure must not imply that the successful save failed.
       setRecoveryDate(
         task.executionDate !== current.date ? task.executionDate : null,
@@ -654,7 +657,7 @@ export function App() {
       await refresh(task.executionDate);
       inputRef.current?.focus();
     } catch (error) {
-      const pending = todayTasks.pendingDateFor(title, day.timeZone);
+      const pending = todayTasks.pendingDateFor(title, day.timeZone, deadlineDate || undefined);
       if (pending) setRecoveryDate(pending);
       setSaveError(message(error));
     } finally {
@@ -662,11 +665,11 @@ export function App() {
     }
   }
 
-  async function acceptSuggestion(task: WorkTask, zone: string) {
-    if (planLocked || suggestionSaving.current) return;
+  async function acceptSuggestion(task: WorkTask, zone: string, targetDate = displayedDate) {
+    if (suggestionSaving.current || planWriteBusy || (inboxBusy && !personalAgent))
+      throw Error("正在保存其他更改，请稍后再试。");
     suggestionSaving.current = true;
     setPlanningBusy(true);
-    setAcceptingSuggestion(task.id);
     setChangeError("");
     try {
       await planning.acceptSuggestion(
@@ -676,30 +679,30 @@ export function App() {
           version: task.version,
           createdAt: task.createdAt,
         },
-        displayedDate,
+        targetDate,
         zone,
       );
       const preferredPeriod =
-        task.plan?.kind === "instant" && timeDay(task.plan, zone) === displayedDate
+        task.plan?.kind === "instant" && timeDay(task.plan, zone) === targetDate
           ? defaultPeriodForDate(
-              displayedDate,
+              targetDate,
               day.date,
               new Date(task.plan.atUtc),
               zone,
             )
           : defaultPeriodForDate(
-              displayedDate,
+              targetDate,
               day.date,
               new Date(),
               zone,
               task.title,
             );
       if (preferredPeriod !== "morning") {
-        const snapshot = await todayTasks.list(displayedDate);
+        const snapshot = await todayTasks.list(targetDate);
         const accepted = snapshot.find((item) => item.taskId === task.id);
         if (accepted && preferredPeriod !== taskPeriod(accepted)) {
           const moveRequest = createDayPlanRequest(
-            displayedDate,
+            targetDate,
             { type: "move", key: accepted.planId, period: preferredPeriod, position: "after" },
             { tasks: snapshot, habits: [] },
           );
@@ -715,14 +718,34 @@ export function App() {
           }
         }
       }
-      await refresh(displayedDate);
       workChanged();
     } catch (error) {
       setChangeError(message(error));
+      throw error;
     } finally {
       suggestionSaving.current = false;
-      setAcceptingSuggestion(null);
       setPlanningBusy(false);
+    }
+  }
+
+  async function returnFromDay(task: DailyTask) {
+    if (planLocked || planningSaving.current || task.version === undefined) return;
+    planningSaving.current = true;
+    queryVersion.current += 1;
+    setPlanningBusy(true);
+    setChangeError("");
+    try {
+      await invoke("unschedule_task", {command:{
+        operationId:crypto.randomUUID(), occurredAt:new Date().toISOString(), taskId:task.taskId,
+        planId:task.planId, executionDate:task.executionDate, expectedVersion:task.version,
+      }});
+      if (selectedId === task.taskId) setSelectedId(null);
+      projectsChanged();
+    } catch (error) {
+      setChangeError(feedbackMessage(error));
+    } finally {
+      try { await refresh(displayedDate); }
+      finally { planningSaving.current = false; setPlanningBusy(false); }
     }
   }
 
@@ -730,7 +753,7 @@ export function App() {
     const current = await personalTasks.read();
     const task = current.query.task(taskId);
     if (!task) throw Error("任务已变化，请重新读取。");
-    await acceptSuggestion(task, current.query.timeZone);
+    await acceptSuggestion(task, current.query.timeZone, calendarDate(new Date(), current.query.timeZone));
   }
 
   async function completeHandoffParent(parent: WorkTask) {
@@ -978,6 +1001,7 @@ export function App() {
             </span>
             {subtitle && <span className="task-card-note">{subtitle}</span>}
             <span className="task-meta">
+              {item.deadlineDate && <span>截止 {item.deadlineDate}</span>}
               {reasons
                 .filter((reason) => reason !== "当日安排")
                 .map((reason) => (
@@ -1008,6 +1032,7 @@ export function App() {
             key={item.planId + ":" + item.version}
             task={item}
             busy={planLocked}
+            onReturn={() => void returnFromDay(item)}
             onChange={savePlan}
           />
         )}
@@ -1025,18 +1050,6 @@ export function App() {
           content.zone,
         )
       : null;
-    const recommendations = content
-      ? recommendBacklog(
-          content.data,
-          items,
-          displayedDate,
-          content.zone,
-          30,
-        )
-      : [];
-    const projectNames = new Map(
-      (content?.data.projects ?? []).map((p) => [p.id, p.name]),
-    );
     return (
       <div className="today-content">
         <header className={content ? "sr-only" : "day-toolbar"}>
@@ -1081,6 +1094,12 @@ export function App() {
             aria-invalid={Boolean(saveError)}
             aria-describedby={saveError ? "save-error" : undefined}
           />
+          <TaskDeadlinePicker value={deadlineDate} onChange={setDeadlineDate}
+            disabled={saving || planningBusy || inboxBusy || !nativeAvailable} />
+          {title.trim() && (
+            <button type="submit" className="capture-add"
+              disabled={saving || planningBusy || inboxBusy || !nativeAvailable}>添加</button>
+          )}
           {(saving || pendingDate) && (
             <span className="capture-status" role="status">
               {saving ? "保存中…" : "按回车重试"}
@@ -1110,78 +1129,13 @@ export function App() {
             onDismiss={() => setDayHandoff(null)}
           />
         )}
-        {!loading && recommendations.length > 0 && (
-          <section
-            className="timeline-attention today-recommendations"
-            aria-label="建议任务"
-          >
-            <div className="today-recommendations-head">
-              <h2>
-                建议任务 <span>{recommendations.length}</span>
-              </h2>
-              <div className="today-recommendations-actions">
-                <button
-                  type="button"
-                  className="ai-planner-launch"
-                  disabled={planLocked}
-                  onClick={() => setPersonalAgent({ mode: "next" })}
-                >
-                  ✦ 接下来做什么
-                </button>
-              </div>
-            </div>
-            <ul className="task-suggestions">
-              {(showAllRecommendations ? recommendations : recommendations.slice(0, 5)).map((row) => {
-                const projectName = row.task.projectId ? projectNames.get(row.task.projectId) : "杂事";
-                const attention = row.reasons.find((reason) => ["已逾期", "今日截止", "即将截止", "进行中", "到期跟进", "P1"].includes(reason));
-                const keptDate = timeDay(row.actionTask.deadline, content!.zone) ?? timeDay(row.task.deadline, content!.zone) ?? timeDay(row.task.plan, content!.zone);
-                const hasLeaf = row.actionTask.id !== row.task.id;
-                return (
-                <li key={row.task.id} data-task-id={row.task.id}>
-                  <span className="task-suggestion-title" title={hasLeaf ? `${row.task.title} → ${row.actionTask.title}` : row.task.title}>
-                    {row.task.title}
-                    {hasLeaf && (
-                      <span className="task-next-subtask">当前 · {row.actionTask.title}</span>
-                    )}
-                    {projectName && projectName.trim() !== row.task.title.trim() && (
-                      <small> · {projectName}</small>
-                    )}
-                  </span>
-                  <span className="task-suggestion-date" title="沿用原日期">
-                    {keptDate ?? "没有日期"}
-                  </span>
-                  {attention && <span className="task-suggestion-reason">{attention}</span>}
-                  <button
-                    type="button"
-                    className="accept-suggestion"
-                    disabled={planLocked || !desktopAvailable}
-                    aria-label={`加入${displayedDate === day.date ? "今日" : displayedDate}：${hasLeaf ? row.actionTask.title : row.task.title}`}
-                    onClick={() =>
-                      void acceptSuggestion(row.actionTask, content!.zone)
-                    }
-                  >
-                    {acceptingSuggestion === row.actionTask.id
-                      ? "加入中…"
-                      : displayedDate === day.date
-                        ? "加入今日"
-                        : "加入当天"}
-                  </button>
-                </li>
-                );
-              })}
-            </ul>
-            {recommendations.length > 5 && (
-              <button
-                type="button"
-                className="today-recommendations-more"
-                onClick={() => setShowAllRecommendations((v) => !v)}
-              >
-                {showAllRecommendations
-                  ? "收起建议"
-                  : `展开其余 ${recommendations.length - 5} 项`}
-              </button>
-            )}
-          </section>
+        {desktopAvailable && (
+          <div className="today-next-action">
+            <button type="button" className="ai-planner-launch" disabled={planLocked}
+              onClick={() => setPersonalAgent({ mode: "next" })}>
+              ✦ 接下来做什么
+            </button>
+          </div>
         )}
         {saveError && (
           <p className="error" id="save-error" role="alert">
@@ -1389,12 +1343,15 @@ export function App() {
     >
       <aside className="sidebar">
         <a className="brand" href="#today" aria-label="Praxis 首页" onClick={event=>{event.preventDefault();selectDate(localDay(day.timeZone).date);}}>
-          <span className="brand-mark">P</span>Praxis
+          <img className="brand-mark" src={praxisMark} alt="" />Praxis
           <span className="brand-dot">.</span>
         </a>
         <nav aria-label="主导航">
           {desktopAvailable && <button type="button" className={view==="day" ? "nav-item active" : "nav-item"} aria-current={view==="day" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy} onClick={()=>selectDate(localDay(day.timeZone).date)}><TaskPanelIcon name="sun" />今日</button>}
           <button type="button" className={view==="todos" ? "nav-item active" : "nav-item"} aria-current={view==="todos" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy || (view==="day" && planLocked)} onClick={openTodos}><TaskPanelIcon name="check" />杂事</button>
+          {desktopAvailable && <button type="button" className={view === "review" ? "nav-item active" : "nav-item"}
+            aria-current={view === "review" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
+            onClick={() => {setSelectedId(null); setWorkTaskId(null); setView("review");}}><TaskPanelIcon name="criteria" />复盘</button>}
         </nav>
         {desktopAvailable && (
           <ProjectNavigation
@@ -1409,14 +1366,11 @@ export function App() {
             selectedId={
               view === "projects" && projectForm !== "new" ? projectId : null
             }
-            overviewSelected={
-              view === "projects" && projectId === null && projectForm === null
-            }
             onSelect={openProject}
-            onList={() => openProject(null)}
             onCreate={() => {
               if (projectBusy || planningBusy || inboxBusy)
                 return;
+              beforeProjectForm.current = view;
               setProjectForm("new");
               setProjectNavigation((n) => n + 1);
               setSelectedId(null);
@@ -1478,9 +1432,15 @@ export function App() {
           onChanged={workChanged}
           onBusyChange={setInboxBusy}
         />
+      ) : view === "review" ? (
+        <DesktopReview today={day.date} timeZone={day.timeZone} onBusyChange={setInboxBusy} />
       ) : view === "projects" ? (
         <ProjectsView
           onOpenPersonalAgent={(mode,projectId,initialInput)=>setPersonalAgent({mode,projectId,initialInput})}
+          onCancelForm={() => {
+            setProjectForm(null);
+            if (projectForm === "new") setView(beforeProjectForm.current);
+          }}
           form={projectForm}
           onFormChange={setProjectForm}
           navigationRevision={projectNavigation}
@@ -1614,6 +1574,12 @@ export function App() {
                 }}
               >
                 用番茄钟执行
+              </button>
+            )}
+            {items.filter(item => item.taskId === taskMenu.id && item.status !== "completed").map(item =>
+              <button key={item.planId} type="button" role="menuitem" disabled={planLocked}
+                onClick={() => {setTaskMenu(null); void returnFromDay(item);}}>
+                {item.projectId ? "退回项目" : "退回杂事"}
               </button>
             )}
             {items.find((item) => item.taskId === taskMenu.id)?.status !==

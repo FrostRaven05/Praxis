@@ -595,6 +595,7 @@ export function createPreviewMobileStorage(
           planId: e.id,
           title: String(e.data.title ?? ""),
           executionDate: date,
+          deadlineDate: typeof e.data.dueDate === "string" ? e.data.dueDate : null,
           createdAt: e.createdAt,
           projectId:
             typeof e.data.projectId === "string" ? e.data.projectId : null,
@@ -627,6 +628,7 @@ export function createPreviewMobileStorage(
           title: command.title.trim(),
           status: "todo",
           executionDate: command.executionDate,
+          dueDate: command.deadlineDate ?? null,
           dayPeriod: "morning",
           priority: 0,
           tags: [],
@@ -638,6 +640,7 @@ export function createPreviewMobileStorage(
         planId: command.planId,
         title: String(entity.data.title),
         executionDate: command.executionDate,
+        deadlineDate: command.deadlineDate ?? null,
         createdAt: entity.createdAt,
         projectId: null,
         status: "todo",

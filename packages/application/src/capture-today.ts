@@ -7,12 +7,14 @@ export interface CaptureCommand {
   planId: string;
   title: string;
   executionDate: string;
+  deadlineDate?: string;
   timeZone: string;
   occurredAt: string;
 }
 
 export interface DailyTask {
   important?: boolean;
+  deadlineDate?: string | null;
   deadline?: string | null;
   taskId: string;
   planId: string;
@@ -52,16 +54,20 @@ export class CaptureToday {
     title: string,
     timeZone: string,
     executionDate?: string,
+    deadlineDate?: string,
   ): Promise<DailyTask> {
     const normalized = title.trim();
     if (!normalized) throw new Error("请填写任务标题");
     if (executionDate !== undefined && !validCalendarDate(executionDate))
       throw new Error("请选择有效的安排日期");
+    if (deadlineDate !== undefined && !validCalendarDate(deadlineDate))
+      throw new Error("请选择有效的截止日期");
     if (this.saving) throw new Error("正在保存，请稍候");
     if (
       !this.pending ||
       this.pending.title !== normalized ||
       this.pending.timeZone !== timeZone ||
+      this.pending.deadlineDate !== deadlineDate ||
       this.requestedDate !== executionDate
     ) {
       const now = new Date();
@@ -73,6 +79,7 @@ export class CaptureToday {
         executionDate: executionDate ?? calendarDate(now, timeZone),
         timeZone,
         occurredAt: now.toISOString(),
+        ...(deadlineDate ? { deadlineDate } : {}),
       };
       this.requestedDate = executionDate;
     }
@@ -86,9 +93,9 @@ export class CaptureToday {
     }
   }
 
-  pendingDateFor(title: string, timeZone: string): string | undefined {
+  pendingDateFor(title: string, timeZone: string, deadlineDate?: string): string | undefined {
     return this.pending?.title === title.trim() &&
-      this.pending.timeZone === timeZone
+      this.pending.timeZone === timeZone && this.pending.deadlineDate === deadlineDate
       ? this.pending.executionDate
       : undefined;
   }

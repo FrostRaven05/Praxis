@@ -355,6 +355,12 @@ export function MobileTaskSheet({
               )}
             </div>
 
+            <label className="pm-entry-deadline">
+              截止日期（可选）
+              <input type="date" value={field("dueDate")}
+                onChange={(e) => update("dueDate", e.target.value || null)} />
+            </label>
+
             {isExistingTask && !data.parentId && (
               <section className="pm-sheet-subtasks-inline" aria-label="子任务">
                 {subtaskError && (
@@ -547,7 +553,6 @@ export function MobileTaskSheet({
                 <div className="pm-form-grid">
                   {[
                     ["startDate", "开始日期"],
-                    ["dueDate", "真实期限"],
                     ["followUpDate", "跟进日期"],
                   ].map(([key, label]) => (
                     <label key={key}>
@@ -920,7 +925,7 @@ export function MobileTaskActionSheet({
           )}
           {scheduledOnDate && (
             <button type="button" disabled={busy} onClick={onUnschedule}>
-              移出今日
+              {task.data.projectId ? "退回项目" : "退回杂事"}
             </button>
           )}
           <button type="button" disabled={busy} onClick={onEdit}>

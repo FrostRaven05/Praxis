@@ -28,7 +28,42 @@ pub struct ScheduleCommand {
     pub time_zone: String,
     pub occurred_at: String,
 }
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UnscheduleCommand {
+    pub operation_id: String,
+    pub task_id: String,
+    pub plan_id: String,
+    pub expected_version: i64,
+    pub execution_date: String,
+    pub occurred_at: String,
+}
 impl Store {
+    pub async fn unschedule_task(&self, c: &UnscheduleCommand) -> StoreResult<()> {
+        validate_operation(&c.operation_id, &c.occurred_at)?;
+        validate_date(&c.execution_date)?;
+        let payload = serde_json::to_string(c).map_err(|e| e.to_string())?;
+        let mut tx = self.pool.begin().await.map_err(|e| e.to_string())?;
+        if !replay(&mut tx, &self.owner_id, &c.operation_id, "unschedule_task", &payload).await? {
+            let removed = sqlx::query("UPDATE daily_plan_items SET removed=1, is_focus=0
+                WHERE id=? AND owner_id=? AND task_id=? AND execution_date=? AND removed=0 AND is_summary=0
+                AND EXISTS (SELECT 1 FROM tasks WHERE id=? AND owner_id=? AND version=?
+                    AND deleted_at IS NULL AND status NOT IN ('completed','cancelled'))")
+                .bind(&c.plan_id).bind(&self.owner_id).bind(&c.task_id).bind(&c.execution_date)
+                .bind(&c.task_id).bind(&self.owner_id).bind(c.expected_version)
+                .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            if removed.rows_affected() != 1 { return Err("STATE_CONFLICT".into()); }
+            // Legacy scheduling can also write the day into the independent plan.
+            sqlx::query("UPDATE tasks SET version=version+1, plan_value=CASE
+                WHEN json_extract(plan_value,'$.kind')='date' AND json_extract(plan_value,'$.date')=?
+                THEN NULL ELSE plan_value END WHERE id=? AND owner_id=?")
+                .bind(&c.execution_date).bind(&c.task_id).bind(&self.owner_id)
+                .execute(&mut *tx).await.map_err(|e| e.to_string())?;
+            self.queue_operation(&mut tx,&c.operation_id,"unschedule_task",&payload,&c.occurred_at).await?;
+        }
+        tx.commit().await.map_err(|e| e.to_string())
+    }
+
     pub async fn accept_suggestion(&self, c: &ScheduleCommand) -> StoreResult<()> {
         validate_operation(&c.operation_id, &c.occurred_at)?;
         validate_date(&c.execution_date)?;

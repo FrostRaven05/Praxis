@@ -52,10 +52,17 @@ function mergeValue(
   local: unknown,
   base: unknown,
   remote: unknown,
+  field?: string,
 ): { ok: boolean; value?: unknown } {
   if (equal(local, base)) return { ok: true, value: remote };
   if (equal(remote, base) || equal(local, remote))
     return { ok: true, value: local };
+  if (field === "tags" && Array.isArray(base) && Array.isArray(local) && Array.isArray(remote)
+      && [...base,...local,...remote].every(tag => typeof tag === "string")) {
+    const result = [...new Set([...local,...remote])].filter(tag =>
+      !base.includes(tag) || (local.includes(tag) && remote.includes(tag)));
+    return {ok:true, value:result.sort()};
+  }
   if (!object(local) || !object(base) || !object(remote)) return { ok: false };
   const value: Record<string, unknown> = {};
   for (const key of new Set([
@@ -63,7 +70,7 @@ function mergeValue(
     ...Object.keys(base),
     ...Object.keys(remote),
   ])) {
-    const result = mergeValue(local[key], base[key], remote[key]);
+    const result = mergeValue(local[key], base[key], remote[key], key);
     if (!result.ok) return result;
     if (result.value !== undefined) value[key] = result.value;
   }
@@ -293,21 +300,28 @@ export async function entityState(db: Connection) {
     generation: r?.generation ? String(r.generation) : null,
     rejected: await one(db, "SELECT * FROM mobile_entity_sync_rejected"),
     rejectedLocal: snapshot.entities,
-    conflicts: conflicts.map((c) => {
+    conflicts: await Promise.all(conflicts.map(async (c) => {
       const batch = JSON.parse(String(c.payload)) as EntityBatch;
       const local = snapshot.entities.filter((e) =>
         batch.entities.some((r) => r.id === e.id),
       );
+      const bases: Record<string, Record<string, unknown>> = {};
+      for (const entity of local) {
+        const prior = await shadow(db, entity.id);
+        const incoming = batch.entities.find(item => item.id === entity.id);
+        if (prior && incoming && prior.version < incoming.version) bases[entity.id] = prior.data;
+      }
       return {
         operationId: String(c.operation_id),
         batch,
+        bases,
         local,
         expected: JSON.stringify({
           batch,
           versions: local.map((e) => [e.id, e.version]),
         }),
       };
-    }),
+    })),
   };
 }
 export async function prepareEntities(

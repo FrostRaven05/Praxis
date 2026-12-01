@@ -73,40 +73,19 @@
   background: transparent !important;
   color: var(--text-secondary);
 }
-.today-recommendations-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+.reference-day .today-next-action {
+  margin: 0 var(--gutter, 28px) 18px;
 }
-.today-recommendations-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.workspace.modern-workspace .today-recommendations-head .ai-planner-launch,
-.workspace.modern-workspace .today-recommendations-head .ai-planner-launch:hover:not(:disabled),
-.workspace.modern-workspace .today-recommendations-head .ai-planner-launch:active:not(:disabled) {
-  min-height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 500;
+.workspace.modern-workspace .today-next-action .ai-planner-launch {
+  padding: 6px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
   color: var(--text-primary);
-  box-shadow: none;
-  transform: none;
+  font-size: 13px;
 }
-.workspace.modern-workspace .today-recommendations-head .ai-planner-launch:hover:not(:disabled) {
+.workspace.modern-workspace .today-next-action .ai-planner-launch:hover:not(:disabled) {
   background: var(--surface-hover);
-}
-.today-recommendations-more {
-  margin-top: 8px;
-  font-size: 12px;
-  min-height: 30px;
-  padding: 4px 10px;
 }
 .task-next-subtask {
   display: inline-flex;

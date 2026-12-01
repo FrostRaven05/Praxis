@@ -15,8 +15,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DateStrip } from "./DateStrip";
-import { upcomingDayRows } from "./day-timeline";
 import { TaskPanelIcon } from "./TaskPanelIcon";
 import { DatePicker } from "./DatePicker";
 import { shiftCalendarDate } from "./calendar-controls";
@@ -26,7 +24,6 @@ import {
   calendarDate,
   deadlineToLocal,
   deadlineFromLocal,
-  dateAfter,
   dayRows,
   timeLabel,
   planConflict,
@@ -168,7 +165,6 @@ export function ProductivityView({
     [childBusy, setChildBusy] = useState(false),
     [tab, setTab] = useState("today"),
     [selectedDate, setDate] = useState(""),
-    [days, setDays] = useState(7),
     [edit, setEdit] = useState<WorkTask | "new" | null>(null),
     [project, setProject] = useState<string | null>(null),
     [confirm, setConfirm] = useState<{
@@ -446,7 +442,7 @@ export function ProductivityView({
               key={edit === "new" ? "new" : edit.id}
               task={edit === "new" ? null : edit}
               initialPlan={
-                renderToday && (tab === "today" || tab === "upcoming")
+                renderToday && tab === "today"
                   ? { kind: "date", date }
                   : null
               }
@@ -505,80 +501,49 @@ export function ProductivityView({
         <LabelEditor data={data} save={save} onDirtyChange={setEditorDirty} />
       </div>
     );
+  const showingDailySchedule = tab === "today" && !!renderToday;
   return (
     <section
       className={
-        renderToday && (tab === "today" || tab === "upcoming")
+        showingDailySchedule
           ? "today reference-day unified-timeline"
           : "work-view"
       }
     >
-      <header className="page-heading">
-        <h1
-          className={
-            renderToday && (tab === "today" || tab === "upcoming")
-              ? "sr-only"
-              : undefined
-          }
-        >
-          {{
-            all: "全部任务",
-            projects: "项目与分区",
-            settings: "时区与标签",
-            repeat: "重复任务",
-            habits: "习惯",
-            trash: "回收站",
-            search: "搜索与筛选",
-            review: "项目回顾",
-            notes: "策略与专注",
-          }[tab] ?? "今日与近期"}
-        </h1>
-        {!renderToday && (
-          <p className="page-description">
-            聚焦重要的事，让每一步更清晰。
-            <span className="workspace-zone">
-              {data.settings[0]?.timeZone ?? "待确认"}
-            </span>
-          </p>
-        )}
-      </header>
-      {shownError && <p role="alert">{feedbackMessage(shownError)}</p>}
-      <fieldset
-        className={renderToday ? "timeline-header" : undefined}
-        disabled={locked}
-      >
-        <div className={renderToday ? "timeline-navigation" : undefined}>
-          <nav
-            className={renderToday ? "timeline-switcher" : "work-tabs"}
-            aria-label="时间视图"
-          >
-            {[
-              ["today", "今日"],
-              ["upcoming", "近期"],
-            ].map(([k, v]) => (
-              <button
-                key={k}
-                aria-pressed={tab === k}
-                onClick={() => setTab(k!)}
-              >
-                {v}
-              </button>
-            ))}
-          </nav>
-          {renderToday && tab === "today" && dailyNavigation}
-          {renderToday && tab === "upcoming" && (
-            <DateStrip
-              date={date}
-              today={today}
-              onSelect={setDate}
-              disabled={locked}
-            />
+      {!showingDailySchedule && (
+        <header className="page-heading">
+          <h1>
+            {{
+              all: "全部任务",
+              projects: "项目与分区",
+              settings: "时区与标签",
+              repeat: "重复任务",
+              habits: "习惯",
+              trash: "回收站",
+              search: "搜索与筛选",
+              review: "项目回顾",
+              notes: "策略与专注",
+            }[tab] ?? "日程"}
+          </h1>
+          {!renderToday && (
+            <p className="page-description">
+              聚焦重要的事，让每一步更清晰。
+              <span className="workspace-zone">
+                {data.settings[0]?.timeZone ?? "待确认"}
+              </span>
+            </p>
           )}
-        </div>
-      </fieldset>
+        </header>
+      )}
+      {shownError && <p role="alert">{feedbackMessage(shownError)}</p>}
+      {showingDailySchedule && dailyNavigation && (
+        <fieldset className="timeline-header" disabled={locked}>
+          <div className="timeline-navigation">{dailyNavigation}</div>
+        </fieldset>
+      )}
       {
         <>
-          {!renderToday && (tab === "today" || tab === "upcoming") && (
+          {!renderToday && tab === "today" && (
             <label className="work-date-control">
               所选日期{" "}
               <input
@@ -630,13 +595,8 @@ export function ProductivityView({
               )}
             </>
           )}
-          {tab === "upcoming" && !renderToday && (
-            <>
-              <button onClick={() => setTab("repeat")}>
-                管理重复规则与补齐实例
-              </button>
-              <p>重复任务可在规则页预览并按批次补齐。</p>
-            </>
+          {tab === "today" && !renderToday && (
+            <button onClick={() => setTab("repeat")}>管理重复规则与补齐实例</button>
           )}
           {tab === "repeat" && <RepeatView />}
           {tab === "notes" && <SyncedNotes onBusyChange={setChildBusy} />}
@@ -655,39 +615,6 @@ export function ProductivityView({
                 onChanged();
               }}
             />
-          )}
-          {tab === "upcoming" && (
-            <div className="timeline-upcoming">
-              <label className="upcoming-range">
-                查看未来{" "}
-                <select
-                  aria-label="近期范围"
-                  value={days}
-                  disabled={locked}
-                  onChange={(e) => setDays(Number(e.target.value))}
-                >
-                  <option value={7}>7 天</option>
-                  <option value={14}>14 天</option>
-                  <option value={30}>30 天</option>
-                </select>
-              </label>
-              {Array.from({ length: days }, (_, i) => dateAfter(date, i)).map(
-                (d) => {
-                  const rows = upcomingDayRows(data, d, zone);
-                  return (
-                    <section className="upcoming-day" data-date={d} key={d}>
-                      <div className="list-heading">
-                        <h2>
-                          {d} <span>{rows.length}</span>
-                        </h2>
-                      </div>
-                      {rows.map(({ task, reasons }) => row(task, reasons))}
-                      {!rows.length && <p className="period-empty">暂无事项</p>}
-                    </section>
-                  );
-                },
-              )}
-            </div>
           )}
           {tab === "all" && (
             <>

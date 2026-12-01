@@ -37,6 +37,7 @@ async fn migration_line_endings_keep_pending_work_and_recorded_checksums() {
         let task = Uuid::new_v4().to_string();
         store
             .capture(&CaptureCommand {
+                deadline_date: None,
                 operation_id: Uuid::new_v4().to_string(),
                 task_id: task.clone(),
                 plan_id: Uuid::new_v4().to_string(),

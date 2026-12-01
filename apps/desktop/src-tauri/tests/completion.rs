@@ -2,6 +2,7 @@ use praxis_desktop_lib::store::{CaptureCommand, CompletionCommand, Store};
 use uuid::Uuid;
 fn capture() -> CaptureCommand {
     CaptureCommand {
+        deadline_date: None,
         operation_id: Uuid::new_v4().to_string(),
         task_id: Uuid::new_v4().to_string(),
         plan_id: Uuid::new_v4().to_string(),

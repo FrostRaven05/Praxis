@@ -1,3 +1,4 @@
+import { ConflictChoices } from "./ConflictChoices";
 import { feedbackMessage } from "./feedback-message";
 import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "./native-recovery";
@@ -26,6 +27,7 @@ type Conflict = {
   operationId: string;
   local: SyncedEntity[];
   remote: SyncedEntity[];
+  bases?: Record<string, Record<string, unknown>>;
   message: string;
   token: string;
 };
@@ -36,40 +38,6 @@ type Resolution = {
   token: string;
   merged: SyncedEntity[] | null;
 };
-const kinds: Record<string, string> = {
-  task: "任务",
-  project: "项目",
-  section: "分区",
-  plan: "每日安排",
-  capture: "收件箱",
-  record: "记录",
-  habit: "习惯",
-  habit_check: "习惯记录",
-  recurrence: "重复规则",
-  review: "回顾",
-  view: "保存视图",
-  settings: "设置",
-  strategy: "策略",
-  decision: "决策",
-  focus: "专注",
-  desktop_row: "关联数据",
-};
-function EntityText({ entity }: { entity: SyncedEntity }) {
-  return (
-    <article>
-      <strong>
-        {kinds[entity.kind] ?? entity.kind} ·{" "}
-        {String(entity.data.title ?? entity.data.rawText ?? entity.id)}
-      </strong>
-      <p>
-        版本 {entity.version}
-        {entity.deleted ? " · 已删除" : ""} ·{" "}
-        {new Date(entity.updatedAt).toLocaleString()}
-      </p>
-      <pre>{JSON.stringify(entity.data, null, 2)}</pre>
-    </article>
-  );
-}
 export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
   const [status, setStatus] = useState<Status>({}),
     [conflicts, setConflicts] = useState<Conflict[]>([]);
@@ -78,8 +46,6 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
     [pending, setPending] = useState<Resolution | null>(null),
     [open, setOpen] = useState(false);
   const [readError, setReadError] = useState("");
-  const [mergeDraft, setMergeDraft] = useState<Record<string, string>>({});
-  const [mergeTokens, setMergeTokens] = useState<Record<string, string>>({});
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const manualRevision = useRef(0);
@@ -169,7 +135,11 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
     } catch (e) {
       const message = String(e);
       setError(message);
-      if (/已变化|已更新|STALE|INVALID|CONFLICT_CHANGED/.test(message)) {
+      if (
+        /已变化|已更新|已处理|无效|缺失引用|缺少|不可|约束|constraint failed|STALE|INVALID|CONFLICT_CHANGED/.test(
+          message,
+        )
+      ) {
         setPending(null);
         await invoke<Conflict[]>("lan_entity_conflicts")
           .then(setConflicts)
@@ -178,39 +148,6 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
     } finally {
       setBusy(false);
     }
-  }
-  function resolve(c: Conflict, decision: Resolution["decision"]) {
-    if (busy || pending) return;
-    let merged: SyncedEntity[] | null = null;
-    if (decision === "merge") {
-      try {
-        merged = JSON.parse(
-          mergeDraft[c.operationId] ?? JSON.stringify(c.local),
-        );
-        if (!Array.isArray(merged)) throw Error();
-      } catch {
-        setError("合并内容不是有效 JSON 对象列表，请检查后重试。");
-        return;
-      }
-    }
-    if (
-      !confirm(
-        decision === "remote"
-          ? "采用服务端这一批关联内容？本机版本会保存在同步历史。"
-          : "将选择的内容作为这一批关联对象的新版本上传？双方旧版本会保存在同步历史。",
-      )
-    )
-      return;
-    void submit({
-      operationId: c.operationId,
-      resolutionId: crypto.randomUUID(),
-      decision,
-      token:
-        decision === "merge"
-          ? (mergeTokens[c.operationId] ?? c.token)
-          : c.token,
-      merged,
-    });
   }
   const stateLabel =
     status.state === "online"
@@ -260,9 +197,13 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
             关闭
           </button>
           <h2>处理同步冲突</h2>
-          {status.message && <p role="status">{feedbackMessage(status.message)}</p>}
+          {status.message && (
+            <p role="status">{feedbackMessage(status.message)}</p>
+          )}
           {readError && <p role="alert">{readError}</p>}
-          {!readError && !conflicts.length && <p role="status">正在读取冲突详情…</p>}
+          {!readError && !conflicts.length && (
+            <p role="status">正在读取冲突详情…</p>
+          )}
           {error && <p role="alert">{feedbackMessage(error)}</p>}
           {pending && (
             <button disabled={busy} onClick={() => void submit(pending)}>
@@ -270,79 +211,49 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
             </button>
           )}
           {conflicts.map((c) => (
-            <details key={c.operationId} data-testid="entity-sync-conflict">
-              <summary>{c.local.length} 项关联内容同步冲突</summary>
-              <p>{feedbackMessage(c.message)}</p>
-              <div className="lan-sync-versions">
-                <section>
-                  <h3>本机版本</h3>
-                  {c.local.map((e) => (
-                    <EntityText key={e.id} entity={e} />
-                  ))}
-                </section>
-                <section>
-                  <h3>服务端版本</h3>
-                  {c.remote.map((e) => (
-                    <EntityText key={e.id} entity={e} />
-                  ))}
-                </section>
-              </div>
-              <button
+            <section key={c.operationId + c.token}>
+              <ConflictChoices
+                local={c.local}
+                remote={c.remote}
+                bases={c.bases}
                 disabled={busy || !!pending}
-                onClick={() => resolve(c, "local")}
-              >
-                保留本机内容
-              </button>
-              <button
-                disabled={busy || !!pending}
-                onClick={() => resolve(c, "remote")}
-              >
-                采用服务端
-              </button>
-              <details>
-                <summary>手动合并字段</summary>
-                <button
-                  disabled={busy || !!pending}
-                  onClick={() => {
-                    setMergeDraft((d) => ({
-                      ...d,
-                      [c.operationId]: JSON.stringify(c.local, null, 2),
-                    }));
-                    setMergeTokens((t) => ({ ...t, [c.operationId]: c.token }));
-                  }}
-                >
-                  载入最新本机版本重新编辑
-                </button>
-                <p>
-                  编辑对象的 data
-                  字段，保留对象标识；保存时会重新校验版本和关联。
-                </p>
-                <textarea
-                  aria-label="合并后的内容"
-                  rows={14}
-                  value={
-                    mergeDraft[c.operationId] ??
-                    JSON.stringify(c.local, null, 2)
-                  }
-                  onChange={(e) => {
-                    setMergeTokens((tokens) => ({
-                      ...tokens,
-                      [c.operationId]: tokens[c.operationId] ?? c.token,
-                    }));
-                    setMergeDraft({
-                      ...mergeDraft,
-                      [c.operationId]: e.target.value,
-                    });
-                  }}
-                />
-                <button
-                  disabled={busy || !!pending}
-                  onClick={() => resolve(c, "merge")}
-                >
-                  保存合并
-                </button>
-              </details>
-            </details>
+                onSave={(entities) => {
+                  const ids = new Set(c.local.map((e) => e.id));
+                  void submit({
+                    operationId: c.operationId,
+                    resolutionId: crypto.randomUUID(),
+                    decision: ids.size ? "merge" : "remote",
+                    token: c.token,
+                    merged: ids.size
+                      ? entities.filter((e) => ids.has(e.id))
+                      : null,
+                  });
+                }}
+              />
+              {(!!error ||
+                c.local.some((l) => !c.remote.some((r) => r.id === l.id))) &&
+                c.remote.length > 0 && (
+                  <button
+                    disabled={busy || !!pending}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          "采用这一批的云端版本？本机版本会保存在同步历史中。",
+                        )
+                      )
+                        void submit({
+                          operationId: c.operationId,
+                          resolutionId: crypto.randomUUID(),
+                          decision: "remote",
+                          token: c.token,
+                          merged: null,
+                        });
+                    }}
+                  >
+                    采用整批云端版本
+                  </button>
+                )}
+            </section>
           ))}
         </dialog>
       )}

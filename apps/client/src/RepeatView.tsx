@@ -230,7 +230,7 @@ export function RepeatView() {
         <div role="dialog" aria-label="停止重复规则">
           <p>
             停止“{stop.title}
-            ”后不再生成新任务。已生成的任务、历史与未来发生项全部保留；请在近期页面逐项处理未来任务，再结束项目。
+            ”后会保留已生成的任务和历史记录。结束项目前，可按安排日期查看并处理后续任务。
           </p>
           <button
             disabled={busy}

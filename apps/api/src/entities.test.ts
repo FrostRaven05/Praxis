@@ -543,3 +543,12 @@ it("restores an actual backend backup and exposes a new generation plus the cons
     data: task.data,
   });
 });
+it("merges simultaneous tag additions and removals against the acknowledged version", async () => {
+  const s = setup();
+  const task = change("task", {title:"Tagged",status:"todo",tags:["old"]});
+  expect((await post(s,command([task]))).statusCode).toBe(200);
+  expect((await post(s,command([{...task,expectedVersion:1,data:{...task.data,tags:["old","remote"]}}]))).statusCode).toBe(200);
+  const merged = await post(s,command([{...task,expectedVersion:1,baseData:task.data,data:{...task.data,tags:["local"]}}]));
+  expect(merged.statusCode).toBe(200);
+  expect(merged.json().entities[0].data.tags).toEqual(["local","remote"]);
+});

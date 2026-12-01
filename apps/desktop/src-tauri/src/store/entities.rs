@@ -1282,10 +1282,34 @@ async fn apply(
             remove_row(tx, table, row).await?;
         }
     }
-    for (table, row, e) in &native {
-        if !(e.deleted && e.kind == "desktop_row") {
-            insert_row(tx, table, row).await?;
+    let mut completed_tasks = BTreeSet::new();
+    for (table, row, e) in &mut native {
+        if e.deleted && e.kind == "desktop_row" {
+            continue;
         }
+        if table == "execution_records" && row["revoked_at"].is_null() {
+            let task = s(row, "task_id");
+            let prior: Option<(String, String)> = sqlx::query_as(
+                "SELECT id, occurred_at FROM execution_records
+                 WHERE owner_id=? AND task_id=? AND revoked_at IS NULL",
+            )
+            .bind(owner).bind(&task).fetch_optional(&mut **tx).await.map_err(err)?;
+            if let Some((prior_id, prior_at)) = prior {
+                // Independent devices can complete the same task before either pulls.
+                // The newer occurrence supersedes the older one. ID breaks ties on every peer.
+                let incoming_at = s(row, "occurred_at");
+                let instant = |at: &str| DateTime::parse_from_rfc3339(at)
+                    .map_err(|_| "完成时刻无效".to_string());
+                if (instant(&incoming_at)?, s(row, "id")) > (instant(&prior_at)?, prior_id.clone()) {
+                    sqlx::query("UPDATE execution_records SET revoked_at=? WHERE id=?")
+                        .bind(&incoming_at).bind(prior_id).execute(&mut **tx).await.map_err(err)?;
+                } else {
+                    row["revoked_at"] = json!(prior_at);
+                }
+            }
+            completed_tasks.insert(task);
+        }
+        insert_row(tx, table, row).await?;
     }
     let mut ordered = entities.iter().collect::<Vec<_>>();
     ordered.sort_by_key(|e| {
@@ -1301,6 +1325,14 @@ async fn apply(
         apply_relations(tx, e, owner).await?;
         save_mirror(tx, e).await?;
         sqlx::query("INSERT INTO lan_entity_local(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload").bind(&e.id).bind(serde_json::to_string(e).unwrap()).execute(&mut **tx).await.map_err(err)?;
+    }
+    for task in completed_tasks {
+        sqlx::query("UPDATE tasks SET (active_completion_id, completed_at) =
+            (SELECT id, occurred_at FROM execution_records WHERE owner_id=? AND task_id=? AND revoked_at IS NULL)
+            WHERE id=? AND owner_id=? AND status='completed' AND EXISTS
+            (SELECT 1 FROM execution_records WHERE owner_id=? AND task_id=? AND revoked_at IS NULL)")
+            .bind(owner).bind(&task).bind(&task).bind(owner).bind(owner).bind(&task)
+            .execute(&mut **tx).await.map_err(err)?;
     }
     let fk = sqlx::query("PRAGMA foreign_key_check")
         .fetch_all(&mut **tx)
@@ -1771,6 +1803,10 @@ fn merge_data(base: &Value, local: &Value, remote: &Value, strict: bool) -> Stor
     if remote == base || local == remote {
         return Ok(local.clone());
     }
+    if strict && local.get("kind").is_some() && local.get("deleted").is_some()
+        && local.get("deleted") != remote.get("deleted") {
+        return Err("一端已删除，另一端修改了内容".into());
+    }
     let structured = |data: &Value| {
         [
             "periodStart",
@@ -1816,7 +1852,21 @@ fn merge_data(base: &Value, local: &Value, remote: &Value, strict: bool) -> Stor
             .collect();
         let mut out = Map::new();
         for k in keys {
-            let merged = merge_data(val(base, &k), val(local, &k), val(remote, &k), strict)?;
+            let (b, l, r) = (val(base, &k), val(local, &k), val(remote, &k));
+            let merged = if k == "tags" && [b,l,r].iter().all(|v|
+                v.as_array().is_some_and(|a| a.iter().all(Value::is_string))) {
+                // Membership is independent per tag. Keep additions from either side
+                // and remove a baseline tag if either side removed it.
+                let tags = |v: &Value| -> BTreeSet<String> {
+                    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_owned()).collect()
+                };
+                let (base, local, remote) = (tags(b), tags(l), tags(r));
+                json!(local.union(&remote).filter(|tag|
+                    !base.contains(*tag) || (local.contains(*tag) && remote.contains(*tag)))
+                    .collect::<Vec<_>>())
+            } else {
+                merge_data(b, l, r, strict)?
+            };
             if !merged.is_null() || local.get(&k).is_some() || remote.get(&k).is_some() {
                 out.insert(k, merged);
             }
@@ -2357,9 +2407,17 @@ async fn conflicts(tx: &mut Transaction<'_, Sqlite>) -> StoreResult<Value> {
             .iter()
             .filter_map(|id| current.get(id).cloned())
             .collect();
+        // A recovery command can be anchored to the incoming version itself.
+        // Only an older shared version establishes which side edited a field.
+        let versions: BTreeMap<_, _> = remote.iter().map(|entity| (&entity.id, entity.version)).collect();
+        let bases: BTreeMap<_, _> = c.changes.iter().filter_map(|change| {
+            let previous = change.expected_version?;
+            if previous >= *versions.get(&change.id)? { return None; }
+            change.base_data.as_ref().map(|base| (&change.id, base))
+        }).collect();
         let token = json!({"local":local,"remote":remote}).to_string();
         out.push(
-            json!({"operationId":id,"local":local,"remote":remote,"token":token,"message":message}),
+            json!({"operationId":id,"local":local,"remote":remote,"bases":bases,"token":token,"message":message}),
         );
     }
     Ok(json!(out))

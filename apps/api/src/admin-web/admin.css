@@ -103,7 +103,8 @@ a {
   place-items: center;
   width: 34px;
   height: 36px;
-  background: var(--mint);
+  background: transparent;
+  object-fit: contain;
   color: #173845;
   border-radius: 10px;
   font-weight: 800;

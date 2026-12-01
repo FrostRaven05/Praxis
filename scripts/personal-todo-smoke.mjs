@@ -113,6 +113,41 @@ try {
     page.setDefaultTimeout(10000);
     if (scenario === "inline" || scenario === "remaining") await page.clock.install({ time: new Date() });
     await page.goto(`${base}__personal-todo?mode=${mode}`);
+    if (scenario === "date-strip") {
+      const desktop = mode === "desktop";
+      const bar = page.locator(desktop ? ".date-strip-row" : ".pm-week-bar");
+      const days = bar.locator(desktop ? ".date-strip-day" : ".pm-week button");
+      await expect(days).toHaveCount(7);
+      await expect(days).toHaveText(Array(7).fill(/^\d{1,2}$/));
+      if (desktop) {
+        await expect(page.getByRole("navigation", { name: "时间视图" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "近期", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: "今日与近期", includeHidden: true })).toHaveCount(0);
+      }
+      const selected = bar.locator('button[aria-pressed="true"]');
+      const today = (await selected.getAttribute("aria-label")).slice(0, 10);
+      await bar.getByRole("button", { name: "下一周" }).click();
+      const nextWeek = new Date(today + "T12:00:00Z");
+      nextWeek.setUTCDate(nextWeek.getUTCDate() + 7);
+      await expect(selected).toHaveAttribute("aria-label", nextWeek.toISOString().slice(0, 10));
+      const otherDay = days.nth((nextWeek.getUTCDay() + 1) % 7);
+      const date = await otherDay.getAttribute("aria-label");
+      await otherDay.click();
+      await expect(page.getByRole("form", { name: `添加 ${date} 的任务`, exact: true })).toBeVisible();
+      await bar.getByRole("button", { name: "回到今天" }).click();
+      await expect(selected).toHaveAttribute("aria-current", "date");
+      await expect(page.getByRole("form", { name: `添加 ${today} 的任务`, exact: true })).toBeVisible();
+      checks.push(`${mode}: date strip shows day numbers, switches dates and weeks, and returns to today`);
+      await context.close();
+      continue;
+    }
+    if (scenario === "suggestion") {
+      const { runSuggestionScenario } = await import("./fixtures/suggestion-scenario.mjs");
+      await runSuggestionScenario(page, mode);
+      checks.push(`${mode}: single suggestion, follow-up dialogue and optional deadline`);
+      await context.close();
+      continue;
+    }
     if (scenario === "sync") {
       const { runSyncScenario } = await import("./fixtures/manual-sync-scenario.mjs");
       await runSyncScenario(page, mode);

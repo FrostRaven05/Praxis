@@ -184,7 +184,7 @@
 }
 
 .pm-app .pm-week button {
-  min-height: 54px;
+  min-height: 44px;
   padding: 4px 0 3px;
   gap: 3px;
   border-radius: 12px;
@@ -195,10 +195,6 @@
   background: var(--row-press);
 }
 
-.pm-app .pm-week small {
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
 
 .pm-app .pm-week b {
   font-size: 15px;

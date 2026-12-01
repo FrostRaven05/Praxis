@@ -1,33 +1,4 @@
-番茄环境音当前使用泡泡白噪音（https://www.ppbzy.com/）的 12 类、48 条音轨。
+番茄环境音当前使用泡泡白噪音（https://www.ppbzy.com/）的 12 类、12 条音轨。
 音频原始字节保存在 ppbzy/ 下；文件扩展名按实际音频格式修正，未重新编码。
 ppbzy/manifest.json 记录原始音轨名、公开来源地址、文件大小和 SHA-256 校验值。
 重新导入：node scripts/import-ppbzy-ambience.mjs --download
-
-以下为项目此前使用、仍保留在本目录的 Freesound 素材署名：
-
-雨声  EricsSoundschmiede — Heavy Rain
-https://freesound.org/s/666624/  CC0 1.0
-
-雷声  sagamusix — Rain and Thunder Ambience
-https://freesound.org/s/700358/  CC0 1.0
-
-篝火  designerschoice — FIREBurn campfire crackling
-https://freesound.org/s/807518/  CC BY 4.0
-
-海浪  goochiano — Ocean Waves on Beach
-https://freesound.org/s/623052/  CC0 1.0
-
-鸟鸣  sama66 — forest-bird (2)
-https://freesound.org/s/462136/  CC0 1.0
-
-溪流  klankbeeld — stream brook Zegenwerp
-https://freesound.org/s/861691/  CC BY 4.0
-
-森林  Fester993 — Forest Ambience 1
-https://freesound.org/s/564436/  CC0 1.0
-
-咖啡厅  Tomlija — small cafe ambience
-https://freesound.org/s/99632/  CC BY 3.0
-
-猫  Ch0cchi — DOMESTIC CAT PURR
-https://freesound.org/s/15528/  CC BY 3.0

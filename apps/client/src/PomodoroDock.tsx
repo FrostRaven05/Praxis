@@ -19,7 +19,6 @@ import {
   playPomodoroAmbience,
   playPomodoroChime,
   pomodoroAmbienceLabels,
-  pomodoroAmbienceVariants,
   stopPomodoroAmbience,
   warmPomodoroAudio,
   type PomodoroAmbience,
@@ -83,9 +82,6 @@ export function PomodoroDock({
   const [soundsOpen, setSoundsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sound, setSound] = useState<PomodoroAmbience | null>(null);
-  const [soundVariants, setSoundVariants] = useState<
-    Partial<Record<PomodoroAmbience, string>>
-  >({});
   const soundRequest = useRef(0);
   const [announce, setAnnounce] = useState("");
   stateRef.current = state;
@@ -197,22 +193,17 @@ export function PomodoroDock({
       if (!next) setSoundsOpen(false);
       return;
     }
-    startSound(next, soundVariants[next]);
+    startSound(next);
   }
 
-  function startSound(next: PomodoroAmbience, variantId?: string) {
+  function startSound(next: PomodoroAmbience) {
     const request = ++soundRequest.current;
     setSound(next);
-    void playPomodoroAmbience(next, variantId).catch(() => {
+    void playPomodoroAmbience(next).catch(() => {
       if (request !== soundRequest.current) return;
       setSound(null);
       setAnnounce("环境音播放失败，请重新选择音轨");
     });
-  }
-
-  function chooseVariant(kind: PomodoroAmbience, variantId: string) {
-    setSoundVariants((previous) => ({ ...previous, [kind]: variantId }));
-    startSound(kind, variantId);
   }
 
   if (variant !== "page" && variant !== "overlay" && !state.enabled) return null;
@@ -406,9 +397,7 @@ export function PomodoroDock({
             {soundsOpen && (
               <SoundMenu
                 sound={sound}
-                variants={soundVariants}
                 onChoose={chooseSound}
-                onVariant={chooseVariant}
               />
             )}
             <button
@@ -533,9 +522,7 @@ export function PomodoroDock({
             {soundsOpen && (
               <SoundMenu
                 sound={sound}
-                variants={soundVariants}
                 onChoose={chooseSound}
-                onVariant={chooseVariant}
               />
             )}
             <button
@@ -651,9 +638,7 @@ export function PomodoroDock({
             {soundsOpen && (
               <SoundMenu
                 sound={sound}
-                variants={soundVariants}
                 onChoose={chooseSound}
-                onVariant={chooseVariant}
               />
             )}
             <button
@@ -729,14 +714,10 @@ function SpeakerIcon() {
 
 function SoundMenu({
   sound,
-  variants,
   onChoose,
-  onVariant,
 }: {
   sound: PomodoroAmbience | null;
-  variants: Partial<Record<PomodoroAmbience, string>>;
   onChoose: (next: PomodoroAmbience | null) => void;
-  onVariant: (kind: PomodoroAmbience, variantId: string) => void;
 }) {
   return (
     <div className="pomodoro-sounds" role="menu" aria-label="环境音">
@@ -752,24 +733,6 @@ function SoundMenu({
           {pomodoroAmbienceLabels[item]}
         </button>
       ))}
-      {sound && (
-        <label className="pomodoro-track-picker">
-          <span>{pomodoroAmbienceLabels[sound]}音轨</span>
-          <select
-            aria-label={`${pomodoroAmbienceLabels[sound]}音轨`}
-            value={
-              variants[sound] ?? pomodoroAmbienceVariants[sound].variants[0]?.id
-            }
-            onChange={(event) => onVariant(sound, event.target.value)}
-          >
-            {pomodoroAmbienceVariants[sound].variants.map((track) => (
-              <option key={track.id} value={track.id}>
-                {track.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       <button type="button" role="menuitem" onClick={() => onChoose(null)}>
         关闭
       </button>

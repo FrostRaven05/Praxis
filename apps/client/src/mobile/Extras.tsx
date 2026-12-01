@@ -3,7 +3,6 @@ import { scheduleId, workspaceSettingsId } from "./sync-identity";
 import { AccountPanel } from "../AccountPanel";
 import { AppUpdate } from "../AppUpdate";
 import { editRecordLinks, firstRecordLink } from "./record-links";
-import { habitCheckCommand } from "./habit-check-command";
 import {
   structuredReview,
   reviewBody,
@@ -25,7 +24,6 @@ import { SearchPanel } from "./SearchPanel";
 import { FocusView } from "./FocusView";
 import { StatisticsView } from "./StatisticsView";
 import { MobileNavIcon } from "./MobileNavIcon";
-import { ThemeSettings } from "../ThemeSettings";
 import { ProjectChecks } from "./ReviewHistory";
 import {
   ruleAt,
@@ -35,7 +33,6 @@ import {
   type ScheduleRule,
 } from "./schedule-rules";
 export type ExtraSection =
-  | "habits"
   | "repeat"
   | "records"
   | "templates"
@@ -126,7 +123,8 @@ export function Extras({
   onBusyChange,
   onNavigate,
 }: Props) {
-  const live = snapshot.entities.filter((e) => !e.deleted),
+  const visibleEntities = snapshot.entities.filter(e => e.kind !== "habit" && e.kind !== "habit_check");
+  const live = visibleEntities.filter((e) => !e.deleted),
     settings = live.find((e) => e.kind === "settings");
   const timeZone = str(settings?.data.timeZone) || "Asia/Hong_Kong";
   const day = (date = new Date()) => calendarDay(date, timeZone);
@@ -141,9 +139,6 @@ export function Extras({
     preserved: number;
   } | null>(null);
   const [effectiveDate, setEffectiveDate] = useState(addDay(day(), 1));
-  const [trigger, setTrigger] = useState(""),
-    [normalVersion, setNormalVersion] = useState(""),
-    [minimumVersion, setMinimumVersion] = useState("");
   const [projectId, setProjectId] = useState(""),
     [taskId, setTaskId] = useState("");
   const [pending, setPending] = useState<WorkspaceCommand | null>(null);
@@ -176,7 +171,7 @@ export function Extras({
     setMessage("");
   }, [section]);
   const dirty =
-    ["records", "templates", "review", "habits", "repeat", "focus"].includes(
+    ["records", "templates", "review", "repeat", "focus"].includes(
       section,
     ) && !!(name || body || selected);
   useEffect(() => {
@@ -470,7 +465,7 @@ export function Extras({
         {section === "records" && !name && !body && !selected && <>{editor}</>}{" "}
         {section === "review" && (
           <ProjectChecks
-            entities={snapshot.entities}
+            entities={visibleEntities}
             today={day()}
             onSelect={(p) => {
               if (dirty) {
@@ -488,8 +483,8 @@ export function Extras({
         )}
       </>
     );
-  } else if (section === "habits" || section === "repeat") {
-    const kind = section === "habits" ? "habit" : "recurrence";
+  } else if (section === "repeat") {
+    const kind = "recurrence";
     content = (
       <>
         <form
@@ -507,10 +502,7 @@ export function Extras({
                 active: true,
                 timeZone,
               };
-              const impact =
-                kind === "recurrence"
-                  ? futureRuleChanges(selected, next, snapshot.entities)
-                  : { changes: [], preserved: 0 };
+              const impact = futureRuleChanges(selected, next, snapshot.entities);
               setRulePreview({
                 changes: [
                   change(selected, preserveRuleHistory(selected, next)),
@@ -523,9 +515,6 @@ export function Extras({
                 [
                   fresh(kind, {
                     title: name.trim(),
-                    trigger,
-                    normalVersion,
-                    minimumVersion,
                     projectId: projectId || null,
                     frequency,
                     target,
@@ -554,7 +543,7 @@ export function Extras({
           }}
         >
           <label>
-            {kind === "habit" ? "习惯名称" : "重复任务标题"}
+            重复任务标题
             <input
               required
               readOnly={!!selected}
@@ -571,8 +560,8 @@ export function Extras({
               >
                 <option value="daily">每天</option>
                 <option value="weekdays">指定星期</option>
-                <option value={kind === "habit" ? "weekly" : "interval"}>
-                  {kind === "habit" ? "每周 N 次" : "每隔 N 天"}
+                <option value="interval">
+                  每隔 N 天
                 </option>
               </select>
             </label>
@@ -586,49 +575,6 @@ export function Extras({
               />
             </label>
           </div>
-          {kind === "habit" && !selected && (
-            <>
-              <label>
-                触发情境
-                <input
-                  value={trigger}
-                  onChange={(e) => setTrigger(e.target.value)}
-                  placeholder="例如：早餐后"
-                />
-              </label>
-              <label>
-                正常版本
-                <input
-                  value={normalVersion}
-                  onChange={(e) => setNormalVersion(e.target.value)}
-                />
-              </label>
-              <label>
-                最低版本
-                <input
-                  value={minimumVersion}
-                  onChange={(e) => setMinimumVersion(e.target.value)}
-                  placeholder="忙碌时也能完成的一小步"
-                />
-              </label>
-              <label>
-                关联项目
-                <select
-                  value={projectId}
-                  onChange={(e) => setProjectId(e.target.value)}
-                >
-                  <option value="">无</option>
-                  {live
-                    .filter((e) => e.kind === "project")
-                    .map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {title(e)}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            </>
-          )}
           {frequency === "weekdays" ? (
             <div className="mx-actions">
               {["日", "一", "二", "三", "四", "五", "六"].map((d, i) => (
@@ -655,7 +601,7 @@ export function Extras({
                 <input
                   type="number"
                   min={1}
-                  max={kind === "habit" ? 7 : 365}
+                  max={365}
                   value={target}
                   onChange={(e) => setTarget(Number(e.target.value))}
                 />
@@ -706,73 +652,19 @@ export function Extras({
             </div>
           )}
         </form>
-        {kind === "habit" && (
-          <label>
-            记录日期
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              max={day()}
-            />
-          </label>
-        )}
         {live
           .filter((e) => e.kind === kind)
           .map((e) => {
-            const check = live.find(
-              (c) =>
-                c.kind === "habit_check" &&
-                c.data.habitId === e.id &&
-                c.data.date === date,
-            );
-            const weekday = new Date(date + "T12:00:00Z").getUTCDay();
-            const monday = addDay(date, -((weekday + 6) % 7));
             const rule = ruleAt(e, date);
-            const applicable = date <= day() && matchesRule(rule, date);
-            const checks = live.filter(
-              (c) =>
-                c.kind === "habit_check" &&
-                c.data.habitId === e.id &&
-                str(c.data.date) >= monday &&
-                str(c.data.date) <= addDay(monday, 6),
-            );
-            const weekDates = Array.from({ length: 7 }, (_, i) =>
-              addDay(monday, i),
-            );
-            const available = weekDates.filter((d) =>
-              matchesRule(ruleAt(e, d), d),
-            );
-            const partial =
-              weekDates.some(
-                (d) => d < str(e.data.startDate) || ruleAt(e, d).paused,
-              ) ||
-              weekDates.some(
-                (d) =>
-                  ruleAt(e, d).effectiveDate !==
-                  ruleAt(e, monday).effectiveDate,
-              );
-            const goal =
-              rule.frequency === "weekly"
-                ? Math.min(rule.target, available.length)
-                : available.length;
             return (
               <article key={e.id}>
                 <h3>{title(e)}</h3>
-                {kind === "habit" && (
-                  <p className="mx-muted">
-                    {str(e.data.trigger)} {str(e.data.normalVersion)}{" "}
-                    {e.data.minimumVersion
-                      ? `最低版本：${str(e.data.minimumVersion)}`
-                      : ""}
-                  </p>
-                )}
                 {button("修改未来规则", () => {
                   setSelected(e);
                   setName(title(e));
                   const r = ruleAt(e, addDay(day(), 1));
                   setFrequency(r.frequency);
-                  setTarget(e.kind === "habit" ? r.target : r.interval);
+                  setTarget(r.interval);
                   setWeekdays(r.weekdays);
                   setEffectiveDate(addDay(day(), 1));
                   setRulePreview(null);
@@ -790,85 +682,6 @@ export function Extras({
                     ? "已暂停"
                     : "启用中"}
                 </p>
-                {kind === "habit" ? (
-                  <>
-                    <p>
-                      本周完成{" "}
-                      {checks.filter((c) => c.data.status === "done").length}{" "}
-                      次，跳过{" "}
-                      {checks.filter((c) => c.data.status === "skipped").length}{" "}
-                      次；目标 {goal} 次。剩余适用日期{" "}
-                      {
-                        available.filter(
-                          (d) =>
-                            d >= day() &&
-                            !checks.some((c) => c.data.date === d),
-                        ).length
-                      }{" "}
-                      天
-                      {partial && (
-                        <small>（新建、规则变更或暂停造成的不完整周）</small>
-                      )}
-                    </p>
-                    {check?.data.note && <p>{String(check.data.note)}</p>}
-                    <div className="mx-actions">
-                      {applicable &&
-                        button(
-                          check?.data.status === "done" ? "已完成" : "完成",
-                          () =>
-                            void run([
-                              habitCheckCommand(
-                                snapshot.entities,
-                                e.id,
-                                date,
-                                "done",
-                                timeZone,
-                                iso(),
-                                rule.effectiveDate,
-                              ),
-                            ]),
-                        )}
-                      {applicable &&
-                        button(
-                          "跳过",
-                          () =>
-                            void run([
-                              habitCheckCommand(
-                                snapshot.entities,
-                                e.id,
-                                date,
-                                "skipped",
-                                timeZone,
-                                iso(),
-                                rule.effectiveDate,
-                              ),
-                            ]),
-                        )}
-                      {!applicable && <small>当前日期不适用或习惯已暂停</small>}
-                      {check &&
-                        button(
-                          "撤销",
-                          () => void run([change(check, check.data, true)]),
-                        )}
-                      {button(
-                        ruleAt(e, addDay(day(), 1)).paused
-                          ? "明日起恢复"
-                          : "明日起暂停",
-                        () =>
-                          void run([
-                            change(
-                              e,
-                              preserveRuleHistory(e, {
-                                ...ruleAt(e, date),
-                                effectiveDate: addDay(day(), 1),
-                                paused: !ruleAt(e, addDay(day(), 1)).paused,
-                              }),
-                            ),
-                          ]),
-                      )}
-                    </div>
-                  </>
-                ) : (
                   <div className="mx-actions">
                     {button("补齐至未来 30 天", () => {
                       const changes: WorkspaceChange[] = [];
@@ -924,7 +737,6 @@ export function Extras({
                         ]),
                     )}
                   </div>
-                )}
               </article>
             );
           })}
@@ -935,7 +747,7 @@ export function Extras({
       <SearchPanel
         key={searchQuery}
         initialQuery={searchQuery}
-        entities={snapshot.entities}
+        entities={visibleEntities}
         today={day()}
       />
     );
@@ -945,7 +757,7 @@ export function Extras({
         <p className="mx-muted">
           恢复时会检查关联内容；父项目或父任务已删除时，请先恢复父项。
         </p>
-        {snapshot.entities
+        {visibleEntities
           .filter((e) => e.deleted)
           .map((e) => (
             <article key={e.id}>
@@ -960,13 +772,6 @@ export function Extras({
     content = (
       <>
         <AccountPanel compact />
-        <details className="pm-settings-group" open>
-          <summary>
-            <MobileNavIcon name="theme" />
-            主题颜色
-          </summary>
-          <ThemeSettings />
-        </details>
         <details className="pm-settings-group">
           <summary>
             <MobileNavIcon name="update" />
@@ -987,7 +792,6 @@ export function Extras({
         <h2>
           {
             {
-              habits: "习惯",
               repeat: "重复任务",
               records: "记录",
               templates: "策略与决策",
