@@ -36,6 +36,7 @@
 - [1.0.6 手动同步、紫色主题与应用内更新](installer-release-1.0.6.md)
 - [1.0.7 工作空间读取优化与同步冲突处理](installer-release-1.0.7.md)
 - [1.0.8 凤凰图标与精简安装包](installer-release-1.0.8.md)
+- [2.0.1 客户端与安装包发布](installer-release-2.0.1.md)
 - [Docker / ECS 部署与维护](deploy-ecs.md)
 
 ## 验证与历史
