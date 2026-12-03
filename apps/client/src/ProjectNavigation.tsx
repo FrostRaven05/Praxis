@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { personalProjectList, type WorkSnapshot } from "@praxis/application";
 import { feedbackMessage } from "./feedback-message";
 import { readPersonalWork } from "./personal-task-storage";
-import { ProjectIcon } from "./ProjectIcon";
+import { ProjectIcon, projectSwatchColor } from "./ProjectIcon";
 import { useProjectList } from "./useProjectList";
 
 export function ProjectNavigation({
@@ -48,14 +48,13 @@ export function ProjectNavigation({
   }, [revision, shared]);
 
   const progressMap = useMemo(() => {
-    const map = new Map<string, { done: number; total: number; percentage: number }>();
+    const map = new Map<string, { done: number; total: number }>();
     if (!work) return map;
     for (const row of personalProjectList(work, new Date())) {
       if (row.progress) {
         map.set(row.project.id, {
           done: row.progress.done,
           total: row.progress.total,
-          percentage: row.progress.percentage ?? 0,
         });
       }
     }
@@ -65,83 +64,84 @@ export function ProjectNavigation({
   const visible = items.filter(
     (project) => project.status !== "archived" && !project.archivedAt,
   );
+  const visibleIds = visible.map((project) => project.id);
+
   return (
-    <section className="sidebar-projects" aria-label="项目导航">
-      <div className="sidebar-project-heading">
+    <section className="sidebar-projects proj-section" aria-label="项目导航">
+      <div className="sidebar-project-heading proj-head">
         <h2>
-          项目 <span className="sidebar-project-count">{visible.length}</span>
+          项目 <span className="sidebar-project-count num">{visible.length}</span>
         </h2>
         <button
-          className="new-project-button"
+          type="button"
+          className="new-project-button proj-add-mini"
           aria-label="新建项目"
           title="新建项目"
           disabled={disabled}
           onClick={onCreate}
         >
           <ProjectIcon name="plus" />
-          新建
+          <span>新建</span>
         </button>
       </div>
       {error ? (
         <p className="sidebar-project-message" role="alert">
           {feedbackMessage(error)}
-          <button onClick={reload}>重试</button>
+          <button type="button" onClick={reload}>
+            重试
+          </button>
         </p>
       ) : loading && items.length === 0 ? (
         <p className="sidebar-project-message" role="status">
           正在读取…
         </p>
       ) : null}
-      <nav className="sidebar-project-list" aria-label="项目列表">
+      <nav className="sidebar-project-list nav-list" aria-label="项目列表">
         {visible.map((project) => {
-          const goalText =
-            project.outcome.trim() ||
-            (project.targetDate ? `目标日期 ${project.targetDate}` : "未设置目标");
           const progress = progressMap.get(project.id);
-          const done = progress?.done ?? 0;
-          const total = progress?.total ?? 0;
-          const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+          const remaining = progress
+            ? Math.max(0, progress.total - progress.done)
+            : 0;
           const tooltip = [project.name, project.outcome.trim()]
             .filter(Boolean)
             .join(" — ");
+          const active = selectedId === project.id;
           return (
             <button
+              type="button"
               key={project.id}
               title={tooltip}
-              aria-current={selectedId === project.id ? "page" : undefined}
+              aria-current={active ? "page" : undefined}
               disabled={disabled}
               className={
-                selectedId === project.id
-                  ? "project-card selected"
-                  : "project-card"
+                active
+                  ? "project-card nav-item active selected"
+                  : "project-card nav-item"
               }
               onClick={() => onSelect(project.id)}
             >
-              <div className="sidebar-project-head">
-                <span className="sidebar-project-icon" aria-hidden="true">
-                  {projectMark(project.name)}
-                </span>
-                <strong>{project.name}</strong>
-                <span className="sidebar-project-pct">
-                  {total > 0 ? `${done}/${total}` : "0"}
-                </span>
-              </div>
-              <span className="sidebar-project-outcome">{goalText}</span>
-              <span
-                className="sidebar-project-bar"
-                aria-label={`完成进度 ${pct}%`}
-              >
-                <i style={{ width: `${pct}%` }} />
+              <span className="nav-left">
+                <span
+                  className="proj-swatch"
+                  style={{
+                    background: projectSwatchColor(project.id, visibleIds),
+                  }}
+                  aria-hidden="true"
+                />
+                <span className="proj-title">{project.name}</span>
               </span>
+              {remaining > 0 && (
+                <span
+                  className="nav-count sidebar-project-pct num"
+                  aria-label={`剩余 ${remaining} 项`}
+                >
+                  {remaining}
+                </span>
+              )}
             </button>
           );
         })}
       </nav>
     </section>
   );
-}
-
-function projectMark(name: string) {
-  const mark = Array.from(name.trim())[0];
-  return mark ? mark.toLocaleUpperCase() : "项";
 }

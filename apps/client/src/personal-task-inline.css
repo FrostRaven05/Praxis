@@ -1,13 +1,43 @@
-.personal-task-composer {
-  margin: 12px 0 24px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+.capture-wrap {
+  position: relative;
+  margin-bottom: 24px;
+}
+.workspace.modern-workspace .personal-task-composer.capture-bar,
+.personal-task-composer.capture-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 46px;
+  margin: 0 0 24px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised, var(--surface));
+  border: 1px solid var(--rule, var(--line));
+  box-shadow: var(--shadow-sm);
+  transition: border-color 120ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.workspace.modern-workspace .personal-task-composer.capture-bar:focus-within,
+.personal-task-composer.capture-bar:focus-within {
+  border-color: var(--accent-line, var(--primary-text));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
 }
 .personal-task-capture-line {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  min-height: 36px;
 }
+.capture-plus {
+  color: var(--ink-3, var(--text-tertiary));
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.personal-task-composer.capture-bar:focus-within .capture-plus {
+  color: var(--accent, var(--primary-text));
+}
+.workspace.modern-workspace .personal-task-composer .personal-task-capture-line input[data-personal-capture],
 .personal-task-composer .personal-task-capture-line input[data-personal-capture] {
   flex: 1;
   min-width: 0;
@@ -16,117 +46,174 @@
   background: transparent;
   box-shadow: none;
   outline: none;
-  padding: 10px 2px;
+  padding: 4px 2px;
+  min-height: 30px;
+  font-size: 14.5px;
+  color: var(--ink, var(--text-primary));
 }
+.personal-task-composer .personal-task-capture-line input[data-personal-capture]::placeholder {
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .personal-task-composer .personal-task-capture-line input[data-personal-capture]:focus,
+.workspace.modern-workspace .personal-task-composer .personal-task-capture-line input[data-personal-capture]:focus-visible,
 .personal-task-composer .personal-task-capture-line input[data-personal-capture]:focus,
 .personal-task-composer .personal-task-capture-line input[data-personal-capture]:focus-visible {
   border: 0;
   outline: none;
   box-shadow: none;
 }
-.personal-task-composer input,
-.personal-task-composer textarea,
-.personal-task-inline-editor input,
-.personal-task-inline-editor textarea {
-  font: inherit;
-  color: var(--text-primary);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
-  min-height: 44px;
-  box-sizing: border-box;
-  width: 100%;
+.capture-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }
-.personal-task-composer button,
-.personal-task-inline-editor button {
-  min-height: 44px;
-  padding: 8px 12px;
-  font: inherit;
-}
-.personal-task-capture-options {
-  margin-top: 12px;
-}
-.personal-task-capture-options summary {
-  font-size: 13px;
-  cursor: pointer;
-  padding: 4px 0;
-}
-.personal-task-capture-options label,
-.personal-task-inline-editor label {
+.workspace button.capture-clear-btn,
+.capture-clear-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: var(--radius-ctl, 8px);
+  border: 0;
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
   display: grid;
-  gap: 6px;
-  margin: 12px 0;
+  place-items: center;
+}
+.workspace button.capture-clear-btn:hover:not(:disabled),
+.capture-clear-btn:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace .personal-task-composer .capture-actions .btn-primary,
+.workspace .personal-task-composer .capture-actions button.primary,
+.personal-task-composer .capture-actions .btn-primary,
+.personal-task-composer .capture-actions button.primary {
+  min-height: 30px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent, var(--primary));
+  color: var(--accent-ink, var(--on-primary));
   font-size: 13px;
+  font-weight: 600;
+}
+.workspace .personal-task-composer .capture-actions .btn-primary:hover:not(:disabled),
+.workspace .personal-task-composer .capture-actions button.primary:hover:not(:disabled) {
+  background: var(--accent-hover, var(--primary));
+}
+.personal-task-capture-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-task-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--danger-tint, var(--danger-surface));
+  color: var(--danger-text);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.personal-task-error-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.personal-task-error-actions button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12px;
 }
 .personal-task-inline-editor {
   flex-basis: 100%;
   width: 100%;
   padding: 12px;
   margin-top: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised, var(--surface));
+  box-shadow: var(--shadow-sm);
   box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+}
+.personal-task-inline-editor input,
+.personal-task-inline-editor textarea {
+  font: inherit;
+  color: var(--ink, var(--text-primary));
+  background: var(--paper, var(--surface));
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  padding: 8px 12px;
+  min-height: 40px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.personal-task-inline-editor .pie-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.personal-task-inline-editor .pie-dates button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-pill, 999px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12px;
+}
+.personal-task-inline-editor .pie-dates button[data-on] {
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary));
+  color: var(--accent, var(--primary-text));
+  font-weight: 600;
+}
+.personal-task-inline-editor .pie-dates input[type="date"] {
+  width: auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
 }
 .personal-task-inline-actions,
 .personal-task-old-deadline {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 8px;
   align-items: center;
 }
-.personal-task-inline-error,
 .personal-task-inline-editor [role="alert"] {
   color: var(--danger-text);
-  font-size: 13px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
+  margin: 0;
 }
 .personal-todo-home .personal-todo-row {
   flex-wrap: wrap;
-}
-.personal-todo-home .personal-task-row-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.personal-task-row-actions select {
-  font: inherit;
-  font-size: 12px;
-  padding: 6px;
-  min-height: 36px;
-  color: var(--text-primary);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  max-width: 120px;
-}
-.personal-todo-home .personal-task-row-actions button {
-  font-size: 12px;
-  padding: 6px 8px;
-  min-height: 36px;
-  border: 0;
-  background: transparent;
-  color: var(--text-secondary);
 }
 .personal-todo-home.is-project-tasks {
   margin: 0;
   padding: 0;
   width: 100%;
+  max-width: none;
 }
 .personal-todo-home.is-project-tasks .personal-todo-header h2 {
   margin: 0;
 }
 @media (max-width: 700px) {
-  .personal-todo-home .personal-task-row-actions {
-    margin-left: 36px;
-    width: calc(100% - 36px);
-  }
-  .personal-task-row-actions select,
-  .personal-todo-home .personal-task-row-actions button {
-    min-height: 44px;
-  }
   .personal-task-capture-line {
-    gap: 8px;
+    gap: 6px;
   }
 }

@@ -1,6 +1,8 @@
 import { DatePicker } from "./DatePicker";
 import { shiftCalendarDate as shiftDate } from "./calendar-controls";
 
+const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+
 export function DateStrip({
   date,
   today,
@@ -19,40 +21,68 @@ export function DateStrip({
     <div className="date-strip-row">
       <nav className="date-strip" aria-label="日期导航">
         <button
+          type="button"
           className="date-strip-arrow"
           aria-label="上一周"
           disabled={disabled}
           onClick={() => onSelect(shiftDate(date, -7))}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg
+            className="svg-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="m14 6-6 6 6 6" />
           </svg>
         </button>
         <div className="date-strip-days">
           {Array.from({ length: 7 }, (_, index) => {
             const item = shiftDate(monday, index);
+            const selected = item === date;
+            const isToday = item === today;
             return (
               <button
                 key={item}
+                type="button"
                 disabled={disabled}
-                className={`date-strip-day${item === date ? " is-selected" : ""}${item === today ? " is-today" : ""}`}
-                aria-label={`${item}${item === today ? " 今天" : ""}`}
-                aria-pressed={item === date}
-                aria-current={item === today ? "date" : undefined}
+                className={`date-strip-day day-pill${selected ? " is-selected active" : ""}${isToday ? " is-today" : ""}`}
+                aria-label={`${item}${isToday ? " 今天" : ""}`}
+                aria-pressed={selected}
+                aria-current={isToday ? "date" : undefined}
                 onClick={() => onSelect(item)}
               >
-                <span className="date-strip-number">{item.slice(-2)}</span>
+                <span className="date-strip-weekday wk" aria-hidden="true">
+                  {weekdays[index]}
+                </span>
+                <span className="date-strip-number dt num">
+                  {item.slice(-2)}
+                </span>
               </button>
             );
           })}
         </div>
         <button
+          type="button"
           className="date-strip-arrow"
           aria-label="下一周"
           disabled={disabled}
           onClick={() => onSelect(shiftDate(date, 7))}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg
+            className="svg-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             <path d="m10 6 6 6-6 6" />
           </svg>
         </button>
@@ -67,6 +97,7 @@ export function DateStrip({
         />
       </nav>
       <button
+        type="button"
         className="date-strip-today"
         title="回到今天"
         disabled={disabled || date === today}

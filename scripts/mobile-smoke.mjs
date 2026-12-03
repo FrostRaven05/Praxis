@@ -106,17 +106,6 @@ try {
     () => document.documentElement.scrollWidth > innerWidth + 1,
   );
   if (overflow) throw new Error("Mobile page overflows horizontally");
-  await route("习惯");
-  await page.getByLabel("习惯名称", { exact: true }).fill(`阅读 ${stamp}`);
-  await page.getByRole("button", { name: "创建", exact: true }).click();
-  await expect(
-    page.getByRole("heading", { name: `阅读 ${stamp}`, exact: true }),
-  ).toBeVisible();
-  await page
-    .locator(".mobile-extras article")
-    .filter({ hasText: `阅读 ${stamp}` })
-    .getByRole("button", { name: "完成", exact: true })
-    .click();
   await route("我的");
   await expect(
     page.getByRole("radiogroup", { name: "主题颜色", exact: true }),
@@ -140,7 +129,6 @@ try {
           "project/task/subtask",
           "complete child and parent",
           "today list",
-          "habit check",
           "settings keeps theme controls without JSON export/restore controls",
           "no horizontal overflow",
         ],

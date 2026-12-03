@@ -185,7 +185,7 @@ export async function runPlanningConflictScenario(page, evidence, checks) {
     "Repeated conflicts stop after three writes, preserve the intent and recover through the compact retry control.",
   );
   await page.evaluate(() => {
-    window.__todoFixture.failHabitReadOnce = true;
+    window.__todoFixture.failTaskReadOnce = true;
   });
   await task.getByRole("button", { name: "取消重点", exact: true }).click();
   await expect(

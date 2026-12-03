@@ -86,10 +86,10 @@
     border-radius: 0;
   }
 }
-/* The brand asset carries its own purple tile in both color schemes. */
+/* The brand asset carries its own iris tile in both color schemes. */
 .workspace.modern-workspace img.brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   background: transparent;
   box-shadow: none;

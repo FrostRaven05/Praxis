@@ -44,7 +44,6 @@ export function searchEntities(
           "task",
           "project",
           "record",
-          "habit",
           "strategy",
           "decision",
           "review",

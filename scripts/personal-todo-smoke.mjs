@@ -35,6 +35,7 @@ const stylePaths = [
   "content",
   "modern",
   "polish",
+  "personal-todo",
   "redesign",
 ];
 const server = await createServer({
@@ -99,7 +100,7 @@ try {
     ...(channel ? { channel } : {}),
   });
   for (const mode of ["desktop", "mobile"]) {
-    if (scenario === "planning" && mode === "mobile") continue;
+    if (["planning", "misc-layout"].includes(scenario) && mode === "mobile") continue;
     const context = await browser.newContext({
       viewport:
         mode === "mobile"
@@ -113,13 +114,36 @@ try {
     page.setDefaultTimeout(10000);
     if (scenario === "inline" || scenario === "remaining") await page.clock.install({ time: new Date() });
     await page.goto(`${base}__personal-todo?mode=${mode}`);
+    if (scenario === "misc-layout") {
+      const nav = page.getByRole("button", { name: /^杂事/ });
+      await nav.click();
+      const list = page.getByRole("region", { name: "杂事", exact: true });
+      const count = list.locator(".ring-meta");
+      await expect(count).toBeVisible();
+      for (const width of [980, 1160, 1440, 680]) {
+        await page.setViewportSize({ width, height: 800 });
+        const sidebar = await page.locator(".sidebar").boundingBox();
+        for (const element of [list.locator("h1"), list.locator("form").first()]) {
+          const box = await element.boundingBox();
+          const gap = width > 720 ? box.x - sidebar.x - sidebar.width : box.y - sidebar.y - sidebar.height;
+          expect(gap, `sidebar clearance at ${width}px`).toBeGreaterThanOrEqual(0);
+        }
+      }
+      await expect(nav.locator(".nav-count")).toHaveText((await count.innerText()).split(" ")[0]);
+      checks.push("Miscellaneous header and composer clear the sidebar, and both active counts agree");
+      await context.close();
+      continue;
+    }
     if (scenario === "date-strip") {
       const desktop = mode === "desktop";
       const bar = page.locator(desktop ? ".date-strip-row" : ".pm-week-bar");
       const days = bar.locator(desktop ? ".date-strip-day" : ".pm-week button");
       await expect(days).toHaveCount(7);
-      await expect(days).toHaveText(Array(7).fill(/^\d{1,2}$/));
+      await expect(days).toHaveText(Array(7).fill(/^[一二三四五六日]?\s*\d{1,2}$/));
       if (desktop) {
+        await expect(page.getByRole("tablist", { name: "今日视图切换" })).toHaveCount(0);
+        await expect(page.locator(".day-period")).toHaveCount(3);
+        await expect(page.getByRole("button", { name: "智能排时段" })).toBeVisible();
         await expect(page.getByRole("navigation", { name: "时间视图" })).toHaveCount(0);
         await expect(page.getByRole("button", { name: "近期", exact: true })).toHaveCount(0);
         await expect(page.getByRole("heading", { name: "今日与近期", includeHidden: true })).toHaveCount(0);

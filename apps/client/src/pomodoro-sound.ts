@@ -1,4 +1,4 @@
-import catalogue from "../public/ambience/ppbzy/manifest.json";
+import catalogue from "./ambience-manifest.json";
 
 export type PomodoroAmbience =
   | "rain"

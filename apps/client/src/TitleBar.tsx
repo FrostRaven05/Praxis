@@ -52,8 +52,16 @@ export function TitleBar() {
           title="最小化"
           onClick={() => void act("minimize")}
         >
-          <svg viewBox="0 0 12 12" aria-hidden="true">
-            <path d="M1 6h10" />
+          <svg
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M1.5 6h9" />
           </svg>
         </button>
         <button
@@ -61,11 +69,19 @@ export function TitleBar() {
           title={maximized ? "还原" : "最大化"}
           onClick={() => void act("toggleMaximize")}
         >
-          <svg viewBox="0 0 12 12" aria-hidden="true">
+          <svg
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
             {maximized ? (
               <path d="M3.5 3.5v-2h7v7h-2M1.5 3.5h7v7h-7z" />
             ) : (
-              <rect x="1.5" y="1.5" width="9" height="9" />
+              <rect x="1.5" y="1.5" width="9" height="9" rx="1" />
             )}
           </svg>
         </button>
@@ -75,8 +91,16 @@ export function TitleBar() {
           title="关闭"
           onClick={() => void act("close")}
         >
-          <svg viewBox="0 0 12 12" aria-hidden="true">
-            <path d="m1.5 1.5 9 9m0-9-9 9" />
+          <svg
+            viewBox="0 0 12 12"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m2 2 8 8m0-8-8 8" />
           </svg>
         </button>
       </div>

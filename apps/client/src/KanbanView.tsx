@@ -2,15 +2,19 @@ import { feedbackMessage } from "./feedback-message";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   calendarDate,
-  taskStates,
+  Projects,
   projectTree,
+  taskStates,
   type ProjectTask,
   type WorkspaceAction,
 } from "@praxis/application";
-import { workspace } from "./storage";
+import { projectStorage, workspace } from "./storage";
+import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
+import { ProjectIcon } from "./ProjectIcon";
 import { TaskDetailsButton } from "./TaskDetailsButton";
 import { TaskCompletionButton } from "./TaskCompletionButton";
 import { animateTaskCompletion } from "./task-completion-motion";
+import { useImeSubmit } from "./useImeSubmit";
 
 const columns = ["todo", "in_progress", "blocked", "completed"];
 type StatusAction = Extract<WorkspaceAction, { kind: "status" }>;
@@ -19,6 +23,11 @@ type StatusRequest = {
   title: string;
   committed: boolean;
 };
+type AddRequest = {
+  title: string;
+  committed: boolean;
+};
+const fallbackProjects = new Projects(projectStorage);
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
@@ -28,12 +37,18 @@ export function KanbanView({
   showCancelled = false,
   onBusyChange,
   disabled = false,
+  projectId,
+  canCreate = true,
+  onAddTask,
 }: {
   tasks: ProjectTask[];
   onSaved: () => Promise<unknown>;
   showCancelled?: boolean;
   onBusyChange?: (busy: boolean) => void;
   disabled?: boolean;
+  projectId?: string;
+  canCreate?: boolean;
+  onAddTask?: (title: string) => Promise<void>;
 }) {
   const leaves = projectTree(tasks).filter((task) => task.depth === 0);
   const [transition, setTransition] = useState<{
@@ -47,9 +62,19 @@ export function KanbanView({
   const [error, setError] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+
+  const [todoDraft, setTodoDraft] = useState("");
+  const [todoBusy, setTodoBusy] = useState(false);
+  const [pendingAdd, setPendingAdd] = useState<AddRequest | null>(null);
+  const [todoError, setTodoError] = useState("");
+  const todoBusyRef = useRef(false);
+  const todoInputRef = useRef<HTMLInputElement>(null);
+  const ime = useImeSubmit();
+
   const headingId = useId();
-  const ownedBusy = busy || !!transition || !!pending;
+  const ownedBusy = busy || todoBusy || !!transition || !!pending;
   const locked = disabled || ownedBusy;
+
   useEffect(() => {
     onBusyChange?.(ownedBusy);
     return () => onBusyChange?.(false);
@@ -89,7 +114,8 @@ export function KanbanView({
       if (!change.committed) {
         await workspace.execute(change.action);
         change.committed = true;
-        if (change.action.status === "completed") clearMotion = await animateTaskCompletion(change.action.taskId);
+        if (change.action.status === "completed")
+          clearMotion = await animateTaskCompletion(change.action.taskId);
       }
       await onSaved();
       setPending(null);
@@ -117,6 +143,44 @@ export function KanbanView({
     }
   }
 
+  async function submitTodo() {
+    if (
+      !projectId ||
+      !canCreate ||
+      disabled ||
+      todoBusyRef.current ||
+      busyRef.current ||
+      ime.blocked()
+    )
+      return;
+    const title = (pendingAdd?.title ?? todoDraft).trim();
+    if (!title) return;
+    todoBusyRef.current = true;
+    setTodoBusy(true);
+    setTodoError("");
+    const current = pendingAdd ?? { title, committed: false };
+    setPendingAdd(current);
+    try {
+      if (!current.committed) {
+        const addFn =
+          onAddTask ??
+          ((nextTitle: string) => fallbackProjects.add(projectId, nextTitle));
+        await addFn(current.title);
+        current.committed = true;
+      }
+      await onSaved();
+      setPendingAdd(null);
+      setTodoDraft("");
+      requestAnimationFrame(() => todoInputRef.current?.focus());
+    } catch (failure) {
+      if (!current.committed) setPendingAdd(null);
+      setTodoError(errorText(failure));
+    } finally {
+      todoBusyRef.current = false;
+      setTodoBusy(false);
+    }
+  }
+
   async function reload() {
     if (busyRef.current || disabled) return;
     busyRef.current = true;
@@ -135,10 +199,33 @@ export function KanbanView({
     }
   }
 
+  function focusTask(task: ProjectTask) {
+    writePomodoroState(
+      assignPomodoroTask(
+        readPomodoroState(),
+        { id: task.taskId, title: task.title },
+        Date.now(),
+      ),
+    );
+  }
+
   function card(task: ProjectTask) {
     const parent = tasks.find(
       (candidate) => candidate.taskId === task.parentTaskId,
     );
+    const childTasks = tasks.filter(
+      (child) =>
+        child.parentTaskId === task.taskId && child.status !== "cancelled",
+    );
+    const doneChildren = childTasks.filter(
+      (child) => child.status === "completed",
+    ).length;
+    const hasMeta =
+      childTasks.length > 0 ||
+      !!parent ||
+      !!task.executionDate ||
+      !!task.important;
+
     return (
       <article
         className={`kanban-card${task.status === "completed" ? " completed" : ""}${task.status === "cancelled" ? " cancelled" : ""}`}
@@ -185,31 +272,84 @@ export function KanbanView({
             completionTitle
           />
         </div>
-        {(parent || task.executionDate || task.important || tasks.some((child) => child.parentTaskId === task.taskId)) && (
-          <div className="kanban-card-meta">
-            {tasks.some((child) => child.parentTaskId === task.taskId) && (
-              <span>
-                {tasks.filter((child) => child.parentTaskId === task.taskId && child.status !== "cancelled").length} 个子任务
-              </span>
-            )}
-            {parent && <span title={parent.title}>{parent.title}</span>}
-            {task.executionDate && (
-              <time dateTime={task.executionDate}>{task.executionDate}</time>
-            )}
-            {task.important && (
-              <span
-                className="kanban-important"
-                title="重要任务"
-                aria-label="重要任务"
-              >
-                ★
-              </span>
-            )}
-          </div>
-        )}
         {task.statusReason && (
           <p className="kanban-card-reason">{task.statusReason}</p>
         )}
+        <div className="kanban-card-footer">
+          <div className="kanban-card-meta">
+            {hasMeta && (
+              <>
+                {childTasks.length > 0 && (
+                  <span className="kanban-meta-subtasks num">
+                    {doneChildren}/{childTasks.length} 子任务
+                  </span>
+                )}
+                {parent && (
+                  <span className="kanban-meta-parent" title={parent.title}>
+                    {parent.title}
+                  </span>
+                )}
+                {task.executionDate && (
+                  <time className="num" dateTime={task.executionDate}>
+                    {task.executionDate}
+                  </time>
+                )}
+                {task.important && (
+                  <span className="kanban-important">重要</span>
+                )}
+              </>
+            )}
+          </div>
+          {task.status !== "cancelled" && (
+            <div
+              className="kanban-card-actions"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {task.status !== "completed" && (
+                <button
+                  type="button"
+                  className="focus-whisper-btn is-visible kanban-focus-btn"
+                  disabled={locked}
+                  title="开始专注"
+                  aria-label={`专注：${task.title}`}
+                  onClick={() => focusTask(task)}
+                >
+                  <ProjectIcon name="play" />
+                </button>
+              )}
+              {task.status === "todo" && (
+                <button
+                  type="button"
+                  className="chip-btn kanban-move-btn"
+                  disabled={locked}
+                  onClick={() => choose(task, "in_progress")}
+                >
+                  推进
+                </button>
+              )}
+              {task.status === "in_progress" && (
+                <button
+                  type="button"
+                  className="chip-btn kanban-move-btn"
+                  disabled={locked}
+                  onClick={() => choose(task, "completed")}
+                >
+                  完成
+                </button>
+              )}
+              {task.status === "blocked" && (
+                <button
+                  type="button"
+                  className="chip-btn kanban-move-btn"
+                  disabled={locked}
+                  onClick={() => choose(task, "todo")}
+                >
+                  恢复
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </article>
     );
   }
@@ -218,8 +358,13 @@ export function KanbanView({
     showCancelled && leaves.some((task) => task.status === "cancelled")
       ? [...columns, "cancelled"]
       : columns;
+
   return (
-    <section className="project-board" aria-label="项目看板" aria-busy={busy}>
+    <section
+      className="project-board"
+      aria-label="项目看板"
+      aria-busy={busy || todoBusy}
+    >
       {transition && (
         <form
           className="kanban-reason-form"
@@ -343,9 +488,64 @@ export function KanbanView({
               }}
             >
               <h3 id={headingId + "-" + status}>
-                {status === "cancelled" ? "已取消" : taskStates[status]}
-                <small>{cards.length}</small>
+                <span>
+                  {status === "cancelled" ? "已取消" : taskStates[status]}
+                </span>
+                <small className="num">{cards.length}</small>
               </h3>
+              {status === "todo" && projectId && canCreate && (
+                <>
+                  <form
+                    className="kanban-inline-add"
+                    aria-label="在待办列添加任务"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void submitTodo();
+                    }}
+                  >
+                    <input
+                      ref={todoInputRef}
+                      aria-label="待办列添加任务"
+                      value={todoDraft}
+                      placeholder="+ 添加任务…"
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      disabled={
+                        disabled || todoBusy || !!pendingAdd?.committed
+                      }
+                      onChange={(event) => {
+                        setTodoDraft(event.target.value);
+                        if (todoError) setTodoError("");
+                      }}
+                      onCompositionStart={ime.onCompositionStart}
+                      onCompositionEnd={ime.onCompositionEnd}
+                      onKeyDown={ime.onKeyDown}
+                    />
+                    {(todoDraft.trim() || todoBusy || pendingAdd) && (
+                      <button
+                        type="submit"
+                        className="btn-primary kanban-inline-submit"
+                        disabled={
+                          disabled ||
+                          todoBusy ||
+                          (!todoDraft.trim() && !pendingAdd)
+                        }
+                      >
+                        {todoBusy
+                          ? "添加中…"
+                          : pendingAdd?.committed
+                            ? "刷新"
+                            : "添加"}
+                      </button>
+                    )}
+                  </form>
+                  {todoError && (
+                    <p className="kanban-inline-error" role="alert">
+                      {feedbackMessage(todoError)}
+                    </p>
+                  )}
+                </>
+              )}
               {cards.map(card)}
               {!cards.length && <p className="kanban-empty">暂无任务</p>}
             </section>

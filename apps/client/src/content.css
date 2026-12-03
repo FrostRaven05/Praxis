@@ -9,8 +9,9 @@
 .content-card {
   margin: 16px 0;
   padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised, var(--surface));
 }
 .content-card h2 {
   font-size: 16px;
@@ -25,12 +26,12 @@
 .content-card select {
   display: block;
   width: 100%;
-  padding: 8px;
-  margin-top: 5px;
+  padding: 8px 12px;
+  margin-top: 6px;
   color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  background: var(--paper-raised, var(--surface));
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
 }
 .content-card textarea {
   min-height: 70px;
@@ -46,8 +47,10 @@
   min-height: 36px;
   padding: 6px 12px;
   margin: 4px 6px 4px 0;
-  border: 1px solid var(--line);
-  border-radius: 5px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  color: var(--ink, var(--text-primary));
+  background: var(--paper-well, var(--surface-secondary));
 }
 .content-card pre,
 .related-records pre {
@@ -60,7 +63,7 @@
   overflow-wrap: anywhere;
 }
 .content-output {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule, var(--line));
   padding: 10px 0;
 }
 .content-card details,
@@ -83,14 +86,10 @@
   margin: 0;
   padding: 16px 0;
 }
-.content-card button,
-.content-tabs button {
-  color: var(--text-primary);
-  background: var(--surface-secondary);
-}
 .content-tabs button[aria-pressed="true"] {
-  background: var(--selected);
-  border-color: var(--primary);
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary));
+  color: var(--accent, var(--primary-text));
 }
 @media (max-width: 640px) {
   .content-card button,
@@ -102,4 +101,3 @@
     font-size: 16px;
   }
 }
-

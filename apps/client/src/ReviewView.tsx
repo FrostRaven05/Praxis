@@ -46,13 +46,14 @@ export function ReviewView({
   onBusyChange?: (busy: boolean) => void;
   initialReviewId?: string | null;
 }) {
-  const [data, setData] = useState<Snapshot | null>(null),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false),
-    [days, setDays] = useState(7),
-    [draft, setDraft] = useState<Draft | null>(null),
-    [dirty, setDirty] = useState(false);
+  const [data, setData] = useState<Snapshot | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [days, setDays] = useState(7);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [dirty, setDirty] = useState(false);
   const lock = useRef(false);
+
   useLanRefresh(
     () => invoke<Snapshot>("review_snapshot"),
     (next) => {
@@ -61,6 +62,7 @@ export function ReviewView({
     },
     busy || dirty || draft !== null || days !== (data?.settings.staleDays ?? 7),
   );
+
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!initialReviewId || !data || opened.current === initialReviewId) return;
@@ -73,18 +75,22 @@ export function ReviewView({
       opened.current = initialReviewId;
     }
   }, [initialReviewId, data]);
+
   useEffect(() => {
     onBusyChange?.(busy || dirty);
     return () => onBusyChange?.(false);
   }, [busy, dirty, onBusyChange]);
+
   async function refresh() {
     const next = await invoke<Snapshot>("review_snapshot");
     setData(next);
     setDays(next.settings.staleDays);
   }
+
   useEffect(() => {
     void refresh().catch((e) => setError(String(e)));
   }, []);
+
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (dirty) {
@@ -95,16 +101,19 @@ export function ReviewView({
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
+
   function choose(next: Draft) {
     if (dirty && !window.confirm("当前回顾尚未保存，放弃这些修改？")) return;
     setDraft(next);
     setDirty(false);
     setError("");
   }
+
   function edit(patch: Partial<Draft>) {
     setDraft((d) => (d ? { ...d, ...patch } : null));
     setDirty(true);
   }
+
   async function send(action: Record<string, unknown>) {
     if (lock.current) return;
     lock.current = true;
@@ -134,21 +143,33 @@ export function ReviewView({
       setBusy(false);
     }
   }
+
   return (
-    <section className="review-view" aria-label="项目检查与周回顾">
-      <h2>项目检查与周回顾</h2>
-      {error && <p role="alert">{feedbackMessage(error)}</p>}
+    <section
+      className="review-view focus-measure wide focus-measure-wide"
+      aria-label="项目检查与周回顾"
+    >
+      {error && (
+        <p className="review-error-banner" role="alert">
+          {feedbackMessage(error)}
+        </p>
+      )}
       {!data ? (
-        <p>正在读取本机记录…</p>
+        <p className="review-loading" role="status">
+          正在读取本机记录…
+        </p>
       ) : (
-        <>
-          <section aria-label="项目检查">
-            <h3>项目检查</h3>
-            <p>
-              检查活跃项目。推进证据包括已完成任务、关联的推进记录和恢复卡更新；“未记录”不代表没有实际工作。日期按{" "}
-              {data.timeZone} 计算。
+        <div className="bento-split">
+          <section className="bento-card" aria-label="项目检查">
+            <div className="section-label">
+              <span>项目检查</span>
+              <span className="num">{data.timeZone}</span>
+            </div>
+            <p className="review-muted-copy">
+              检查活跃项目推进证据（已完成任务、推进记录和恢复卡更新）。“未记录”不代表没有实际工作。
             </p>
             <form
+              className="review-check-settings"
               onSubmit={(e) => {
                 e.preventDefault();
                 void send({
@@ -158,8 +179,8 @@ export function ReviewView({
                 });
               }}
             >
-              <label>
-                未记录推进的天数{" "}
+              <label className="review-days-label">
+                <span>未记录推进提醒天数</span>
                 <input
                   type="number"
                   min="1"
@@ -170,31 +191,42 @@ export function ReviewView({
                   disabled={busy}
                 />
               </label>
-              <button disabled={busy}>保存检查天数</button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void refresh().catch((e) => setError(String(e)))}
-              >
-                刷新检查
-              </button>
+              <div className="review-check-actions">
+                <button type="submit" className="chip-btn" disabled={busy}>
+                  保存检查天数
+                </button>
+                <button
+                  type="button"
+                  className="chip-btn"
+                  disabled={busy}
+                  onClick={() =>
+                    void refresh().catch((e) => setError(String(e)))
+                  }
+                >
+                  刷新检查
+                </button>
+              </div>
             </form>
             {data.checks.length === 0 ? (
-              <p>当前没有需要提醒的活跃项目。</p>
+              <p className="review-muted-copy">当前没有需要提醒的活跃项目。</p>
             ) : (
-              <ul>
+              <ul className="review-check-list">
                 {data.checks.map((p) => (
                   <li key={p.id}>
-                    <button type="button" onClick={() => openProject(p.id)}>
+                    <button
+                      type="button"
+                      className="review-project-link"
+                      onClick={() => openProject(p.id)}
+                    >
                       {p.name}
                     </button>
-                    <ul>
+                    <ul className="review-reason-list">
                       {p.reasons.map((r) => (
                         <li key={r}>{r}</li>
                       ))}
                     </ul>
                     {p.lastProgressAt && (
-                      <small>
+                      <small className="num">
                         最近推进证据：
                         {new Date(p.lastProgressAt).toLocaleString("zh-CN", {
                           timeZone: data.timeZone,
@@ -206,60 +238,79 @@ export function ReviewView({
               </ul>
             )}
           </section>
-          <section aria-label="手动周回顾">
-            <h3>手动周回顾</h3>
-            <p>
+
+          <section className="bento-card" aria-label="手动周回顾">
+            <div className="section-label">
+              <span>手动周回顾</span>
+              <button
+                type="button"
+                className="btn-primary review-new-btn"
+                disabled={busy}
+                onClick={() =>
+                  choose({
+                    id: crypto.randomUUID(),
+                    version: null,
+                    start: data.today,
+                    end: data.today,
+                    achievements: "",
+                    blockers: "",
+                    stopPause: "",
+                    nextFocus: "",
+                    projectIds: [],
+                  })
+                }
+              >
+                新建周回顾
+              </button>
+            </div>
+            <p className="review-muted-copy">
               把成果和思考保存在独立记录中；保存不会创建任务或更改项目状态。
             </p>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                choose({
-                  id: crypto.randomUUID(),
-                  version: null,
-                  start: data.today,
-                  end: data.today,
-                  achievements: "",
-                  blockers: "",
-                  stopPause: "",
-                  nextFocus: "",
-                  projectIds: [],
-                })
-              }
-            >
-              新建周回顾
-            </button>
-            <ul>
-              {data.reviews.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => choose(r)}
-                  >
-                    周回顾 {r.start} — {r.end}
-                  </button>
-                  {r.projectIds.map((id) => {
-                    const p = data.projects.find((p) => p.id === id);
-                    return p ? (
-                      <button
-                        type="button"
-                        key={id}
-                        onClick={() => openProject(id)}
-                      >
-                        {p.name}
-                        {p.archived ? "（已归档）" : ""}
-                      </button>
-                    ) : (
-                      <span key={id}>关联项目已删除</span>
-                    );
-                  })}
-                </li>
-              ))}
-            </ul>
+            {data.reviews.length === 0 ? (
+              <p className="review-muted-copy">还没有历史周回顾记录。</p>
+            ) : (
+              <ul className="review-history-list">
+                {data.reviews.map((r) => (
+                  <li key={r.id} className="review-history-item">
+                    <button
+                      type="button"
+                      className="review-history-btn"
+                      disabled={busy}
+                      onClick={() => choose(r)}
+                    >
+                      <span className="num">
+                        周回顾 {r.start} — {r.end}
+                      </span>
+                    </button>
+                    {r.projectIds.length > 0 && (
+                      <div className="review-history-projects">
+                        {r.projectIds.map((id) => {
+                          const p = data.projects.find((item) => item.id === id);
+                          return p ? (
+                            <button
+                              type="button"
+                              className="chip-btn"
+                              key={id}
+                              onClick={() => openProject(id)}
+                            >
+                              {p.name}
+                              {p.archived ? "（已归档）" : ""}
+                            </button>
+                          ) : (
+                            <span key={id} className="review-deleted-project">
+                              关联项目已删除
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             {draft && (
               <form
+                className="review-editor-form"
                 aria-label="周回顾编辑器"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -282,8 +333,8 @@ export function ReviewView({
                     {draft.version === null ? "新建周回顾" : "编辑周回顾"}
                   </legend>
                   <div className="review-dates">
-                    <label>
-                      期间开始
+                    <label className="field-label">
+                      <span>期间开始</span>
                       <input
                         type="date"
                         required
@@ -292,8 +343,8 @@ export function ReviewView({
                         onChange={(e) => edit({ start: e.target.value })}
                       />
                     </label>
-                    <label>
-                      期间结束
+                    <label className="field-label">
+                      <span>期间结束</span>
                       <input
                         type="date"
                         required
@@ -311,8 +362,8 @@ export function ReviewView({
                       ["nextFocus", "下周重点"],
                     ] as const
                   ).map(([key, label]) => (
-                    <label key={key}>
-                      {label}
+                    <label key={key} className="field-label">
+                      <span>{label}</span>
                       <textarea
                         rows={3}
                         maxLength={25000}
@@ -321,7 +372,7 @@ export function ReviewView({
                       />
                     </label>
                   ))}
-                  <fieldset>
+                  <fieldset className="review-project-fieldset">
                     <legend>关联项目</legend>
                     {data.projects.map((p) => (
                       <label className="review-project" key={p.id}>
@@ -336,8 +387,10 @@ export function ReviewView({
                             })
                           }
                         />
-                        {p.name}
-                        {p.archived ? "（已归档）" : ""}
+                        <span>
+                          {p.name}
+                          {p.archived ? "（已归档）" : ""}
+                        </span>
                       </label>
                     ))}
                     {draft.projectIds
@@ -355,29 +408,35 @@ export function ReviewView({
                               })
                             }
                           />
-                          关联项目已删除（取消勾选后可保存）
+                          <span>关联项目已删除（取消勾选后可保存）</span>
                         </label>
                       ))}
                   </fieldset>
-                  <button type="submit">
-                    {busy ? "正在保存…" : "保存周回顾"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!dirty || window.confirm("放弃未保存的回顾修改？")) {
-                        setDraft(null);
-                        setDirty(false);
-                      }
-                    }}
-                  >
-                    取消
-                  </button>
+                  <div className="review-editor-actions">
+                    <button type="submit" className="btn-primary">
+                      {busy ? "正在保存…" : "保存周回顾"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        if (
+                          !dirty ||
+                          window.confirm("放弃未保存的回顾修改？")
+                        ) {
+                          setDraft(null);
+                          setDirty(false);
+                        }
+                      }}
+                    >
+                      取消
+                    </button>
+                  </div>
                 </fieldset>
               </form>
             )}
           </section>
-        </>
+        </div>
       )}
     </section>
   );

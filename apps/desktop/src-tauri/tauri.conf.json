@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Praxis",
-  "version": "1.0.8",
+  "version": "2.0.1",
   "identifier": "com.praxis.desktop",
   "build": {
     "beforeDevCommand": "pnpm --filter @praxis/client dev",
@@ -15,14 +15,15 @@
         "title": "Praxis",
         "width": 1160,
         "height": 800,
-        "minWidth": 680,
+        "minWidth": 1060,
         "minHeight": 540,
         "decorations": false,
         "dragDropEnabled": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost",
+      "devCsp": "default-src 'self' http://127.0.0.1:1420; script-src 'self' 'unsafe-inline' 'unsafe-eval' http://127.0.0.1:1420; style-src 'self' 'unsafe-inline' http://127.0.0.1:1420; img-src 'self' data: blob: http://127.0.0.1:1420; connect-src ipc: http://ipc.localhost http://127.0.0.1:1420 ws://127.0.0.1:1420"
     }
   },
   "bundle": {

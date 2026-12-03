@@ -33,8 +33,8 @@
   .compact-gantt
   .gantt-toolbar
   button:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  background: var(--paper-well, var(--surface-hover));
+  color: var(--ink, var(--text-primary));
 }
 .gantt-navigation > button:first-child,
 .gantt-navigation > button:nth-child(3) {
@@ -50,7 +50,7 @@
 }
 .gantt-range {
   margin-left: 8px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   font-size: 12px;
   white-space: nowrap;
 }
@@ -60,9 +60,9 @@
 }
 .gantt-scale {
   gap: 2px;
-  background: var(--surface-secondary);
+  background: var(--paper-well, var(--surface-secondary));
   padding: 2px;
-  border-radius: 6px;
+  border-radius: var(--radius-ctl, 8px);
 }
 .workspace .projects-view .compact-gantt .gantt-scale button {
   min-width: 34px;
@@ -74,15 +74,15 @@
   .compact-gantt
   .gantt-scale
   button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px var(--shadow-color);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  box-shadow: var(--shadow-sm, 0 1px 3px var(--shadow-color));
 }
 .gantt-anchor-setting {
   display: grid;
   gap: 8px;
   margin: 6px 8px 10px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   font-size: 12px;
 }
 .gantt-anchor-setting input {
@@ -90,8 +90,8 @@
 }
 .compact-gantt .gantt-scroll {
   max-height: min(560px, 65vh);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
 }
 .compact-gantt .gantt-scroll:focus-visible {
   outline: 2px solid var(--primary);

@@ -128,13 +128,15 @@ export function StatisticsView({
         aria-labelledby={`pm-stat-tab-${tab}`}
       >
         <p className="pm-stat-period">
-          {period} ·{" "}
-          {tab === "yesterday" ? yesterday : `${dates[0]} — ${dates.at(-1)}`}
+          <span>{period}</span>
+          <span className="num">
+            {tab === "yesterday" ? yesterday : `${dates[0]} 至 ${dates.at(-1)}`}
+          </span>
         </p>
         <div className="pm-stat-cards">
           <article>
             <span>完成任务</span>
-            <strong>
+            <strong className="num">
               {total.completed}
               <small>项</small>
             </strong>
@@ -146,7 +148,7 @@ export function StatisticsView({
           </article>
           <article>
             <span>专注时长</span>
-            <strong>
+            <strong className="num">
               {Math.floor(total.focusSeconds / 60)}
               <small>分钟</small>
             </strong>
@@ -154,10 +156,10 @@ export function StatisticsView({
           </article>
         </div>
         <article className="pm-stat-insight">
-          <MobileNavIcon name="tasks" />
+          <MobileNavIcon name="sparkle" />
           <p>
-            {period}完成了 <b>{total.completed}</b> 项任务，记录了{" "}
-            <b>{Math.floor(total.focusSeconds / 60)}</b> 分钟专注。
+            {period}完成了 <b className="num">{total.completed}</b> 项任务，记录了{" "}
+            <b className="num">{Math.floor(total.focusSeconds / 60)}</b> 分钟专注。
             {total.completed || total.sessions
               ? "每一次推进都清晰可见。"
               : "完成任务后，进度会显示在这里。"}
@@ -166,8 +168,8 @@ export function StatisticsView({
         <article className="pm-chart-card">
           <h3>{tab === "focus" ? "专注时长趋势" : "任务完成趋势"}</h3>
           <p>
-            {tab === "week" ? "本周" : `近 ${dates.length} 天`} ·{" "}
-            {tab === "focus" ? "分钟" : "项"}
+            <span>{tab === "week" ? "本周" : `近 ${dates.length} 天`}</span>
+            <span>{tab === "focus" ? "单位：分钟" : "单位：项"}</span>
           </p>
           <svg
             className="pm-stat-chart"
@@ -187,7 +189,7 @@ export function StatisticsView({
                   x2="308"
                   y1={142 - ratio * 106}
                   y2={142 - ratio * 106}
-                  stroke="var(--line)"
+                  stroke="var(--rule, var(--line))"
                   strokeDasharray="3 5"
                 />
                 <text x="23" y={146 - ratio * 106} textAnchor="end">
@@ -197,13 +199,13 @@ export function StatisticsView({
             ))}
             <polygon
               points={`32,142 ${points.join(" ")} 308,142`}
-              fill="var(--selected)"
+              fill="var(--accent-tint, var(--selected))"
             />
             <polyline
               points={points.join(" ")}
               fill="none"
-              stroke="var(--primary-text)"
-              strokeWidth="2.5"
+              stroke="var(--accent, var(--primary-text))"
+              strokeWidth="2"
               strokeLinejoin="round"
             />
             {values.map((value, i) => (
@@ -212,7 +214,7 @@ export function StatisticsView({
                   cx={32 + (i * 276) / (values.length - 1)}
                   cy={142 - (value / maximum) * 106}
                   r="3"
-                  fill="var(--primary-text)"
+                  fill="var(--accent, var(--primary-text))"
                 />
                 <text
                   x={32 + (i * 276) / (values.length - 1)}
@@ -227,7 +229,8 @@ export function StatisticsView({
         </article>
         {tab === "week" && (
           <button className="pm-review-link" onClick={onReview}>
-            写周回顾 <span aria-hidden="true">›</span>
+            <span>写周回顾</span>
+            <MobileNavIcon name="chevronRight" size={16} />
           </button>
         )}
         <article className="pm-stat-list">
@@ -239,7 +242,7 @@ export function StatisticsView({
               focusRecords.map((session) => (
                 <div key={session.id}>
                   <span>{String(session.data.title || "自由专注")}</span>
-                  <small>
+                  <small className="num">
                     {Math.floor(
                       finitePositive(session.data.durationSeconds) / 60,
                     )}{" "}
@@ -248,7 +251,7 @@ export function StatisticsView({
                 </div>
               ))
             ) : (
-              <p className="mx-muted">暂无专注记录</p>
+              <p className="pm-stat-note">这段时间还没有保存专注记录。</p>
             )
           ) : total.tasks.length ? (
             total.tasks.map((task) => (
@@ -258,12 +261,9 @@ export function StatisticsView({
               </div>
             ))
           ) : (
-            <p className="mx-muted">暂无完成记录</p>
+            <p className="pm-stat-note">这段时间还没有已完成任务。</p>
           )}
         </article>
-        <p className="pm-stat-note">
-          根据已保存的完成日期与已结束专注统计。预估工作量不代表实际用时。
-        </p>
       </section>
     </div>
   );

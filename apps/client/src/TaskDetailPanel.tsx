@@ -21,6 +21,8 @@ import { TaskDescription, TaskSubtitle } from "./TaskDescription";
 import { TaskProjectControl } from "./TaskProjectControl";
 import { TaskSubtasks } from "./TaskSubtasks";
 import { TaskPanelActions } from "./TaskPanelActions";
+import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
+import "./task-editor.css";
 
 const scheduleEditor = new EditTask(editStorage);
 const detailsEditor = new TaskDetailEditor(taskDetailsStorage);
@@ -38,6 +40,7 @@ export function TaskDetailPanel({
   onUpdated,
   onPersisted,
   onClose,
+  onComplete,
   onDelete,
   onBusyChange,
   onDirtyChange,
@@ -81,6 +84,8 @@ export function TaskDetailPanel({
   composingRef.current = composing;
   const saveRef = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
   const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(false));
+  const subtaskFlushRef = useRef<(() => Promise<boolean>) | null>(null);
+  const skipSubtaskCommitRef = useRef(false);
   const pendingReceipt = useRef<EditReceipt | null>(null);
   const metadataSaved = useRef(false);
   const initialTask = useRef(task);
@@ -299,6 +304,7 @@ export function TaskDetailPanel({
   saveRef.current = save;
   async function flush() {
     if (composingRef.current) return false;
+    void subtaskFlushRef.current?.();
     // A save acknowledges only its captured draft. New input stays queued.
     do {
       if (!(await saveRef.current())) return false;
@@ -307,9 +313,21 @@ export function TaskDetailPanel({
   }
   flushRef.current = flush;
   function close() {
+    void subtaskFlushRef.current?.();
     void flushRef.current();
     onClose();
   }
+  const hasChangesRef = useRef(hasChanges);
+  hasChangesRef.current = hasChanges;
+  useEffect(() => {
+    return () => {
+      if (skipSubtaskCommitRef.current) return;
+      void subtaskFlushRef.current?.();
+      if (baseRef.current && hasChangesRef.current() && !composingRef.current) {
+        void flushRef.current();
+      }
+    };
+  }, []);
   function changed<T>(setter: (value: T) => void, value: T, discrete = false) {
     immediate.current = discrete;
     setError("");
@@ -363,7 +381,7 @@ export function TaskDetailPanel({
   }, []);
   return (
     <aside
-      className="task-detail reference-task-panel"
+      className="task-detail reference-task-panel right-pane"
       aria-label="任务详情"
       onKeyDown={(event) => {
         if (
@@ -397,12 +415,13 @@ export function TaskDetailPanel({
         />
         <div className="task-panel-toolbar-actions">
           <button
+            type="button"
             className="task-panel-dismiss"
             aria-label="关闭任务详情"
             title="收起详情"
             onClick={() => close()}
           >
-            <TaskPanelIcon name="chevron" />
+            <TaskPanelIcon name="close" />
           </button>
         </div>
       </header>
@@ -491,6 +510,8 @@ export function TaskDetailPanel({
               taskId={task.taskId}
               revision={base?.version ?? 0}
               disabled={loading || !base}
+              flushRef={subtaskFlushRef}
+              skipAutoCommitRef={skipSubtaskCommitRef}
               onChanged={() => onPersisted()}
             />
             <TaskDescription
@@ -531,30 +552,69 @@ export function TaskDetailPanel({
           </span>
         </footer>
       )}
-      <TaskPanelActions
-        taskId={task.taskId}
-        disabled={loading || !base || busy}
-        {...(onDelete ? { onDelete } : {})}
-        onClose={onClose}
-        onChanged={async () => {
-          setSubtaskRevision((value) => value + 1);
-          await onPersisted();
-        }}
-        onRefined={(value) => {
-          setTitle(value.title);
-          setNotes(value.notes);
-          if (baseRef.current) {
-            const next = {
-              ...baseRef.current,
-              title: value.title,
-              notes: value.notes,
-              version: baseRef.current.version + 1,
-            };
-            baseRef.current = next;
-            setBase(next);
-          }
-        }}
-      />
+      <div className="task-panel-bottom-bar">
+        <button
+          type="button"
+          className="task-panel-focus-btn"
+          disabled={loading || !base || task.status === "completed"}
+          onClick={() => {
+            void subtaskFlushRef.current?.();
+            void flushRef.current();
+            writePomodoroState(
+              assignPomodoroTask(
+                readPomodoroState(),
+                { id: task.taskId, title: title.trim() || task.title },
+                Date.now(),
+              ),
+            );
+          }}
+        >
+          <TaskPanelIcon name="play" />
+          <span>用番茄钟专注</span>
+        </button>
+        <button
+          type="button"
+          className="task-panel-complete-btn"
+          disabled={loading || !base || busy}
+          onClick={() => {
+            void subtaskFlushRef.current?.();
+            void flushRef.current();
+            void onComplete();
+          }}
+        >
+          {task.status === "completed" ? "标为未完成" : "完成"}
+        </button>
+        <TaskPanelActions
+          taskId={task.taskId}
+          disabled={loading || !base || busy}
+          {...(onDelete ? { onDelete } : {})}
+          onBeforeDelete={() => {
+            skipSubtaskCommitRef.current = true;
+          }}
+          onDeleteFailed={() => {
+            skipSubtaskCommitRef.current = false;
+          }}
+          onClose={onClose}
+          onChanged={async () => {
+            setSubtaskRevision((value) => value + 1);
+            await onPersisted();
+          }}
+          onRefined={(value) => {
+            setTitle(value.title);
+            setNotes(value.notes);
+            if (baseRef.current) {
+              const next = {
+                ...baseRef.current,
+                title: value.title,
+                notes: value.notes,
+                version: baseRef.current.version + 1,
+              };
+              baseRef.current = next;
+              setBase(next);
+            }
+          }}
+        />
+      </div>
     </aside>
   );
 }

@@ -4,7 +4,12 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true, host: "127.0.0.1" },
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: "127.0.0.1",
+    hmr: { protocol: "ws", host: "127.0.0.1", port: 1420 },
+  },
   build: {
     target: "es2022",
     rollupOptions: {

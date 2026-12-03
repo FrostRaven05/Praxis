@@ -6,7 +6,6 @@ import {
   type PlanningStorage,
 } from "@praxis/application";
 import type { PlanCommand } from "../../../packages/application/src/planning";
-import type { Row as HabitRow } from "./HabitsView";
 import {
   createDayPlanRequest,
   DayPlanSaveError,
@@ -33,7 +32,6 @@ const task: DailyTask = {
 };
 const snapshot = (...tasks: DailyTask[]): DayPlanSnapshot => ({
   tasks,
-  habits: [],
 });
 
 it("rebases a star onto the latest version without overwriting concurrent placement or estimates", async () => {
@@ -58,7 +56,6 @@ it("rebases a star onto the latest version without overwriting concurrent placem
   expect(write).toHaveBeenLastCalledWith(
     date,
     [{ ...latestPlan(latest), isFocus: true }],
-    [],
   );
   expect(read).toHaveBeenCalledOnce();
 });
@@ -196,37 +193,6 @@ it("preserves the exact command for manual retry after two uncertain responses",
   expect(read).not.toHaveBeenCalled();
 });
 
-const habit: HabitRow = {
-  placement: { dayPeriod: "morning", dayRank: 1, version: null },
-  habit: {
-    id: "habit",
-    name: "Habit",
-    notes: "",
-    triggerContext: "",
-    normalVersion: "",
-    minimumVersion: "",
-    projectId: null,
-    startDate: date,
-    createdAt: task.createdAt,
-    version: 1,
-  },
-  rules: [],
-  entry: null,
-  schedule: null,
-  applicable: true,
-  collapsed: false,
-  week: {
-    from: date,
-    until: date,
-    done: 0,
-    target: 1,
-    skipped: 0,
-    remainingDates: [date],
-    state: "active",
-    incomplete: true,
-  },
-};
-
 it.each([new Error("STATE_CONFLICT"), "安排已发生变化，请刷新后重试。"])(
   "clears a confirmed rejected command before preparing another operation (%s)",
   async (conflict) => {
@@ -253,28 +219,3 @@ it.each([new Error("STATE_CONFLICT"), "安排已发生变化，请刷新后重�
   },
 );
 
-it("recovers a stale habit placement version without modifying its check-in", async () => {
-  const intent = {
-    type: "move" as const,
-    key: "habit:habit",
-    period: "evening" as const,
-    position: "after" as const,
-  };
-  const request = createDayPlanRequest(date, intent, {
-    tasks: [task],
-    habits: [habit],
-  })!;
-  const write = vi
-    .fn()
-    .mockRejectedValueOnce("安排已发生变化，请刷新后重试。")
-    .mockResolvedValue(undefined);
-  const latest = { ...habit, placement: { ...habit.placement, version: 4 } };
-  await saveDayPlan(request, {
-    write,
-    read: async () => ({ tasks: [task], habits: [latest] }),
-  });
-  expect(write.mock.calls[1]?.[2]).toEqual([
-    { habitId: "habit", expectedVersion: 4, dayPeriod: "evening", dayRank: 1 },
-  ]);
-  expect(latest.entry).toBeNull();
-});

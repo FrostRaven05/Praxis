@@ -1,221 +1,255 @@
-/* Mobile visual polish & Desktop parity. Loads after mobile.css; semantic tokens only. */
+/* Alabaster & Deep Iris Mobile Focus-First System */
 .pm-app {
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --hairline: color-mix(in srgb, var(--line) 65%, transparent);
-  --accent-soft: color-mix(in srgb, var(--primary) 26%, var(--surface));
-  --row-press: color-mix(in srgb, var(--text-secondary) 8%, var(--surface));
-  --shadow-soft:
-    0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent),
-    0 6px 18px -6px color-mix(in srgb, var(--text-primary) 9%, transparent);
-  background: var(--surface-canvas);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-micro: 120ms;
+  --m-paper: var(--paper, var(--surface-canvas, oklch(98.2% 0.003 276)));
+  --m-raised: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
+  --m-well: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
+  --m-nav: var(--paper-nav, var(--surface, oklch(99.7% 0.001 276)));
+  --m-accent: var(--accent, var(--primary-text, #5e4ae3));
+  --m-accent-hover: var(--accent-hover, var(--primary-hover, #4e3ad2));
+  --m-accent-ink: var(--accent-ink, var(--on-primary, #fdfcff));
+  --m-accent-tint: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  --m-accent-line: var(--accent-line, oklch(51% 0.175 276 / 0.24));
+  --m-accent-ring: var(--accent-ring, oklch(51% 0.175 276 / 0.18));
+  --m-ink: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
+  --m-ink-2: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
+  --m-ink-3: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
+  --m-rule: var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
+  --m-rule-strong: var(--rule-strong, oklch(21% 0.012 275 / 0.14));
+  --m-shadow-sm: var(--shadow-sm, 0 1px 2px oklch(21% 0.012 275 / 0.05));
+  --m-shadow-pop: var(--shadow-pop, 0 12px 32px oklch(21% 0.012 275 / 0.1), 0 2px 6px oklch(21% 0.012 275 / 0.04));
+  background: var(--m-paper);
+  color: var(--m-ink);
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------- 1. Desktop-consistent flat header & week strip ---------- */
+.pm-app .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 1. Header, Soft Avatar, Segmented Switch & Week Strip ---------- */
 .pm-app .pm-header {
   position: sticky;
   top: 0;
   z-index: 15;
-  background: color-mix(in srgb, var(--sidebar-surface) 92%, transparent);
+  background: color-mix(in oklch, var(--m-raised) 92%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
-  border-radius: 0;
-  border-bottom: 1px solid var(--hairline);
-  box-shadow: none;
+  border-bottom: 1px solid var(--m-rule);
 }
 
-.pm-app .pm-top {
-  gap: 8px;
-}
-
-.pm-app .pm-top-daily {
+.pm-app .pm-top-bar {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) 84px;
+  grid-template-columns: minmax(40px, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
 }
 
 .pm-app .pm-top-leading,
 .pm-app .pm-top-actions {
-  flex: none;
   display: flex;
+  align-items: center;
   gap: 4px;
 }
+
 .pm-app .pm-top-actions {
   justify-content: flex-end;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.pm-app .pm-top-title {
-  flex: 1;
-  min-width: 0;
+.pm-app .pm-top-center {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 1px;
+  justify-content: center;
+  min-width: 0;
 }
 
-.pm-app .pm-brand-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--text-tertiary);
-}
-
-.pm-app .pm-brand-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.pm-app .pm-brand-dot {
-  color: var(--primary-text);
-  font-weight: 700;
-}
-
-.pm-app .pm-top h1 {
-  font-size: 17px;
-  line-height: 1.25;
+.pm-app .pm-top-heading {
   margin: 0;
+  font-size: 16px;
   font-weight: 650;
   letter-spacing: -0.01em;
-  color: var(--text-primary);
+  color: var(--m-ink);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.pm-app .pm-top-daily h1 {
-  position: relative;
-  padding-bottom: 6px;
-  font-weight: 700;
-}
-
-.pm-app .pm-top-daily h1::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 18px;
-  height: 2.5px;
-  border-radius: 999px;
-  background: var(--primary-text);
-  transform: translateX(-50%);
-}
-
-.pm-app .pm-icon {
+.pm-app button.pm-avatar-btn {
   display: inline-grid;
   place-items: center;
-  width: 40px;
-  min-width: 40px;
-  min-height: 40px;
-  font-size: 20px !important;
-  border-radius: 10px;
-  color: var(--text-secondary);
-  transition: background 160ms var(--ease-out), color 160ms var(--ease-out);
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: transform var(--dur-micro) var(--ease-out);
 }
 
-.pm-app .pm-icon svg {
-  width: 20px;
-  height: 20px;
+.pm-app button.pm-avatar-btn:active {
+  transform: scale(0.95);
 }
 
-.pm-app .pm-icon:active {
-  background: var(--row-press);
-  color: var(--text-primary);
+.pm-app .pm-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--m-well);
 }
 
-.pm-app .pm-ai-trigger {
-  color: var(--primary-text);
+.pm-app .pm-seg button {
+  min-height: 28px;
+  padding: 3px 14px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--m-ink-2);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
-.pm-app .pm-todos-trigger[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--primary-text);
+.pm-app .pm-seg button.active {
+  background: var(--m-raised);
+  color: var(--m-ink);
+  font-weight: 600;
+  box-shadow: var(--m-shadow-sm);
 }
 
-/* Week strip */
+.pm-app button.pm-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--m-ink-2);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.pm-app button.pm-icon:active {
+  background: var(--m-well);
+  color: var(--m-ink);
+}
+
+.pm-app button.pm-ai-trigger {
+  color: var(--m-accent);
+}
+
+.pm-app button.pm-header-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pm-app button.pm-header-add-btn svg {
+  flex-shrink: 0;
+}
+
+/* Slim 7-day Strip */
 .pm-app .pm-week-bar {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .pm-app .pm-week-title {
-  margin-top: 0;
-  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
   gap: 6px;
+  margin-bottom: 4px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--m-ink-3);
+}
+
+.pm-app .pm-week-title span {
+  flex: 1;
 }
 
 .pm-app .pm-week-title button {
-  min-height: 32px;
-  min-width: 32px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font-size: 16px;
-  color: var(--text-secondary);
-}
-
-.pm-app .pm-week-title button:active {
-  background: var(--row-press);
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--m-ink-2);
 }
 
 .pm-app .pm-week-title .pm-today-pill {
   padding: 0 10px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-size: 12px;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 11.5px;
   font-weight: 600;
 }
 
 .pm-app .pm-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
 }
 
 .pm-app .pm-week button {
   min-height: 44px;
-  padding: 4px 0 3px;
-  gap: 3px;
-  border-radius: 12px;
-  transition: background 140ms var(--ease-out);
+  padding: 4px 2px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid transparent;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
-.pm-app .pm-week button:active {
-  background: var(--row-press);
+.pm-app .pm-week-wk {
+  font-size: 10.5px;
+  color: var(--m-ink-3);
+  line-height: 1.2;
 }
-
 
 .pm-app .pm-week b {
-  font-size: 15px;
-  font-weight: 550;
-  width: 30px;
-  height: 30px;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--m-ink);
 }
 
 .pm-app .pm-week .is-today:not(.selected) b {
-  box-shadow: inset 0 0 0 1.5px var(--primary-text);
-  color: var(--primary-text);
-  font-weight: 650;
+  color: var(--m-accent);
+  font-weight: 700;
 }
 
+.pm-app .pm-week .selected {
+  background: var(--m-accent-tint);
+}
+
+.pm-app .pm-week .selected .pm-week-wk,
 .pm-app .pm-week .selected b {
-  background: var(--primary);
-  color: var(--on-primary);
+  color: var(--m-accent);
   font-weight: 700;
-  box-shadow: none;
 }
 
 .pm-app .pm-week-dot {
@@ -227,235 +261,276 @@
 }
 
 .pm-app .pm-week-dot.has-items {
-  background: var(--primary-text);
+  background: var(--m-accent);
 }
 
-/* ---------- 2. Today View (Desktop Parity) ---------- */
+/* ---------- 2. Main Views (Today, Todos, Project Detail) ---------- */
 .pm-app .pm-main {
   max-width: 720px;
   margin: auto;
-  padding: 12px 0 140px;
+  padding: 12px 0 calc(116px + env(safe-area-inset-bottom));
 }
 
-.pm-today-view {
+.pm-app.has-mini-pomo .pm-main {
+  padding-bottom: calc(168px + env(safe-area-inset-bottom));
+}
+
+.pm-today-view,
+.pm-todos-view,
+.pm-project-detail {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   padding: 0 14px;
 }
 
-.pm-today-view .next-step-banner {
+.pm-today-view .next-step-banner,
+.pm-todos-view .next-step-banner {
   margin: 0;
-  border-radius: 14px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-}
-
-/* Inline quick capture */
-.pm-capture-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pm-app .pm-capture-form input {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font-size: 15px;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 4%, transparent);
+  background: var(--m-raised);
+  box-shadow: var(--m-shadow-sm);
 }
 
-.pm-app .pm-capture-form input::placeholder {
-  color: var(--text-tertiary);
+/* Distilled Single-Line Capture Bar */
+.m-capture-wrap {
+  position: relative;
 }
 
-.pm-app .pm-capture-submit {
-  flex-shrink: 0;
-  min-height: 42px;
-  padding: 0 16px;
-  border-radius: 10px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* Recommendations card */
-.pm-recommendations {
-  background: var(--surface-card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 12px 14px;
-  box-shadow: var(--shadow-soft);
-}
-
-.pm-recommendations-head {
+.m-capture-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  background: var(--m-raised);
+  border: 1px solid var(--m-rule);
+  box-shadow: var(--m-shadow-sm);
+  transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
 }
 
-.pm-recommendations-head h2 {
+.m-capture-bar:focus-within {
+  border-color: var(--m-accent-line);
+  box-shadow: 0 0 0 3px var(--m-accent-ring);
+}
+
+.m-capture-plus {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--m-ink-3);
+  flex-shrink: 0;
 }
 
-.pm-recommendations-head h2 span {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--surface-tertiary);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+.m-capture-bar:focus-within .m-capture-plus {
+  color: var(--m-accent);
 }
 
-.pm-app .pm-ai-pill {
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.pm-app .pm-ai-pill:active {
-  background: var(--surface-hover);
-}
-
-.pm-rec-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.pm-rec-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid var(--hairline);
-}
-
-.pm-rec-item:first-child {
-  border-top: 0;
-  padding-top: 2px;
-}
-
-.pm-rec-info {
+.pm-app .m-capture-bar input {
   flex: 1;
   min-width: 0;
+  min-height: 34px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-ink);
+  font-size: 14.5px;
+  outline: none;
+  box-shadow: none;
+}
+
+.pm-app .m-capture-bar input:focus-visible {
+  outline: none;
+}
+
+.pm-app .m-capture-bar input::placeholder {
+  color: var(--m-ink-3);
+}
+
+.m-period-mark-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pm-app button.m-period-mark-btn,
+.pm-app button.m-capture-opt-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--m-ink-3);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.pm-app button.m-period-mark-btn[data-period="morning"] {
+  color: var(--dawn, oklch(60% 0.155 68));
+}
+
+.pm-app button.m-period-mark-btn[data-period="evening"] {
+  color: var(--m-accent);
+}
+
+.pm-app button.m-period-mark-btn[aria-expanded="true"],
+.pm-app button.m-capture-opt-btn.is-active {
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+}
+
+.m-period-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  min-width: 120px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--m-raised);
+  box-shadow: var(--m-shadow-pop);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
-.pm-rec-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-primary);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.pm-rec-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-.pm-rec-reason {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--warning-surface);
-  color: var(--warning-text);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.pm-app .pm-rec-accept {
-  flex-shrink: 0;
-  min-height: 32px;
-  padding: 0 11px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.pm-app .pm-rec-accept:active {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.pm-app .pm-rec-more {
-  margin-top: 6px;
-  min-height: 32px;
-  padding: 0 10px;
+.pm-app button.m-period-opt {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
   border-radius: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-/* Day Period Cards (早上 / 中午 / 晚上) */
-.pm-active-focus-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  margin-bottom: 12px;
-  padding: 8px 14px;
-  border: 1px solid color-mix(in srgb, var(--primary) 50%, var(--line));
-  border-radius: 14px;
-  background: var(--selected);
-  color: var(--primary-text);
-  font: inherit;
+  font-size: 13px;
+  color: var(--m-ink-2);
   text-align: left;
+}
+
+.pm-app button.m-period-opt.active {
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-weight: 600;
+}
+
+.m-capture-actions {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.m-capture-actions.is-visible {
+  display: inline-flex;
+}
+
+.pm-app .m-capture-actions .date-picker-trigger {
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--m-well);
+  color: var(--m-ink-2);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 112px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.pm-app .m-capture-actions .date-picker-trigger svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.pm-app button.m-capture-submit {
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.m-capture-extra {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--m-raised);
+  border: 1px solid var(--m-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-app .m-capture-extra-input {
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.m-capture-extra-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.m-capture-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--m-ink-2);
+}
+
+.pm-app .m-capture-field input,
+.pm-app .m-capture-field select {
+  min-height: 36px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+}
+
+.m-capture-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--m-ink-2);
   cursor: pointer;
 }
 
-.pm-active-focus-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--primary-text);
+.pm-app .m-capture-check input[type="checkbox"],
+.pm-app .pm-sheet-join-today input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  accent-color: var(--m-accent);
+}
+
+/* Slim Single-Row Recommendation Strip */
+.m-rec-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border-radius: 12px;
+  background: var(--m-well);
+}
+
+.m-rec-spark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--m-accent);
   flex-shrink: 0;
 }
 
-.pm-active-focus-clock {
-  font-size: 14px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.pm-active-focus-title {
+.m-rec-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -463,16 +538,643 @@
   white-space: nowrap;
   font-size: 13.5px;
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--m-ink);
 }
 
-.pm-active-focus-cta {
+.pm-app button.m-rec-icon-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--m-raised);
+  color: var(--m-ink-2);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.pm-app button.m-rec-focus-btn {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Period Controls & De-boxed Period Groups */
+.pm-periods-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.pm-periods-now {
+  font-size: 12px;
+  color: var(--m-ink-3);
+}
+
+.pm-app button.pm-auto-arrange {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--m-rule);
+  border-radius: 999px;
+  background: var(--m-raised);
+  color: var(--m-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pm-periods {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.m-period-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.m-period-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.m-period-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-ink-3);
+}
+
+.m-period-group.is-current .m-period-head h2 {
+  color: var(--m-ink);
+}
+
+.m-period-group.is-current .m-period-head svg {
+  color: var(--m-accent);
+}
+
+.m-period-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-ink-3);
+}
+
+.pm-app button.m-period-add {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--m-ink-3);
+  display: inline-grid;
+  place-items: center;
+}
+
+.pm-app button.m-period-empty-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--m-rule);
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--m-ink-3);
+}
+
+.m-section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--m-ink-3);
+}
+
+.m-empty-quiet {
+  padding: 12px 4px;
+  font-size: 13px;
+  color: var(--m-ink-3);
+}
+
+.m-empty-quiet p {
+  margin: 0;
+}
+
+/* De-boxed White Porcelain Sheet with 1px Hairline Row Dividers */
+.m-task-sheet {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--m-raised);
+  border-radius: 12px;
+  box-shadow: var(--m-shadow-sm);
+  overflow: hidden;
+}
+
+.m-task-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 8px;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.m-task-row + .m-task-row {
+  border-top: 1px solid var(--m-rule);
+}
+
+.m-task-row:active {
+  background: var(--m-paper);
+}
+
+.pm-app button.m-task-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 2px 2px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+}
+
+.m-task-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--m-ink);
+  overflow-wrap: anywhere;
+}
+
+.m-task-row.is-complete .m-task-text {
+  text-decoration: line-through;
+  color: var(--m-ink-3);
+}
+
+.m-task-next-subtask {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--m-well);
+  color: var(--m-ink-2);
+  font-size: 11.5px;
+  max-width: 100%;
+}
+
+.m-task-note {
+  font-size: 12px;
+  color: var(--m-ink-2);
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m-task-meta-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--m-ink-3);
+}
+
+.m-task-meta-inline .is-warn {
+  color: var(--dawn-ink, oklch(42% 0.135 60));
+  font-weight: 500;
+}
+
+.m-task-meta-inline .is-accent {
+  color: var(--m-accent);
+  font-weight: 500;
+}
+
+.m-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pm-app button.m-join-today-btn {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--m-rule);
+  background: var(--m-paper);
+  color: var(--m-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pm-app button.m-row-focus-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.pm-app button.m-row-focus-btn:active {
+  transform: scale(0.92);
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+}
+
+/* Crisp Hollow Completion Circle */
+.pm-app button.completion-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--m-ink-3);
+  flex-shrink: 0;
+}
+
+.pm-app button.completion-toggle svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+.pm-app button.completion-toggle circle {
+  fill: transparent;
+  stroke: var(--m-rule-strong);
+  stroke-width: 1.6;
+  transition: fill 140ms ease, stroke 140ms ease;
+}
+
+.pm-app button.completion-toggle[aria-pressed="true"] circle {
+  fill: var(--success, oklch(45% 0.140 152));
+  stroke: var(--success, oklch(45% 0.140 152));
+}
+
+.pm-app button.completion-toggle .completion-check {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pm-app button.completion-toggle .completion-spinner {
+  fill: none;
+  stroke: var(--m-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* Completed Disclosure */
+.pm-completed-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-app button.pm-completed-toggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--m-ink-3);
+}
+
+.pm-completed-list {
+  opacity: 0.86;
+}
+
+/* ---------- 3. Project Hero & List ---------- */
+.m-proj-hero {
+  padding: 4px 2px 12px;
+  border-bottom: 1px solid var(--m-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-proj-outcome {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--m-ink-2);
+  line-height: 1.5;
+}
+
+.m-proj-due {
+  font-size: 12px;
+  color: var(--m-ink-3);
+}
+
+.m-proj-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pm-app button.m-proj-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.pm-app button.m-proj-edit-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--m-rule-strong);
+  background: var(--m-raised);
+  color: var(--m-ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.pm-app .personal-project-list {
+  padding: 12px 14px 24px;
+}
+
+.pm-app .personal-project-list .personal-project-card {
+  background: var(--m-raised);
+  border: 0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  box-shadow: var(--m-shadow-sm);
+}
+
+.pm-app .personal-project-list > header button.primary {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pm-app .ai-planner-launch {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pm-app .personal-project-progress progress {
+  accent-color: var(--m-accent);
+}
+
+/* ---------- 4. Floating Mini Pomodoro Capsule & 4-Tab Bottom Bar ---------- */
+.pm-mini-pomo {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 19;
+  max-width: 692px;
+  margin: 0 auto;
+  background: var(--m-raised);
+  color: var(--m-ink);
+  border: 1px solid var(--m-rule);
+  border-radius: 999px;
+  box-shadow: var(--m-shadow-pop);
+  padding: 6px 8px 6px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pm-app button.pm-mini-pomo-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.pm-mini-pomo-icon {
+  display: inline-flex;
+  color: var(--m-accent);
+  flex-shrink: 0;
+}
+
+.pm-mini-pomo-clock {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--m-ink);
+  flex-shrink: 0;
+}
+
+.pm-mini-pomo-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--m-ink-2);
+}
+
+.pm-app button.pm-mini-pomo-pause {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
   font-size: 12px;
   font-weight: 600;
   flex-shrink: 0;
 }
 
-.pm-app button.pm-day-task-focus {
+.pm-bottom {
+  position: fixed;
+  z-index: 20;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  background: color-mix(in oklch, var(--m-nav) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--m-rule);
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+}
+
+.pm-app nav.pm-bottom button {
+  min-height: 46px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--m-ink-3);
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+.pm-app nav.pm-bottom svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.pm-app .pm-bottom .active {
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-weight: 600;
+}
+
+.pm-app button.pm-fab {
+  position: fixed;
+  z-index: 18;
+  right: 16px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  width: 50px;
+  min-width: 50px;
+  height: 50px;
+  min-height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+  display: inline-grid;
+  place-items: center;
+  box-shadow: var(--m-shadow-pop);
+  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.pm-app.has-mini-pomo button.pm-fab {
+  bottom: calc(134px + env(safe-area-inset-bottom));
+}
+
+.pm-app button.pm-fab:active {
+  transform: scale(0.94);
+  background: var(--m-accent-hover);
+}
+
+/* ---------- 5. Task Detail & Action Bottom Sheets ---------- */
+.pm-app dialog.pm-task-sheet.is-task-detail {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  margin: 0 auto;
+  width: min(100vw, 520px);
+  max-width: 100vw;
+  height: calc(100dvh - 84px - env(safe-area-inset-top));
+  max-height: calc(100dvh - 84px - env(safe-area-inset-top));
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--m-raised);
+  color: var(--m-ink);
+  box-shadow: var(--m-shadow-pop);
+  overflow-y: auto;
+}
+
+.pm-app .pm-task-sheet.is-task-detail form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 18px calc(24px + env(safe-area-inset-bottom));
+}
+
+.pm-app .pm-task-sheet.is-task-detail button.pm-entry-chip,
+.pm-app .pm-task-sheet.is-task-detail span.pm-entry-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--m-well);
+  color: var(--m-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pm-app .pm-task-sheet.is-task-detail button.pm-entry-chip[aria-pressed="true"] {
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-weight: 600;
+}
+
+.pm-app dialog.pm-task-sheet.is-task-detail button.pm-entry-save-text {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--m-accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pm-task-sheet.is-task-detail button.pm-entry-close {
   display: inline-grid;
   place-items: center;
   width: 32px;
@@ -480,491 +1182,53 @@
   height: 32px;
   min-height: 32px;
   padding: 0;
-  border: 0;
   border-radius: 50%;
-  background: var(--selected);
-  color: var(--primary-text);
-  flex-shrink: 0;
-  cursor: pointer;
-  transition: transform 120ms ease, background-color 120ms ease;
+  background: var(--m-well);
+  color: var(--m-ink-2);
 }
 
-.pm-app button.pm-day-task-focus:active {
-  transform: scale(0.92);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.pm-app button.pm-day-task-focus svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Crisp hollow completion circle (fixes solid black SVG default on mobile) */
-.pm-app button.completion-toggle {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
+.pm-task-sheet.is-task-detail input.pm-sheet-title-input {
+  width: 100%;
   min-height: 36px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-ink);
+  font: 650 19px/1.35 var(--font-ui);
+  outline: none;
+  box-shadow: none;
+}
+
+.pm-task-sheet.is-task-detail input.task-panel-subtitle {
+  width: 100%;
+  min-height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0;
   background: transparent;
-  color: color-mix(in srgb, var(--text-tertiary) 68%, transparent);
-  flex-shrink: 0;
+  color: var(--m-ink-2);
+  font: 13.5px/1.45 var(--font-ui);
+  outline: none;
+  box-shadow: none;
+}
+
+.pm-sheet-join-today {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--m-ink-2);
   cursor: pointer;
 }
 
-.pm-app button.completion-toggle svg {
-  width: 21px;
-  height: 21px;
-  overflow: visible;
-}
-
-.pm-app button.completion-toggle circle {
-  fill: transparent;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  transition: fill 160ms ease, stroke 160ms ease;
-}
-
-.pm-app button.completion-toggle[aria-pressed="true"] {
-  color: var(--primary-text);
-}
-
-.pm-app button.completion-toggle[aria-pressed="true"] circle {
-  fill: var(--primary-text);
-  stroke: var(--primary-text);
-}
-
-.pm-app button.completion-toggle .completion-check {
-  fill: none;
-  stroke: #ffffff;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.pm-app button.completion-toggle .completion-spinner {
-  fill: none;
-  stroke: var(--primary-text);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.pm-periods-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.pm-periods-now {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
-button.pm-auto-arrange {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-button.pm-auto-arrange:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.pm-periods {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.pm-period-card {
-  background: var(--surface-card);
-  border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
-  border-radius: 16px;
-  box-shadow: var(--shadow-soft);
-  overflow: hidden;
-}
-
-.pm-period-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 42px;
-  padding: 6px 10px 6px 16px;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.pm-period-head h2 {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-secondary);
-  letter-spacing: 0.02em;
-}
-
-.pm-period-head h2 span {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--selected);
-  color: var(--primary-text);
-  font-size: 11px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.pm-app .pm-period-add {
-  min-width: 34px;
-  min-height: 34px;
-  border-radius: 10px;
-  color: var(--text-tertiary);
-  font-size: 18px;
-}
-
-.pm-app .pm-period-add:active {
-  background: var(--row-press);
-  color: var(--primary-text);
-}
-
-.pm-period-empty {
-  margin: 0;
-  padding: 14px 16px;
-  color: var(--text-tertiary);
-  font-size: 13px;
-}
-
-/* Task rows inside Period Cards & Calendar */
-.pm-day-task-list {
-  list-style: none;
-  margin: 0;
-  padding: 2px 0;
-}
-
-.pm-day-task {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px 8px 10px;
-}
-
-.pm-day-task + .pm-day-task::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 52px;
-  right: 14px;
-  height: 1px;
-  background: var(--hairline);
-}
-
-.pm-day-task .completion-toggle {
-  align-self: flex-start;
-  margin-top: 2px;
-}
-
-.pm-app .pm-day-task-main {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
-  padding: 4px 2px;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 8px;
-}
-
-.pm-app .pm-day-task-main:active {
-  background: var(--row-press);
-}
-
-.pm-day-task-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
-}
-
-.pm-day-task .task-next-subtask {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-}
-
-.pm-day-task.is-complete .pm-day-task-text {
-  text-decoration: line-through;
-  color: var(--text-tertiary);
-}
-
-.pm-day-task .task-next-subtask {
-  margin-left: 0;
-  max-width: 100%;
-}
-
-.pm-day-task-note {
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pm-day-task-meta {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  overflow-wrap: anywhere;
-}
-
-.pm-app .pm-day-task-more {
-  flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  width: 38px;
-  min-width: 38px;
-  min-height: 38px;
-  margin-top: 2px;
-  border-radius: 8px;
-  color: var(--text-tertiary);
-}
-
-.pm-app .pm-day-task-more svg {
-  width: 18px;
-  height: 18px;
-}
-
-.pm-app .pm-day-task-more:active {
-  background: var(--row-press);
-  color: var(--text-primary);
-}
-
-/* Completed section */
-.pm-completed-section {
+.pm-sheet-subtasks-inline {
   display: flex;
   flex-direction: column;
   gap: 8px;
-}
-
-.pm-app .pm-completed-toggle {
-  align-self: flex-start;
-  min-height: 36px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.pm-app .pm-completed-toggle:active {
-  background: var(--row-press);
-}
-
-.pm-completed-list {
-  background: var(--surface-card);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  opacity: 0.85;
-}
-
-/* ---------- 3. Section headings, Projects & Cards ---------- */
-.pm-app .pm-list-heading {
-  padding: 12px 18px 8px;
-}
-
-.pm-app .pm-list-heading h2 {
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.pm-app .pm-list-heading > button {
-  min-height: 34px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.pm-app .personal-project-detail-summary {
-  margin: 0 14px 10px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-}
-
-.pm-app .ai-planner-launch-group {
-  margin: 0 14px 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pm-app .pm-chart-card,
-.pm-app .pm-stat-insight,
-.pm-app .pm-stat-cards article,
-.pm-app .pm-project,
-.pm-app .pm-month-calendar {
-  box-shadow: var(--shadow-soft);
-}
-
-.pm-app .pm-project {
-  border-radius: 16px;
-}
-
-/* ---------- 4. MobileTaskSheet & MobileTaskActionSheet ---------- */
-.pm-task-sheet .pm-sheet-top-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pm-app .pm-sheet-quick-btn {
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-secondary);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.pm-app .pm-sheet-quick-btn:active {
-  background: var(--accent-soft);
-  color: var(--primary-text);
-}
-
-.pm-app .pm-sheet-close {
-  min-width: 36px;
-  min-height: 36px;
-  border-radius: 8px;
-  font-size: 22px;
-  color: var(--text-secondary);
-}
-
-.pm-sheet-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pm-sheet-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.pm-status-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pm-app .pm-status-pills button {
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.pm-app .pm-status-pills button[aria-checked="true"] {
-  border-color: var(--primary-text);
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-weight: 600;
-}
-
-.pm-period-segment {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  border: 1px solid var(--hairline);
-}
-
-.pm-app .pm-period-segment button {
-  min-height: 36px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.pm-app .pm-period-segment button[aria-pressed="true"] {
-  background: var(--surface-card);
-  color: var(--primary-text);
-  font-weight: 650;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--text-primary) 8%, transparent);
-}
-
-.pm-sheet-subtasks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface-secondary);
-}
-
-.pm-sheet-subtasks-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.pm-sheet-subtasks-head small {
-  font-weight: 500;
-  color: var(--text-tertiary);
+  padding-top: 8px;
+  border-top: 1px solid var(--m-rule);
 }
 
 .pm-sheet-subtask-list {
@@ -985,32 +1249,51 @@ button.pm-auto-arrange:disabled {
 
 .pm-sheet-subtask-list li.completed span {
   text-decoration: line-through;
-  color: var(--text-tertiary);
+  color: var(--m-ink-3);
 }
 
-.pm-sheet-subtask-add {
+.pm-sheet-subtask-row {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-.pm-sheet-subtask-add input {
-  flex: 1;
-  min-width: 0;
+.pm-sheet-subtask-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--m-ink-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
 }
 
-.pm-app .pm-sheet-subtask-submit {
-  flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-size: 13px;
+.pm-task-sheet.is-task-detail .pm-sheet-subtask-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--m-ink);
+  font: 14px/1.4 var(--font-ui);
+  outline: none;
+}
+
+.pm-task-sheet.is-task-detail button.pm-sheet-subtask-add-btn {
+  min-height: 28px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-size: 12.5px;
   font-weight: 600;
 }
 
 .pm-sheet-extra {
-  border-top: 1px solid var(--hairline);
+  border-top: 1px solid var(--m-rule);
   padding-top: 10px;
 }
 
@@ -1018,7 +1301,7 @@ button.pm-auto-arrange:disabled {
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--m-ink-2);
   padding: 4px 0;
 }
 
@@ -1029,18 +1312,108 @@ button.pm-auto-arrange:disabled {
   margin-top: 10px;
 }
 
+.pm-sheet-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pm-sheet-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--m-ink-2);
+}
+
+.pm-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pm-app .pm-status-pills button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--m-rule);
+  background: var(--m-well);
+  color: var(--m-ink-2);
+  font-size: 13px;
+}
+
+.pm-app .pm-status-pills button[aria-checked="true"] {
+  border-color: var(--m-accent-line);
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+  font-weight: 600;
+}
+
+.pm-sheet-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--m-rule);
+}
+
+.pm-sheet-action-left,
+.pm-sheet-action-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pm-app button.pm-sheet-action-pill {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pm-app button.pm-sheet-action-pill.is-focus {
+  background: var(--m-accent);
+  color: var(--m-accent-ink);
+}
+
+.pm-app button.pm-sheet-action-pill.is-ai {
+  background: var(--m-accent-tint);
+  color: var(--m-accent);
+}
+
+.pm-app button.pm-sheet-circle-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--m-well);
+  color: var(--m-ink-2);
+}
+
+.pm-app button.pm-sheet-circle-btn.is-danger {
+  color: var(--danger-text, #b42318);
+}
+
 /* Action bottom sheet */
 .pm-dialog.pm-action-sheet {
   position: fixed;
   inset: auto 0 0 0;
   width: 100%;
-  max-width: 560px;
+  max-width: 540px;
   height: auto;
   max-height: 82dvh;
   margin: 0 auto;
   padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
   border-radius: 20px 20px 0 0;
-  box-shadow: 0 -8px 32px color-mix(in srgb, var(--text-primary) 18%, transparent);
+  box-shadow: var(--m-shadow-pop);
 }
 
 .pm-action-sheet-body {
@@ -1074,7 +1447,31 @@ button.pm-auto-arrange:disabled {
 .pm-action-period-block > span {
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--m-ink-2);
+}
+
+.pm-period-segment {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--m-well);
+}
+
+.pm-app .pm-period-segment button {
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--m-ink-2);
+}
+
+.pm-app .pm-period-segment button[aria-pressed="true"] {
+  background: var(--m-raised);
+  color: var(--m-accent);
+  font-weight: 600;
+  box-shadow: var(--m-shadow-sm);
 }
 
 .pm-action-sheet-list {
@@ -1085,333 +1482,23 @@ button.pm-auto-arrange:disabled {
 
 .pm-app .pm-action-sheet-list button {
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: 8px;
   text-align: left;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
-  color: var(--text-primary);
+  color: var(--m-ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .pm-app .pm-action-sheet-list button:active {
-  background: var(--row-press);
+  background: var(--m-well);
 }
 
-/* ---------- 5. Bottom navigation & FAB ---------- */
-.pm-app .pm-bottom {
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-top: 1px solid var(--hairline);
-  box-shadow: none;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-}
-
-.pm-app nav.pm-bottom button {
-  flex: 1;
-  min-width: 0;
-  gap: 2px;
-  padding: 2px 0;
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.pm-app nav.pm-bottom svg {
-  box-sizing: border-box;
-  width: 44px;
-  height: 28px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  transition: background 180ms var(--ease-out);
-}
-
-.pm-app .pm-bottom .active {
-  color: var(--primary-text);
-  font-weight: 650;
-}
-
-.pm-app .pm-bottom .active svg {
-  background: var(--accent-soft);
-}
-
-.pm-app .pm-bottom button:active svg {
-  background: var(--row-press);
-}
-
-.pm-app button.pm-fab {
-  width: 56px;
-  height: 56px;
-  right: 18px;
-  bottom: calc(82px + env(safe-area-inset-bottom));
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 28px !important;
-  box-shadow:
-    0 2px 8px color-mix(in srgb, var(--text-primary) 10%, transparent),
-    0 8px 20px color-mix(in srgb, var(--primary-text) 24%, transparent);
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
-}
-
-.pm-app button.pm-fab:active {
-  transform: scale(0.94);
-  box-shadow:
-    0 2px 8px color-mix(in srgb, var(--text-primary) 10%, transparent),
-    0 4px 12px color-mix(in srgb, var(--primary-text) 20%, transparent);
-}
-
-.pm-app .pm-empty {
-  padding: 48px 24px;
-}
-
-.pm-app .pm-empty > span {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin: 0 auto 8px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-size: 28px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pm-app *,
-  .pm-app *::before,
-  .pm-app *::after {
-    transition: none !important;
-  }
-}
-
-/* Task Detail & New Task Unified Bottom-Sheet Layout */
-.pm-app dialog.pm-task-sheet.is-task-detail {
-  position: fixed;
-  top: auto;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  margin: 0 auto;
-  width: min(100vw, 520px);
-  max-width: 100vw;
-  height: calc(100dvh - 88px - env(safe-area-inset-top));
-  max-height: calc(100dvh - 88px - env(safe-area-inset-top));
-  padding: 0;
-  border: 0;
-  border-radius: 24px 24px 0 0;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 -12px 40px rgb(0 0 0 / 18%);
-  overflow-y: auto;
-}
-
-.pm-app dialog.pm-task-sheet.is-task-detail::backdrop {
-  background: var(--backdrop, rgb(0 0 0 / 36%));
-}
-
-.pm-app .pm-task-sheet.is-task-detail form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 10px 18px calc(24px + env(safe-area-inset-bottom));
-}
-
-.pm-app .pm-task-sheet.is-task-detail button.pm-entry-chip,
-.pm-app .pm-task-sheet.is-task-detail span.pm-entry-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 30px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.pm-app .pm-task-sheet.is-task-detail button.pm-entry-chip[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--primary-text);
-  font-weight: 650;
-}
-
-.pm-app dialog.pm-task-sheet.is-task-detail button.pm-entry-save-text {
-  min-height: 34px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--primary-text);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.pm-app dialog.pm-task-sheet.is-task-detail button.pm-entry-save-text:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.pm-task-sheet.is-task-detail button.pm-entry-close {
-  display: inline-grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.pm-task-sheet.is-task-detail button.pm-entry-close svg {
-  width: 16px;
-  height: 16px;
-}
-
-.pm-task-sheet.is-task-detail input.pm-sheet-title-input {
-  width: 100%;
-  min-height: 36px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: 650 19px/1.35 var(--font-ui);
-  outline: none;
-  box-shadow: none;
-}
-
-.pm-task-sheet.is-task-detail textarea.pm-sheet-notes-input {
-  width: 100%;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: 14px/1.55 var(--font-ui);
-  resize: none;
-  outline: none;
-  box-shadow: none;
-}
-
-.pm-sheet-subtasks-inline {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--hairline);
-}
-
-.pm-sheet-subtask-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pm-sheet-subtask-icon {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: var(--text-tertiary);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  flex-shrink: 0;
-}
-
-.pm-task-sheet.is-task-detail .pm-sheet-subtask-row input {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  padding: 4px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: 14px/1.4 var(--font-ui);
-  outline: none;
-  box-shadow: none;
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-subtask-add-btn {
-  min-height: 30px;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--selected);
-  color: var(--primary-text);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pm-sheet-action-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--hairline);
-}
-
-.pm-sheet-action-left,
-.pm-sheet-action-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-circle-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  min-height: 38px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-circle-btn svg {
-  width: 19px;
-  height: 19px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-circle-btn.is-active {
-  background: var(--selected);
-  color: var(--primary-text);
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-circle-btn.is-ai {
-  background: var(--primary-text);
-  color: #ffffff;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary-text) 28%, transparent);
-}
-
-.pm-task-sheet.is-task-detail button.pm-sheet-circle-btn.is-danger {
-  color: var(--danger-text, #b42318);
-}
-
-/* Rich TaskDescription with inline image preview on mobile sheets */
+/* TaskDescription inside MobileTaskSheet */
 .pm-task-sheet.is-task-detail .task-description-field,
 .pm-task-entry .task-description-field {
   position: relative;
@@ -1424,10 +1511,10 @@ button.pm-auto-arrange:disabled {
 .pm-task-entry .task-description {
   position: relative;
   min-height: 44px;
-  max-height: 280px;
+  max-height: 260px;
   overflow-y: auto;
   padding: 2px 38px 2px 0;
-  color: var(--text-secondary);
+  color: var(--m-ink-2);
   font: 14px/1.6 var(--font-ui);
   outline: none;
   word-break: break-word;
@@ -1439,25 +1526,8 @@ button.pm-auto-arrange:disabled {
   position: absolute;
   top: 2px;
   left: 0;
-  color: var(--text-tertiary);
+  color: var(--m-ink-3);
   pointer-events: none;
-}
-
-.pm-task-sheet.is-task-detail .task-description p,
-.pm-task-entry .task-description p {
-  margin: 0 0 6px;
-}
-
-.pm-task-sheet.is-task-detail .task-description img,
-.pm-task-entry .task-description img {
-  display: block;
-  max-width: 100%;
-  max-height: 220px;
-  margin: 6px 0;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  object-fit: contain;
-  background: var(--surface-secondary);
 }
 
 .pm-task-sheet.is-task-detail button.task-description-image,
@@ -1471,27 +1541,24 @@ button.pm-auto-arrange:disabled {
   height: 32px;
   min-height: 32px;
   padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
+  border-radius: 8px;
+  background: var(--m-well);
+  color: var(--m-ink-2);
 }
 
 .pm-task-sheet.is-task-detail button.task-description-image svg,
 .pm-task-entry button.task-description-image svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
-.pm-task-sheet.is-task-detail .task-description-error,
-.pm-task-entry .task-description-error {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--danger-text, #b42318);
+@media (prefers-reduced-motion: reduce) {
+  .pm-app *,
+  .pm-app *::before,
+  .pm-app *::after {
+    transition: none !important;
+  }
 }

@@ -20,7 +20,6 @@ import type {
 } from "@praxis/storage-mobile";
 import { mobileStorage } from "../mobile-storage";
 import "./extras.css";
-import { SearchPanel } from "./SearchPanel";
 import { FocusView } from "./FocusView";
 import { StatisticsView } from "./StatisticsView";
 import { MobileNavIcon } from "./MobileNavIcon";
@@ -37,14 +36,12 @@ export type ExtraSection =
   | "records"
   | "templates"
   | "review"
-  | "search"
   | "trash"
   | "settings"
   | "stats"
   | "focus";
 type Props = {
   section: ExtraSection;
-  searchQuery?: string;
   snapshot: WorkspaceSnapshot;
   refresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
@@ -84,9 +81,7 @@ const fresh = (
   data: Record<string, unknown>,
 ): WorkspaceChange => ({
   id:
-    kind === "habit_check"
-      ? scheduleId("habit_check", String(data.habitId), String(data.date))
-      : kind === "task" && data.recurrenceId
+    kind === "task" && data.recurrenceId
         ? scheduleId(
             "task",
             String(data.recurrenceId),
@@ -103,7 +98,6 @@ const labels: Record<string, string> = {
   task: "任务",
   project: "项目",
   record: "记录",
-  habit: "习惯",
   recurrence: "重复",
   review: "回顾",
   strategy: "策略",
@@ -112,12 +106,10 @@ const labels: Record<string, string> = {
   focus: "专注",
   section: "分区",
   plan: "安排",
-  habit_check: "打卡",
   settings: "设置",
 };
 export function Extras({
   section,
-  searchQuery = "",
   snapshot,
   refresh,
   onBusyChange,
@@ -152,7 +144,6 @@ export function Extras({
     [frequency, setFrequency] = useState("daily"),
     [target, setTarget] = useState(3),
     [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
-  const [tick, setTick] = useState(Date.now());
   useEffect(() => {
     setSelected(null);
     setReviewDraft(null);
@@ -171,7 +162,7 @@ export function Extras({
     setMessage("");
   }, [section]);
   const dirty =
-    ["records", "templates", "review", "repeat", "focus"].includes(
+    ["records", "templates", "review", "repeat"].includes(
       section,
     ) && !!(name || body || selected);
   useEffect(() => {
@@ -180,10 +171,6 @@ export function Extras({
   useEffect(() => {
     setRulePreview(null);
   }, [frequency, target, weekdays, effectiveDate]);
-  useEffect(() => {
-    const timer = setInterval(() => setTick(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
   async function run(changes: WorkspaceChange[], done?: () => void) {
     if (!pending) pendingDone.current = done;
     const cmd = pending ?? {
@@ -369,35 +356,18 @@ export function Extras({
     content = (
       <FocusView
         entities={live}
-        now={tick}
-        today={day()}
-        timeZone={timeZone}
-        name={name}
-        onName={setName}
-        onStart={(title, taskId) =>
-          void run(
-            [
-              fresh("focus", {
-                title,
-                taskId,
-                startedAt: iso(),
-                endedAt: null,
-                targetSeconds: 1500,
-              }),
-            ],
-            reset,
-          )
-        }
-        onFinish={(session, elapsed) =>
+        onMinimize={() => onNavigate?.("tasks")}
+        onCompleteTask={(targetTaskId) => {
+          const found = live.find((item) => item.id === targetTaskId);
+          if (!found) return;
           void run([
-            change(session, {
-              ...session.data,
-              endedAt: iso(),
-              durationSeconds: elapsed,
+            change(found, {
+              ...found.data,
+              status: "completed",
+              completedAt: iso(),
             }),
-          ])
-        }
-        onDelete={(session) => void run([change(session, session.data, true)])}
+          ]);
+        }}
       />
     );
   } else if (
@@ -443,13 +413,21 @@ export function Extras({
                 <summary>
                   {title(e)} <small>{labels[e.kind]}</small>
                 </summary>
-                <p className="mx-muted">
-                  {e.data.projectId
-                    ? `关联项目：${live.find((p) => p.id === e.data.projectId)?.data.title || "原项目已移除"}`
-                    : ""}
-                  {e.data.taskId
-                    ? ` · 关联任务：${live.find((t) => t.id === e.data.taskId)?.data.title || "原任务已移除"}`
-                    : ""}
+                <p className="mx-muted mx-inline-meta">
+                  {e.data.projectId ? (
+                    <span>
+                      关联项目：
+                      {str(live.find((p) => p.id === e.data.projectId)?.data.title) ||
+                        "原项目已移除"}
+                    </span>
+                  ) : null}
+                  {e.data.taskId ? (
+                    <span>
+                      关联任务：
+                      {str(live.find((t) => t.id === e.data.taskId)?.data.title) ||
+                        "原任务已移除"}
+                    </span>
+                  ) : null}
                 </p>
                 <p className="mx-body">{str(e.data.body)}</p>
                 <div className="mx-actions">
@@ -669,18 +647,21 @@ export function Extras({
                   setEffectiveDate(addDay(day(), 1));
                   setRulePreview(null);
                 })}
-                <p>
-                  {rule.frequency === "daily"
-                    ? "每天"
-                    : rule.frequency === "weekly"
-                      ? `每周 ${rule.target} 次`
-                      : rule.frequency === "interval"
-                        ? `每隔 ${rule.interval} 天`
-                        : "指定星期"}{" "}
-                  ·{" "}
-                  {ruleAt(e, date).paused || !ruleAt(e, date).active
-                    ? "已暂停"
-                    : "启用中"}
+                <p className="mx-inline-meta">
+                  <span>
+                    {rule.frequency === "daily"
+                      ? "每天"
+                      : rule.frequency === "weekly"
+                        ? `每周 ${rule.target} 次`
+                        : rule.frequency === "interval"
+                          ? `每隔 ${rule.interval} 天`
+                          : "指定星期"}
+                  </span>
+                  <span>
+                    {ruleAt(e, date).paused || !ruleAt(e, date).active
+                      ? "已暂停"
+                      : "启用中"}
+                  </span>
                 </p>
                   <div className="mx-actions">
                     {button("补齐至未来 30 天", () => {
@@ -742,15 +723,6 @@ export function Extras({
           })}
       </>
     );
-  } else if (section === "search") {
-    content = (
-      <SearchPanel
-        key={searchQuery}
-        initialQuery={searchQuery}
-        entities={visibleEntities}
-        today={day()}
-      />
-    );
   } else if (section === "trash") {
     content = (
       <>
@@ -796,7 +768,6 @@ export function Extras({
               records: "记录",
               templates: "策略与决策",
               review: "每周回顾",
-              search: "搜索与筛选",
               trash: "回收站",
               settings: "设置",
               stats: "进度统计",

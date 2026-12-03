@@ -1,6 +1,7 @@
 import { dayPeriods, type DayPeriod } from "@praxis/application";
 import { feedbackMessage } from "../feedback-message";
 import { TaskDescription } from "../TaskDescription";
+import { MobileNavIcon } from "./MobileNavIcon";
 import { useEffect, type RefObject } from "react";
 import "./quick-task-entry.css";
 
@@ -56,6 +57,7 @@ export function QuickTaskEntry({
       ? data.dayPeriod
       : "morning";
   const currentPriority = Number(data.priority ?? 0);
+  const hasProject = Boolean(data.projectId);
 
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -107,7 +109,7 @@ export function QuickTaskEntry({
                 </button>
               ))
             ) : (
-              <span className="pm-entry-chip is-static">待办</span>
+              <span className="pm-entry-chip is-static">不排期</span>
             )}
           </div>
           <div className="pm-entry-header-right">
@@ -125,16 +127,7 @@ export function QuickTaskEntry({
               disabled={locked}
               onClick={onClose}
             >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="m7 7 10 10M17 7 7 17" />
-              </svg>
+              <MobileNavIcon name="close" size={16} />
             </button>
           </div>
         </header>
@@ -184,7 +177,7 @@ export function QuickTaskEntry({
               明天
             </button>
             <label className={customDate ? "is-selected" : ""}>
-              <span>{customDate ? `${shortDate(date)} ▾` : "选日期 ▾"}</span>
+              <span>{customDate ? shortDate(date) : "选日期"}</span>
               <input
                 type="date"
                 aria-label="选择安排日期"
@@ -201,10 +194,26 @@ export function QuickTaskEntry({
                 aria-label="清除日期"
                 onClick={() => onChange("executionDate", null)}
               >
-                ×
+                <MobileNavIcon name="close" size={14} />
               </button>
             )}
           </div>
+
+          <label className="pm-sheet-join-today">
+            <input
+              type="checkbox"
+              checked={date === today}
+              disabled={locked}
+              onChange={(event) =>
+                onChange("executionDate", event.target.checked ? today : null)
+              }
+            />
+            <span>
+              {hasProject
+                ? "同时加入今日安排（默认不排期）"
+                : "同时加入今日安排"}
+            </span>
+          </label>
 
           <div className="pm-entry-priority-row">
             <span className="pm-entry-row-label">
@@ -241,7 +250,8 @@ export function QuickTaskEntry({
               className="pm-entry-tool-pill"
               onClick={onMore}
             >
-              更多选项 ›
+              <span>更多选项</span>
+              <MobileNavIcon name="chevronRight" size={14} />
             </button>
             {context && <span className="pm-entry-context">{context}</span>}
           </footer>

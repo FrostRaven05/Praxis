@@ -54,7 +54,7 @@ function statusLabel(state: PomodoroState, finished: PomodoroMode | null) {
 function barLabel(state: PomodoroState) {
   if (state.phase.kind === "running") return "暂停";
   if (state.phase.kind === "paused") return "继续";
-  if (state.mode === "focus") return "番茄专注";
+  if (state.mode === "focus") return "开始专注";
   if (state.mode === "short") return "开始小憩";
   if (state.mode === "long") return "开始长休";
   return "开始计时";
@@ -135,11 +135,16 @@ export function PomodoroDock({
       /* 隐私模式写不进本地记录时，这一轮仍可继续计时。 */
     }
   }, [state]);
+
   useEffect(() => {
     const sync = (event: Event) => {
       const detail = (event as CustomEvent<PomodoroState>).detail;
       if (!detail) return;
       if (!detail.enabled) stopPomodoroAmbience();
+      if (detail.phase.kind === "running") {
+        setFinished(null);
+        setExpanded(false);
+      }
       setState(detail);
     };
     window.addEventListener(pomodoroChanged, sync);
@@ -147,17 +152,19 @@ export function PomodoroDock({
   }, []);
 
   useEffect(() => {
-    if (!expanded && !soundsOpen) return;
+    if (!expanded && !soundsOpen && !settingsOpen) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!dock.current?.contains(event.target as Node)) {
         setExpanded(false);
         setSoundsOpen(false);
+        setSettingsOpen(false);
       }
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setExpanded(false);
       setSoundsOpen(false);
+      setSettingsOpen(false);
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKey);
@@ -165,7 +172,7 @@ export function PomodoroDock({
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [expanded, soundsOpen]);
+  }, [expanded, soundsOpen, settingsOpen]);
 
   const remaining = pomodoroRemainingMs(state, now);
   const clock = formatPomodoroClock(remaining);
@@ -180,6 +187,7 @@ export function PomodoroDock({
     setNow(nextNow);
     setFinished(null);
     setAnnounce("");
+    setExpanded(false);
     if (running) commit(pausePomodoro(state, nextNow));
     else commit(startPomodoro(state, nextNow));
   }
@@ -252,10 +260,7 @@ export function PomodoroDock({
               setSettingsOpen((open) => !open);
             }}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" />
-              <path d="M12 8v4l2.5 1.5" />
-            </svg>
+            <ClockIcon />
             <span>{pomodoroModeLabels[activeMode]}</span>
           </button>
         </header>
@@ -296,7 +301,7 @@ export function PomodoroDock({
                 >
                   −
                 </button>
-                <b>{state.durations[activeMode]} 分钟</b>
+                <b className="num">{state.durations[activeMode]} 分钟</b>
                 <button
                   type="button"
                   aria-label={`${pomodoroModeLabels[activeMode]}增加五分钟`}
@@ -344,7 +349,7 @@ export function PomodoroDock({
                 strokeDashoffset={dashOffset}
               />
             </svg>
-            <p className="pomodoro-overlay-clock" role="timer">
+            <p className="pomodoro-overlay-clock num" role="timer">
               {clock}
             </p>
           </div>
@@ -384,7 +389,8 @@ export function PomodoroDock({
                       onCompleteTask(taskId);
                     }}
                   >
-                    ✓ 完成任务
+                    <CheckIcon />
+                    <span>完成任务</span>
                   </button>
                 )}
               </div>
@@ -394,12 +400,7 @@ export function PomodoroDock({
 
         <footer className="pomodoro-overlay-footer">
           <div className="pomodoro-noise-wrap">
-            {soundsOpen && (
-              <SoundMenu
-                sound={sound}
-                onChoose={chooseSound}
-              />
-            )}
+            {soundsOpen && <SoundMenu sound={sound} onChoose={chooseSound} />}
             <button
               type="button"
               className="pomodoro-overlay-noise"
@@ -411,7 +412,7 @@ export function PomodoroDock({
               }}
             >
               <SpeakerIcon />
-              {sound ? pomodoroAmbienceLabels[sound] : "环境音"}
+              <span>{sound ? pomodoroAmbienceLabels[sound] : "环境音"}</span>
             </button>
           </div>
         </footer>
@@ -431,7 +432,7 @@ export function PomodoroDock({
           个番茄。{announce}
         </p>
         <section className="pomodoro-page-card" aria-label="番茄钟">
-          <p className="pomodoro-clock" role="timer">
+          <p className="pomodoro-clock num" role="timer">
             {clock}
           </p>
           <p className="pomodoro-page-status">{statusLabel(state, finished)}</p>
@@ -440,7 +441,7 @@ export function PomodoroDock({
               {state.task.title}
             </p>
           )}
-          <p className="pomodoro-page-count">
+          <p className="pomodoro-page-count num">
             今天已完成 {state.completedCount} 个番茄
           </p>
           <div className="pomodoro-modes" role="group" aria-label="番茄钟模式">
@@ -480,7 +481,7 @@ export function PomodoroDock({
                   >
                     −
                   </button>
-                  <b>{state.durations[mode]} 分钟</b>
+                  <b className="num">{state.durations[mode]} 分钟</b>
                   <button
                     type="button"
                     aria-label={`${pomodoroModeLabels[mode]}增加五分钟`}
@@ -515,16 +516,11 @@ export function PomodoroDock({
             )}
             <button type="button" className="pomodoro-go" onClick={begin}>
               {running ? <PauseIcon /> : <PlayIcon />}
-              {barLabel(state)}
+              <span>{barLabel(state)}</span>
             </button>
           </div>
           <div className="pomodoro-noise-wrap">
-            {soundsOpen && (
-              <SoundMenu
-                sound={sound}
-                onChoose={chooseSound}
-              />
-            )}
+            {soundsOpen && <SoundMenu sound={sound} onChoose={chooseSound} />}
             <button
               type="button"
               className="pomodoro-noise"
@@ -533,7 +529,7 @@ export function PomodoroDock({
               onClick={() => setSoundsOpen((open) => !open)}
             >
               <SpeakerIcon />
-              {sound ? pomodoroAmbienceLabels[sound] : "环境音"}
+              <span>{sound ? pomodoroAmbienceLabels[sound] : "环境音"}</span>
             </button>
           </div>
         </section>
@@ -543,7 +539,7 @@ export function PomodoroDock({
 
   return (
     <div
-      className="pomodoro-dock"
+      className={`pomodoro-dock pomo-island${locked ? " running is-running" : " is-idle"}`}
       ref={dock}
       onPointerDown={() => warmPomodoroAudio()}
     >
@@ -551,7 +547,7 @@ export function PomodoroDock({
         {statusLabel(state, finished)}，今日完成 {state.completedCount} 个番茄。
         {announce}
       </p>
-      {expanded && (
+      {expanded && !locked && (
         <div className="pomodoro-mode-panel">
           <div className="pomodoro-modes" role="group" aria-label="番茄钟模式">
             {pomodoroModes.map((mode) => (
@@ -560,7 +556,6 @@ export function PomodoroDock({
                 type="button"
                 className={mode === activeMode ? "is-selected" : undefined}
                 aria-pressed={mode === activeMode}
-                disabled={locked}
                 onClick={() => {
                   setFinished(null);
                   commit(selectPomodoroMode(state, mode));
@@ -570,110 +565,150 @@ export function PomodoroDock({
               </button>
             ))}
           </div>
-          {!locked && (
-            <div className="pomodoro-settings">
-              {pomodoroModes.map((mode) => (
-                <div key={mode}>
-                  <span>{pomodoroModeLabels[mode]}</span>
-                  <button
-                    type="button"
-                    aria-label={`${pomodoroModeLabels[mode]}减少五分钟`}
-                    onClick={() =>
-                      commit(
-                        setPomodoroDuration(
-                          state,
-                          mode,
-                          state.durations[mode] - 5,
-                        ),
-                      )
-                    }
-                  >
-                    −
-                  </button>
-                  <b>{state.durations[mode]} 分钟</b>
-                  <button
-                    type="button"
-                    aria-label={`${pomodoroModeLabels[mode]}增加五分钟`}
-                    onClick={() =>
-                      commit(
-                        setPomodoroDuration(
-                          state,
-                          mode,
-                          state.durations[mode] + 5,
-                        ),
-                      )
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-              ))}
+          <div className="pomodoro-settings">
+            {pomodoroModes.map((mode) => (
+              <div key={mode}>
+                <span>{pomodoroModeLabels[mode]}</span>
+                <button
+                  type="button"
+                  aria-label={`${pomodoroModeLabels[mode]}减少五分钟`}
+                  onClick={() =>
+                    commit(
+                      setPomodoroDuration(
+                        state,
+                        mode,
+                        state.durations[mode] - 5,
+                      ),
+                    )
+                  }
+                >
+                  −
+                </button>
+                <b className="num">{state.durations[mode]} 分钟</b>
+                <button
+                  type="button"
+                  aria-label={`${pomodoroModeLabels[mode]}增加五分钟`}
+                  onClick={() =>
+                    commit(
+                      setPomodoroDuration(
+                        state,
+                        mode,
+                        state.durations[mode] + 5,
+                      ),
+                    )
+                  }
+                >
+                  +
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="pomodoro-mode-panel-foot">
+            <div className="pomodoro-noise-wrap">
+              {soundsOpen && <SoundMenu sound={sound} onChoose={chooseSound} />}
+              <button
+                type="button"
+                className="pomodoro-noise pomo-chip"
+                aria-pressed={sound !== null}
+                aria-expanded={soundsOpen}
+                onClick={() => setSoundsOpen((open) => !open)}
+              >
+                <SpeakerIcon />
+                <span>{sound ? pomodoroAmbienceLabels[sound] : "环境音"}</span>
+              </button>
             </div>
-          )}
+            <span className="pomo-today-count num">
+              今日 {state.completedCount} 番茄
+            </span>
+          </div>
         </div>
       )}
       <section className="pomodoro-bar" aria-label="番茄钟">
-        <button
-          type="button"
-          className="pomodoro-gear"
-          aria-label="番茄钟设置"
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded((open) => !open);
-            setSoundsOpen(false);
-          }}
-        >
-          <GearIcon />
-        </button>
-        <div className="pomodoro-center">
-          <p className="pomodoro-clock" role="timer">
-            {clock}
-          </p>
-          {state.task && (
-            <p className="pomodoro-task" title={state.task.title}>
-              {state.task.title}
-            </p>
-          )}
-          <div className="pomodoro-noise-wrap">
-            {soundsOpen && (
-              <SoundMenu
-                sound={sound}
-                onChoose={chooseSound}
-              />
-            )}
+        {!locked ? (
+          <>
             <button
               type="button"
-              className="pomodoro-noise"
-              aria-pressed={sound !== null}
-              aria-expanded={soundsOpen}
+              className="pomo-clock-btn"
+              aria-label="番茄钟设置"
+              aria-expanded={expanded}
+              title="切换模式或调整时长"
               onClick={() => {
-                setSoundsOpen((open) => !open);
-                setExpanded(false);
+                setExpanded((open) => !open);
+                setSoundsOpen(false);
               }}
             >
-              <SpeakerIcon />
-              {sound ? pomodoroAmbienceLabels[sound] : "环境音"}
+              <ClockIcon />
             </button>
-          </div>
-        </div>
-        <div className="pomodoro-actions">
-          {locked && (
+            <p className="pomodoro-clock pomo-clock num" role="timer">
+              {clock}
+            </p>
             <button
               type="button"
-              className="pomodoro-end"
+              className="pomodoro-go pomo-play-btn"
+              aria-label={barLabel(state)}
+              title={
+                state.task
+                  ? `专注：${state.task.title}`
+                  : barLabel(state)
+              }
+              onClick={begin}
+            >
+              <PlayIcon />
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="pomo-clock-icon" aria-hidden="true">
+              <ClockIcon />
+            </span>
+            <p className="pomodoro-clock pomo-clock num" role="timer">
+              {clock}
+            </p>
+            <span
+              className="pomodoro-task pomo-task-name"
+              title={state.task?.title || pomodoroModeLabels[activeMode]}
+            >
+              {state.task?.title || pomodoroModeLabels[activeMode]}
+            </span>
+            <div className="pomodoro-noise-wrap">
+              {soundsOpen && <SoundMenu sound={sound} onChoose={chooseSound} />}
+              <button
+                type="button"
+                className="pomodoro-noise pomo-chip"
+                aria-pressed={sound !== null}
+                aria-expanded={soundsOpen}
+                onClick={() => {
+                  setSoundsOpen((open) => !open);
+                  setExpanded(false);
+                }}
+              >
+                <SpeakerIcon />
+                <span>{sound ? pomodoroAmbienceLabels[sound] : "环境音"}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="pomodoro-go pomo-toggle-pill"
+              onClick={begin}
+            >
+              {running ? <PauseIcon /> : <PlayIcon />}
+              <span>{running ? "暂停" : "继续"}</span>
+            </button>
+            <button
+              type="button"
+              className="pomodoro-end pomo-chip"
               onClick={() => {
+                const taskId = state.task?.id;
                 setFinished(null);
                 commit(stopPomodoro(state));
+                if (taskId && onCompleteTask) onCompleteTask(taskId);
               }}
             >
-              结束
+              <CheckIcon />
+              <span>{state.task && onCompleteTask ? "完成" : "结束"}</span>
             </button>
-          )}
-          <button type="button" className="pomodoro-go" onClick={begin}>
-            {running ? <PauseIcon /> : <PlayIcon />}
-            {barLabel(state)}
-          </button>
-        </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -681,33 +716,70 @@ export function PomodoroDock({
 
 function PlayIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M8 5.5v13l11-6.5z" />
+    <svg className="svg-icon pomo-fill-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
     </svg>
   );
 }
 
 function PauseIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z" />
+    <svg className="svg-icon pomo-fill-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
+      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none" />
     </svg>
   );
 }
 
-function GearIcon() {
+function ClockIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+    <svg
+      className="svg-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg
+      className="svg-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <polyline points="5 12 10 17 19 7" />
     </svg>
   );
 }
 
 function SpeakerIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4 10h3l4-3v10l-4-3H4zM16 9a4 4 0 0 1 0 6" />
+    <svg
+      className="svg-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M11 5 6 9H2v6h4l5 4V5z" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
     </svg>
   );
 }
@@ -730,11 +802,11 @@ function SoundMenu({
           onClick={() => onChoose(item)}
         >
           <AmbienceIcon kind={item} />
-          {pomodoroAmbienceLabels[item]}
+          <span>{pomodoroAmbienceLabels[item]}</span>
         </button>
       ))}
       <button type="button" role="menuitem" onClick={() => onChoose(null)}>
-        关闭
+        关闭环境音
       </button>
     </div>
   );
@@ -742,7 +814,16 @@ function SoundMenu({
 
 function AmbienceIcon({ kind }: { kind: PomodoroAmbience }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg
+      className="svg-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       {kind === "rain" && (
         <>
           <path d="M7 14.5a4 4 0 0 1-.4-7.6 5 5 0 0 1 9.3-1.1 3.4 3.4 0 0 1 1.6 6.5" />

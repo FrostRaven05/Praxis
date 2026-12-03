@@ -28,12 +28,13 @@ export function AiContextPreview({
   return (
     <details className="ai-context-preview">
       <summary>
-        本次使用资料 · {context.tasks.length} 项任务 ·{" "}
-        {context.recentRecords?.length ?? 0} 条记录
+        <span>本次使用资料</span>
+        <span className="num">{context.tasks.length} 项任务</span>
+        <span className="num">{context.recentRecords?.length ?? 0} 条记录</span>
       </summary>
       <div className="ai-context-content">
-        <p className="ai-context-date">
-          资料日期：{context.date} · {context.timeZone}
+        <p className="ai-context-date num">
+          资料日期：{context.date}（{context.timeZone}）
         </p>
         <strong>{context.project.name}</strong>
         {context.project.outcome && <p>项目成果：{context.project.outcome}</p>}
@@ -46,7 +47,7 @@ export function AiContextPreview({
           <h3>项目恢复卡</h3>
           {recovery ? (
             <>
-              <small>
+              <small className="num">
                 更新于 {new Date(recovery.updatedAt).toLocaleString()}
               </small>
               {recoveryRows.length ? (
@@ -76,21 +77,23 @@ export function AiContextPreview({
             context.recentRecords.map((record) => (
               <article className="ai-context-record" key={record.id}>
                 <strong>{record.title || "未命名记录"}</strong>
-                <small>
-                  {(
-                    {
-                      progress: "推进",
-                      decision: "决定",
-                      evidence: "依据",
-                      note: "笔记",
-                      review: "回顾",
-                      idea: "想法",
-                      question: "问题",
-                      strategy: "策略",
-                    } as Record<string, string>
-                  )[record.recordType] ?? "记录"}{" "}
-                  · {new Date(record.updatedAt).toLocaleString()}
-                  {record.truncated ? " · 摘录" : ""}
+                <small className="num">
+                  <span>
+                    {(
+                      {
+                        progress: "推进",
+                        decision: "决定",
+                        evidence: "依据",
+                        note: "笔记",
+                        review: "回顾",
+                        idea: "想法",
+                        question: "问题",
+                        strategy: "策略",
+                      } as Record<string, string>
+                    )[record.recordType] ?? "记录"}
+                  </span>
+                  <span>{new Date(record.updatedAt).toLocaleString()}</span>
+                  {record.truncated && <span>摘录</span>}
                 </small>
                 <p>{record.bodyExcerpt || "记录正文为空。"}</p>
               </article>
@@ -100,30 +103,36 @@ export function AiContextPreview({
           )}
         </section>
         <details className="ai-context-tasks">
-          <summary>项目任务 · {context.tasks.length} 项</summary>
+          <summary>
+            <span>项目任务</span>
+            <span className="num">{context.tasks.length} 项</span>
+          </summary>
           <ul>
             {context.tasks.map((task) => (
               <li key={task.id}>
                 <strong>{task.title}</strong>
-                <small>
-                  状态：
-                  {(
-                    {
-                      todo: "待办",
-                      in_progress: "进行中",
-                      blocked: "阻塞",
-                      waiting: "等待",
-                      completed: "已完成",
-                      cancelled: "已取消",
-                    } as Record<string, string>
-                  )[task.status] ?? task.status}{" "}
-                  ·{" "}
-                  {task.estimatedMinutes == null
-                    ? "未估时"
-                    : task.estimatedMinutes + " 分钟"}
-                  {task.plannedStart ? " · 计划开始 " + task.plannedStart : ""}
-                  {task.plannedEnd ? " · 计划结束 " + task.plannedEnd : ""}
-                  {task.executionDate ? " · 执行日 " + task.executionDate : ""}
+                <small className="num">
+                  <span>
+                    状态：
+                    {(
+                      {
+                        todo: "待办",
+                        in_progress: "进行中",
+                        blocked: "阻塞",
+                        waiting: "等待",
+                        completed: "已完成",
+                        cancelled: "已取消",
+                      } as Record<string, string>
+                    )[task.status] ?? task.status}
+                  </span>
+                  <span>
+                    {task.estimatedMinutes == null
+                      ? "未估时"
+                      : `${task.estimatedMinutes} 分钟`}
+                  </span>
+                  {task.plannedStart && <span>计划开始 {task.plannedStart}</span>}
+                  {task.plannedEnd && <span>计划结束 {task.plannedEnd}</span>}
+                  {task.executionDate && <span>执行日 {task.executionDate}</span>}
                 </small>
                 {task.completionCriteria && (
                   <p>完成标准：{task.completionCriteria}</p>

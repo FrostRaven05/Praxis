@@ -450,9 +450,9 @@ a:focus-visible {
   bottom: 0;
   width: 300px;
   padding: 28px;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
-  box-shadow: -8px 0 35px var(--shadow-color);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--rule);
+  box-shadow: none;
   overflow: auto;
 }
 .detail-heading {
@@ -983,7 +983,9 @@ button:disabled {
   height: 12px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   pointer-events: none;
 }
 .window-controls button:hover {
@@ -1028,11 +1030,11 @@ button:disabled {
   max-height: calc(100dvh - 80px);
   margin: auto;
   padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 24px 90px var(--shadow-color);
+  border: 0;
+  border-radius: var(--radius-dialog, 16px);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
   overflow: auto;
 }
 .task-details-dialog::backdrop {

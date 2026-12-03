@@ -1,5 +1,6 @@
 import { feedbackMessage } from "./feedback-message";
 import { AiContextPreview } from "./AiContextPreview";
+import { TaskPanelIcon } from "./TaskPanelIcon";
 import { useEffect, useRef, useState } from "react";
 import type {
   AiApplyReceipt,
@@ -38,6 +39,7 @@ const rejectionMessages: Record<string, string> = {
   AI_OPERATION_CHANGED:
     "本次保存内容与恢复记录不一致，已停止写入。请重新打开面板核对。",
 };
+
 export function AiPlannerPanel({
   launch,
   onClose,
@@ -47,7 +49,7 @@ export function AiPlannerPanel({
   onClose: () => void;
   onApplied?: (receipt: AiApplyReceipt, input: string) => void | Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
   const mounted = useRef(false);
   const scopeKey = useRef<string | null>(null);
   const initialLaunch = useRef(launch);
@@ -69,6 +71,9 @@ export function AiPlannerPanel({
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const generation = useRef(0);
   const actionBusy = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const persist = (next: AiPlannerDraft) => {
     if (!scopeKey.current) return false;
     try {
@@ -182,12 +187,24 @@ export function AiPlannerPanel({
   }
   useEffect(() => {
     mounted.current = true;
-    const element = dialog.current;
     const previousFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    element?.showModal();
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        document.querySelector(
+          ".date-picker-popover,.task-action-popover,dialog[open]",
+        )
+      )
+        return;
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    window.addEventListener("keydown", onKey);
     async function initialize() {
       try {
         const account = await accountStorage.status();
@@ -233,10 +250,17 @@ export function AiPlannerPanel({
     return () => {
       mounted.current = false;
       stopPolling();
-      element?.close();
-      previousFocus?.focus();
+      window.removeEventListener("keydown", onKey);
+      if (
+        previousFocus &&
+        previousFocus.isConnected &&
+        panelRef.current?.contains(document.activeElement)
+      ) {
+        previousFocus.focus();
+      }
     };
   }, []);
+
   async function generate() {
     if (
       actionBusy.current ||
@@ -478,34 +502,38 @@ export function AiPlannerPanel({
     setStaleDetected(false);
   }
   return (
-    <dialog
-      ref={dialog}
-      className="ai-planner-dialog"
+    <aside
+      ref={panelRef}
+      role="dialog"
+      aria-modal="false"
       aria-label="AI 规划助手"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
+      className="ai-planner-panel right-pane ai-planner-dialog"
     >
       <div className="ai-planner-shell">
         <header className="ai-planner-header">
-          <div>
-            <span className="ai-planner-eyebrow">把下一步变清晰</span>
-            <h2>
-              {launch.mode === "clarify"
-                ? "整理想法"
-                : launch.mode === "resume"
-                  ? "继续推进"
-                  : "拆成步骤"}
-            </h2>
+          <div className="ai-planner-title-group">
+            <span className="ai-planner-mark" aria-hidden="true">
+              <TaskPanelIcon name="spark" />
+            </span>
+            <div>
+              <h2>
+                {launch.mode === "clarify"
+                  ? "整理想法"
+                  : launch.mode === "resume"
+                    ? "继续推进"
+                    : "拆成步骤"}
+              </h2>
+              <span className="ai-planner-eyebrow">把下一步变清晰</span>
+            </div>
           </div>
           <button
             type="button"
             className="ai-planner-close"
             aria-label="关闭规划助手"
+            title="关闭规划助手"
             onClick={onClose}
           >
-            ×
+            <TaskPanelIcon name="close" />
           </button>
         </header>
         <div className="ai-planner-body">
@@ -550,121 +578,123 @@ export function AiPlannerPanel({
               当前账号服务尚未启用 AI 规划。输入会保留，你仍可继续手动管理任务。
             </p>
           )}
-          <div className="ai-planner-inputs">
-            <label>
-              {source
-                ? "原文"
-                : launch.context.project
-                  ? "这次希望推进什么"
-                  : "想法或想实现的目标"}
-              <textarea
-                autoFocus
-                rows={4}
-                maxLength={8000}
-                value={draft.input}
-                readOnly={!!source}
-                disabled={!loaded || locked}
-                placeholder=""
-                onChange={(event) =>
-                  update((current) => ({
-                    ...current,
-                    input: event.target.value,
-                  }))
-                }
-              />
-            </label>
-            <label>
-              补充条件 <span className="ai-planner-optional">可选</span>
-              <textarea
-                rows={2}
-                maxLength={2000}
-                value={draft.constraints}
-                disabled={!loaded || locked}
-                placeholder=""
-                onChange={(event) =>
-                  update((current) => ({
-                    ...current,
-                    constraints: event.target.value,
-                  }))
-                }
-              />
-            </label>
-            <label className="ai-planner-time-budget">
-              本次可用时间（分钟，可选）
-              <input
-                type="number"
-                aria-label="本次可用时间"
-                min={1}
-                max={1440}
-                value={draft.availableMinutes ?? ""}
-                disabled={!loaded || locked}
-                placeholder=""
-                onChange={(event) =>
-                  update((current) => ({
-                    ...current,
-                    availableMinutes:
-                      event.target.value === ""
-                        ? null
-                        : Number(event.target.value),
-                  }))
-                }
-              />
-              <small>
-                只按你填写的时间筛选；有时间限制时，不推荐估时未知的已有任务。修改后需重新生成。
-              </small>
-            </label>
-          </div>
-          {proposal?.question && (
-            <div className="ai-planner-question">
-              <strong>还需要确认一件事</strong>
-              <p>{proposal.question}</p>
-              <small>在“补充条件”中回答，再生成建议。</small>
+          <div className="ai-well ai-planner-well">
+            <div className="ai-planner-inputs">
+              <label>
+                {source
+                  ? "原文"
+                  : launch.context.project
+                    ? "这次希望推进什么"
+                    : "想法或想实现的目标"}
+                <textarea
+                  autoFocus
+                  rows={3}
+                  maxLength={8000}
+                  value={draft.input}
+                  readOnly={!!source}
+                  disabled={!loaded || locked}
+                  placeholder=""
+                  onChange={(event) =>
+                    update((current) => ({
+                      ...current,
+                      input: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label>
+                补充条件 <span className="ai-planner-optional">可选</span>
+                <textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={draft.constraints}
+                  disabled={!loaded || locked}
+                  placeholder=""
+                  onChange={(event) =>
+                    update((current) => ({
+                      ...current,
+                      constraints: event.target.value,
+                    }))
+                  }
+                />
+              </label>
+              <label className="ai-planner-time-budget">
+                本次可用时间（分钟，可选）
+                <input
+                  type="number"
+                  aria-label="本次可用时间"
+                  min={1}
+                  max={1440}
+                  value={draft.availableMinutes ?? ""}
+                  disabled={!loaded || locked}
+                  placeholder=""
+                  onChange={(event) =>
+                    update((current) => ({
+                      ...current,
+                      availableMinutes:
+                        event.target.value === ""
+                          ? null
+                          : Number(event.target.value),
+                    }))
+                  }
+                />
+                <small>
+                  只按你填写的时间筛选；有时间限制时，不推荐估时未知的已有任务。修改后需重新生成。
+                </small>
+              </label>
             </div>
-          )}
-          <div className="ai-planner-generation">
-            {generationUnconfirmed ? (
-              <>
-                <span role="status">
-                  {working ? "正在生成或查询结果…" : "上次生成结果尚未确认"}
-                </span>
-                {!working && (
-                  <button type="button" onClick={() => void queryRun()}>
-                    查询上次生成
+            {proposal?.question && (
+              <div className="ai-planner-question">
+                <strong>还需要确认一件事</strong>
+                <p>{proposal.question}</p>
+                <small>在“补充条件”中回答，再生成建议。</small>
+              </div>
+            )}
+            <div className="ai-planner-generation">
+              {generationUnconfirmed ? (
+                <>
+                  <span role="status">
+                    {working ? "正在生成或查询结果…" : "上次生成结果尚未确认"}
+                  </span>
+                  {!working && (
+                    <button type="button" onClick={() => void queryRun()}>
+                      查询上次生成
+                    </button>
+                  )}
+                  {!working && (
+                    <button type="button" onClick={() => void generate()}>
+                      重试同一请求
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={actionBusy.current}
+                    onClick={() => void cancel()}
+                  >
+                    停止生成
                   </button>
-                )}
-                {!working && (
-                  <button type="button" onClick={() => void generate()}>
-                    重试同一请求
-                  </button>
-                )}
+                </>
+              ) : (
                 <button
                   type="button"
-                  disabled={actionBusy.current}
-                  onClick={() => void cancel()}
+                  className="ai-planner-primary"
+                  disabled={
+                    !loaded ||
+                    !signedIn ||
+                    working ||
+                    !!draft.pendingApply ||
+                    appliedAlready ||
+                    staleDetected ||
+                    service?.enabled === false ||
+                    !draft.input.trim()
+                  }
+                  onClick={() => void generate()}
                 >
-                  停止生成
+                  {proposal ? "根据当前条件重新生成" : "生成建议"}
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="ai-planner-primary"
-                disabled={
-                  !loaded ||
-                  !signedIn ||
-                  working ||
-                  !!draft.pendingApply ||
-                  appliedAlready ||
-                  staleDetected ||
-                  service?.enabled === false ||
-                  !draft.input.trim()
-                }
-                onClick={() => void generate()}
-              >
-                {proposal ? "根据当前条件重新生成" : "生成建议"}
-              </button>
-            )}
-            {service?.model && <small>模型：{service.model}</small>}
+              )}
+              {service?.model && <small>模型：{service.model}</small>}
+            </div>
           </div>
           {draft.run?.status === "failed" && (
             <p role="alert" className="ai-planner-warning">
@@ -702,8 +732,10 @@ export function AiPlannerPanel({
                   {proposalSources.map((reference) => (
                     <details key={reference.key}>
                       <summary>
-                        {reference.title}
-                        {reference.truncated ? " · 摘录" : ""}
+                        <span>{reference.title}</span>
+                        {reference.truncated && (
+                          <span className="tag-pill">摘录</span>
+                        )}
                       </summary>
                       <p>{reference.content || "此来源暂无额外说明。"}</p>
                     </details>
@@ -719,7 +751,8 @@ export function AiPlannerPanel({
               {!!proposal.assumptions.length && (
                 <details className="ai-planner-assumptions">
                   <summary>
-                    本次采用的假设 · {proposal.assumptions.length}
+                    <span>本次采用的假设</span>
+                    <span className="num">{proposal.assumptions.length}</span>
                   </summary>
                   <ul>
                     {proposal.assumptions.map((item, index) => (
@@ -800,7 +833,9 @@ export function AiPlannerPanel({
                     {draft.tasks.map((task, index) => (
                       <li
                         key={task.key}
-                        className={task.selected ? "selected" : ""}
+                        className={
+                          task.selected ? "step-draft selected" : "step-draft"
+                        }
                       >
                         <div className="ai-planner-step-heading">
                           <label className="ai-planner-check">
@@ -823,7 +858,7 @@ export function AiPlannerPanel({
                             <strong>步骤 {index + 1}</strong>
                           </label>
                           {task.dependsOn.length > 0 && (
-                            <small>
+                            <small className="tag-pill iris num">
                               前置：
                               {task.dependsOn
                                 .map(
@@ -1035,6 +1070,6 @@ export function AiPlannerPanel({
           </div>
         </footer>
       </div>
-    </dialog>
+    </aside>
   );
 }

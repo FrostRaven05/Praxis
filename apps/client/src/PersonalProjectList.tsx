@@ -5,6 +5,7 @@ import {
   projectStates,
   type WorkSnapshot,
 } from "@praxis/application";
+import { ProjectIcon, projectSwatchColor } from "./ProjectIcon";
 import "./personal-projects.css";
 
 function useProjectRows(work: WorkSnapshot) {
@@ -24,8 +25,14 @@ export function PersonalProjectProgress({
   projectId: string;
 }) {
   const row = useProjectRows(work).find((r) => r.project.id === projectId);
-  return row ? <ProjectProgress row={row} hasTasks={work.tasks.some(t=>t.projectId===projectId)} /> : null;
+  return row ? (
+    <ProjectProgress
+      row={row}
+      hasTasks={work.tasks.some((t) => t.projectId === projectId)}
+    />
+  ) : null;
 }
+
 function ProjectProgress({
   row,
   hasTasks,
@@ -34,32 +41,38 @@ function ProjectProgress({
   hasTasks: boolean;
 }) {
   const p = row.progress;
+  const pct = p?.percentage ?? 0;
   return (
     <div className="personal-project-progress" aria-label="项目任务进度">
       {p ? (
         <>
-          <span>
-            {p.total
-              ? `${p.done} / ${p.total} 已完成 · ${p.percentage}%`
-              : hasTasks ? "暂无计入进度的任务" : "还没有任务"}
-          </span>
           {p.total > 0 && (
-            <progress
-              max={100}
-              value={p.percentage ?? 0}
-              aria-label="完成比例"
-            />
+            <div className="progress-track" aria-label="完成比例">
+              <div className="progress-fill" style={{ width: `${pct}%` }} />
+            </div>
           )}
+          <span className="num">
+            {p.total
+              ? `${p.done}/${p.total} (${pct}%)`
+              : hasTasks
+                ? "暂无计入进度的任务"
+                : "还没有任务"}
+          </span>
           {p.overdue ? (
-            <span className="personal-project-overdue">逾期 {p.overdue}</span>
+            <span className="personal-project-overdue num">
+              逾期 {p.overdue}
+            </span>
           ) : null}
         </>
       ) : (
-        <span role="alert">{feedbackMessage(row.error)}，请打开原项目检查。</span>
+        <span role="alert">
+          {feedbackMessage(row.error)}，请打开原项目检查。
+        </span>
       )}
     </div>
   );
 }
+
 export function PersonalProjectList({
   work,
   disabled,
@@ -82,6 +95,10 @@ export function PersonalProjectList({
       showArchived ||
       !(r.project.archivedAt || r.project.status === "archived"),
   );
+  const activeIds = rows
+    .filter((r) => !(r.project.archivedAt || r.project.status === "archived"))
+    .map((r) => r.project.id);
+
   return (
     <section className="personal-project-list" aria-label="个人项目列表">
       <header>
@@ -93,14 +110,20 @@ export function PersonalProjectList({
           {onAiCreate && (
             <button
               type="button"
-              className="ai-planner-launch"
+              className="btn-iris-soft ai-planner-launch"
               disabled={disabled}
               onClick={onAiCreate}
             >
-              ✦ AI 拆解新建
+              <ProjectIcon name="spark" />
+              <span>AI 拆解新建</span>
             </button>
           )}
-          <button className="primary" disabled={disabled} onClick={onCreate}>
+          <button
+            type="button"
+            className="primary btn-primary"
+            disabled={disabled}
+            onClick={onCreate}
+          >
             新建项目
           </button>
         </div>
@@ -118,41 +141,64 @@ export function PersonalProjectList({
           显示已归档项目
         </label>
       )}
-      {visible.map((row) => (
-        <article
-          className="personal-project-card"
-          key={row.project.id}
-          data-project-id={row.project.id}
-        >
-          <button
-            className="personal-project-open"
-            disabled={disabled}
-            onClick={() => onOpen(row.project.id)}
+      {visible.map((row) => {
+        const isArchived = !!row.project.archivedAt;
+        const statusLabel = isArchived
+          ? "已归档"
+          : row.project.status !== "active"
+            ? (projectStates[row.project.status] ?? row.project.status)
+            : "";
+        return (
+          <article
+            className="personal-project-card"
+            key={row.project.id}
+            data-project-id={row.project.id}
           >
-            <strong>{row.project.name}</strong>
-            <span>
-              {row.project.archivedAt
-                ? "已归档"
-                : (projectStates[row.project.status] ?? row.project.status)}
-            </span>
-          </button>
-          {row.project.outcome && <p>{row.project.outcome}</p>}
-          {row.project.targetDate && (
-            <small>目标日期 {row.project.targetDate}</small>
-          )}
-          <ProjectProgress row={row} hasTasks={work.tasks.some(t=>t.projectId===row.project.id)} />
-          {onEdit && (
-            <div className="personal-project-card-actions">
-              <button
-                disabled={disabled}
-                onClick={() => onEdit(row.project.id)}
-              >
-                编辑基本信息
-              </button>
-            </div>
-          )}
-        </article>
-      ))}
+            <button
+              type="button"
+              className="personal-project-open"
+              disabled={disabled}
+              onClick={() => onOpen(row.project.id)}
+            >
+              <span className="personal-project-title-wrap">
+                <span
+                  className="proj-swatch"
+                  style={{
+                    background: projectSwatchColor(row.project.id, activeIds),
+                  }}
+                  aria-hidden="true"
+                />
+                <strong>{row.project.name}</strong>
+              </span>
+              {statusLabel && (
+                <span className="personal-project-state-note">
+                  {statusLabel}
+                </span>
+              )}
+            </button>
+            {row.project.outcome && <p>{row.project.outcome}</p>}
+            {row.project.targetDate && (
+              <small className="num">目标日期 {row.project.targetDate}</small>
+            )}
+            <ProjectProgress
+              row={row}
+              hasTasks={work.tasks.some((t) => t.projectId === row.project.id)}
+            />
+            {onEdit && (
+              <div className="personal-project-card-actions">
+                <button
+                  type="button"
+                  className="chip-btn"
+                  disabled={disabled}
+                  onClick={() => onEdit(row.project.id)}
+                >
+                  编辑基本信息
+                </button>
+              </div>
+            )}
+          </article>
+        );
+      })}
     </section>
   );
 }

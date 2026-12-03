@@ -259,11 +259,11 @@ export function TrashView({ onChanged }: { onChanged?: () => void }) {
         <article key={e.id}>
           <h3>{e.title}</h3>
           <p>
-            {e.targetType === "project" ? "项目" : "任务"} · {e.taskCount}{" "}
-            个任务 · {e.deletedAt}
+            {e.targetType === "project" ? "项目" : "任务"} {e.taskCount}{" "}
+            个任务 {e.deletedAt}
           </p>
           <p>
-            本机恢复起算：{e.recoveryStartedAt}；恢复截止：{e.expiresAt} ·{" "}
+            本机恢复起算：{e.recoveryStartedAt}；恢复截止：{e.expiresAt}{" "}
             {e.canRestore
               ? "可恢复"
               : "已超过当前恢复窗口，内容和同步删除标记仍保留"}

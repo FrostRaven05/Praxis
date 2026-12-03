@@ -35,12 +35,21 @@
   width: auto;
   height: 28px;
   min-height: 28px;
-  padding: 3px 6px;
+  padding: 4px 8px;
   gap: 4px;
   border: 0;
-  border-radius: 5px;
-  color: var(--text-primary);
-  font-size: 12px;
+  border-radius: var(--radius-ctl, 8px);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.workspace.todoist-workspace
+  .reference-day
+  .date-strip-label
+  .date-picker-trigger:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
 }
 .date-strip-label {
   justify-content: center;
@@ -51,8 +60,8 @@
 .workspace.todoist-workspace
   .date-strip-label
   .date-picker-trigger[aria-expanded="true"] {
-  background: var(--selected);
-  color: var(--primary-text);
+  background: var(--accent-tint);
+  color: var(--accent);
 }
 .workspace.todoist-workspace .task-date-options .date-picker-trigger {
   border: 0;
@@ -62,7 +71,7 @@
   border-radius: 999px;
 }
 .workspace.todoist-workspace .task-date-options .selected .date-picker-trigger {
-  color: var(--on-primary);
+  color: var(--accent);
 }
 .workspace.todoist-workspace
   .task-date-options
@@ -76,25 +85,26 @@
   width: min(288px, calc(100vw - 24px));
   max-height: calc(100dvh - 56px);
   overflow-y: auto;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 4px 20px var(--shadow-color);
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
   font-size: 12px;
 }
 .date-picker-popover button {
   min-height: 30px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-ctl, 8px);
   background: transparent;
   color: inherit;
   font: inherit;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .date-picker-popover button:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background: var(--paper-well);
 }
 .date-picker-popover button:disabled {
   opacity: 0.5;
@@ -176,14 +186,15 @@
   color: var(--text-tertiary);
 }
 .calendar-grid .calendar-today {
-  color: var(--primary-text);
-  border-color: var(--primary);
+  color: var(--accent);
+  border-color: var(--accent-line);
 }
 .calendar-grid .selected,
 .calendar-grid .selected:hover {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
+  background: var(--accent-tint);
+  color: var(--accent);
+  border-color: transparent;
+  font-weight: 700;
 }
 .calendar-time {
   display: flex;

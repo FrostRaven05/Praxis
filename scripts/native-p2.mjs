@@ -208,53 +208,6 @@ try {
   results.push(
     "T19: Future rule preview preserves today's occurrence; workspace time-zone confirmation updates template atomically",
   );
-  await tab("搜索与筛选");
-  await page.getByRole("combobox", { name: /^类型/ }).selectOption("task");
-  await page.getByLabel("搜索文字").fill("回收站中文测试");
-  await tab("搜索 / 应用筛选");
-  await expect(page.locator(".search-views article")).toHaveCount(1);
-  await expect(page.getByLabel("视图名称")).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "关注的工作视图" }),
-  ).toHaveCount(0);
-  results.push(
-    "T16: Offline search supports temporary filters without saved-view controls",
-  );
-  await tab("习惯");
-  await tab("创建习惯");
-  await page.getByLabel("习惯名称").fill("读书中文");
-  await page.getByLabel("触发情境").fill("早餐后");
-  await page.getByLabel("最低版本").fill("一页");
-  await tab("保存习惯");
-  let habit = page
-    .locator(".habit-card")
-    .filter({ has: page.getByRole("heading", { name: "读书中文" }) });
-  await expect(habit).toBeVisible();
-  await habit.getByRole("button", { name: "完成", exact: true }).click();
-  await expect(habit).toContainText("已完成");
-  await habit.getByRole("button", { name: "撤销记录", exact: true }).click();
-  await expect(habit).toContainText("未记录");
-  await habit.getByRole("button", { name: "跳过", exact: true }).click();
-  await expect(habit).toContainText("已跳过");
-  await habit
-    .getByRole("button", { name: "暂停、恢复或变更规则", exact: true })
-    .click();
-  await habit.getByLabel("执行状态").selectOption("true");
-  await habit.getByRole("button", { name: "预览变更", exact: true }).click();
-  await expect(habit).toContainText("暂停，不产生执行要求");
-  await habit
-    .getByRole("button", { name: "确认规则变更", exact: true })
-    .click();
-  await expect(habit).toContainText("生效的规则");
-  results.push(
-    "T21: Habit pause previews next-day effective rule and preserves current-day entry",
-  );
-  await tab("今日");
-  await expect(page.locator(".habit-card")).toContainText("已跳过");
-  const before = await ipc("habit_snapshot", { date: today });
-  results.push(
-    "T20: Native habit form, complete, undo, skip and Today summary use persistent date identity",
-  );
   await tab("项目检查与周回顾");
   await tab("新建周回顾");
   await page
@@ -286,21 +239,17 @@ try {
       .locator(".work-view")
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
   ).toBe(true);
-  await page.locator(".habit-card").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: join(evidence, "habits-dark.png") });
   stop(app.child);
   await app.browser.close();
   app = await launch();
   page = app.page;
-  const after = await ipc("habit_snapshot", { date: today });
-  expect(after.habits).toEqual(before.habits);
   expect((await ipc("review_snapshot")).reviews).toEqual(reviewBefore.reviews);
   expect((await ipc("productivity_snapshot")).tasks).toHaveLength(
     generated.length + 1,
   );
   expect(errors).toEqual([]);
   results.push(
-    "Abrupt restart preserves restored tasks, generated occurrences and habit entries without page errors",
+    "Abrupt restart preserves restored tasks, generated occurrences without page errors",
   );
   await writeFile(
     join(evidence, "native-p2.json"),

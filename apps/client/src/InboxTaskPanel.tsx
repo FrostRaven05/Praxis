@@ -238,7 +238,7 @@ export function InboxTaskPanel({
   return (
     <aside
       id="inbox-task-panel"
-      className="task-detail reference-task-panel inbox-task-panel"
+      className="task-detail reference-task-panel inbox-task-panel right-pane"
       aria-label={`${contextLabel}任务详情`}
       onKeyDown={(event) => {
         if (

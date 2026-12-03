@@ -1,36 +1,61 @@
 .mobile-capture {
   max-width: 44rem;
   margin: 0 auto;
-  padding: 1rem max(1rem, env(safe-area-inset-right))
-    max(5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  padding: 16px max(16px, env(safe-area-inset-right))
+    max(80px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   overflow-wrap: anywhere;
+  color: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
+}
+.mobile-capture h1 {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 0 0 8px;
 }
 .mobile-capture textarea {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 9rem;
+  min-height: 8rem;
+  padding: 10px 12px;
+  border: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
+  color: inherit;
   font: inherit;
-  margin: 0.75rem 0;
+  margin: 10px 0;
 }
 .mobile-capture button {
-  min-height: 44px;
+  min-height: 40px;
   min-width: 44px;
-  margin: 0.3rem;
-  padding: 0.6rem 0.9rem;
+  margin: 4px 6px 4px 0;
+  padding: 8px 14px;
+  border: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
+  color: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
   white-space: normal;
+}
+.mobile-capture button[type="submit"] {
+  border-color: transparent;
+  background: var(--accent, var(--primary, #5e4ae3));
+  color: var(--accent-ink, var(--on-primary, #fdfcff));
+  font-weight: 600;
 }
 .mobile-capture ul {
   list-style: none;
   padding: 0;
+  margin: 12px 0 0;
 }
 .mobile-capture li {
-  border-top: 1px solid currentColor;
-  padding: 1rem 0;
+  border-top: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
+  padding: 14px 0;
 }
 .mobile-capture-original {
   white-space: pre-wrap;
+  margin: 0 0 6px;
 }
 .mobile-capture small {
   display: block;
+  color: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
+  margin-bottom: 6px;
 }

@@ -159,10 +159,10 @@ input[type="checkbox"] {
 .nav-item.active,
 .sidebar nav button.nav-item.active,
 .tracked-project[aria-current="page"] {
-  background: var(--selected);
-  color: var(--text-primary);
+  background: var(--accent-tint);
+  color: var(--accent);
   font-weight: 600;
-  box-shadow: inset 3px 0 var(--primary);
+  box-shadow: none;
 }
 .tracked-project small,
 .tracked-empty,
@@ -224,15 +224,17 @@ input[type="checkbox"] {
   color: var(--text-primary);
 }
 .task-detail {
-  background: var(--surface);
-  box-shadow: -4px 0 16px var(--shadow-color);
-  padding: 24px;
+  background: var(--paper-raised);
+  border-left: 1px solid var(--rule);
+  box-shadow: none;
+  padding: 20px;
 }
 .task-details-dialog {
   padding: 24px;
+  border: 0;
   border-radius: var(--radius-dialog);
-  background: var(--surface);
-  box-shadow: 0 16px 48px var(--shadow-color);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-pop);
 }
 .task-details-dialog::backdrop {
   background: var(--backdrop);
@@ -340,20 +342,20 @@ input[type="checkbox"] {
   background: var(--surface-hover);
 }
 .workspace .date-strip .is-today {
-  color: var(--date-accent);
+  color: var(--accent);
 }
 .workspace .date-strip .is-selected,
 .workspace .date-strip .is-selected:hover {
-  background: var(--date-accent);
-  color: var(--on-primary);
+  background: var(--accent-tint);
+  color: var(--accent);
 }
 .date-strip svg,
 .date-strip-today svg {
-  width: 22px;
-  height: 22px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

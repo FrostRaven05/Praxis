@@ -20,6 +20,10 @@ import {
 } from "@praxis/application";
 import { planningStorage } from "./storage";
 import { planning } from "./PlanningPanel";
+import { PraxisIcon } from "./PersonalTaskComposer";
+import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
+
+const inboxDrafts = { title: "" };
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -35,7 +39,11 @@ export function InboxView({
   revision: number;
 }) {
   const [tasks, setTasks] = useState<InboxTask[]>([]);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(() => inboxDrafts.title);
+  const updateTitle = (next: string) => {
+    inboxDrafts.title = next;
+    setTitle(next);
+  };
   const [aiLaunch, setAiLaunch] = useState<AiPlannerLaunch | null>(null);
   const [aiOpening, setAiOpening] = useState(false);
   const [error, setError] = useState("");
@@ -127,7 +135,7 @@ export function InboxView({
     setError("");
     try {
       await planning.capture(title);
-      setTitle("");
+      updateTitle("");
       await refresh();
     } catch (error) {
       setError(message(error));
@@ -209,61 +217,110 @@ export function InboxView({
       a.taskId.localeCompare(b.taskId);
     return sort === "desc" ? -comparison : comparison;
   });
+  const hasDraft = Boolean(title);
   return (
     <section
       className="today inbox-view simple-inbox"
       aria-labelledby="inbox-heading"
     >
-      {aiLaunch && <AiPlannerPanel launch={aiLaunch} onClose={() => setAiLaunch(null)} onApplied={async (_receipt, adoptedInput) => { if (title === adoptedInput) setTitle(""); await refresh(true); }} />}
-      <div className="today-content">
-        <header className="inbox-toolbar">
-          <h1 id="inbox-heading">
-            <TaskPanelIcon name="inbox" />
-            收件箱
-          </h1>
-          <button type="button" className="ai-planner-launch" disabled={locked || loading} onClick={() => void openAi()}>{aiOpening ? "正在打开…" : "✦ 整理想法"}</button>
-          <label className="inbox-sort">
-            <span>按创建日期</span>
-            <select
-              aria-label="收件箱排序"
-              value={sort}
-              onChange={(event) =>
-                setSort(event.target.value as "desc" | "asc")
-              }
-              disabled={locked}
-            >
-              <option value="desc">最新在前</option>
-              <option value="asc">最早在前</option>
-            </select>
-          </label>
-        </header>
-        <form
-          className="capture-form"
-          aria-label="添加收件箱任务"
-          onSubmit={(event) => {
-            void capture(event);
+      {aiLaunch && (
+        <AiPlannerPanel
+          launch={aiLaunch}
+          onClose={() => setAiLaunch(null)}
+          onApplied={async (_receipt, adoptedInput) => {
+            if (title === adoptedInput) updateTitle("");
+            await refresh(true);
           }}
-        >
-          <span className="capture-circle" aria-hidden="true" />
-          <input
-            ref={inputRef}
-            aria-label="收件箱任务标题"
-            autoFocus
-            autoComplete="off"
-            value={title}
-            disabled={locked}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError("");
+        />
+      )}
+      <div className="today-content focus-measure">
+        <header className="page-header inbox-toolbar">
+          <div className="title-wrap">
+            <h1 id="inbox-heading" className="page-title">
+              <TaskPanelIcon name="inbox" />
+              收件箱
+            </h1>
+            {!loading && <span className="ring-meta num">{tasks.length} 项</span>}
+          </div>
+          <div className="page-header-actions">
+            <button
+              type="button"
+              className="chip-btn ai-planner-launch"
+              disabled={locked || loading}
+              onClick={() => void openAi()}
+            >
+              <PraxisIcon name="spark" size={13} />
+              <span>{aiOpening ? "正在打开…" : "整理想法"}</span>
+            </button>
+            <label className="inbox-sort">
+              <span>按创建日期</span>
+              <select
+                aria-label="收件箱排序"
+                value={sort}
+                onChange={(event) =>
+                  setSort(event.target.value as "desc" | "asc")
+                }
+                disabled={locked}
+              >
+                <option value="desc">最新在前</option>
+                <option value="asc">最早在前</option>
+              </select>
+            </label>
+          </div>
+        </header>
+        <div className="capture-wrap">
+          <form
+            className="capture-bar capture-form"
+            aria-label="添加收件箱任务"
+            onSubmit={(event) => {
+              void capture(event);
             }}
-            placeholder="添加内容"
-          />
-          {busy && (
-            <span className="capture-status" role="status">
-              保存中…
+          >
+            <span className="capture-plus" aria-hidden="true">
+              <PraxisIcon name="plus" size={16} />
             </span>
-          )}
-        </form>
+            <input
+              ref={inputRef}
+              aria-label="收件箱任务标题"
+              autoFocus
+              autoComplete="off"
+              value={title}
+              disabled={locked}
+              onChange={(event) => {
+                updateTitle(event.target.value);
+                setError("");
+              }}
+              placeholder="记下下一步或随手备忘，回车即存…"
+            />
+            {hasDraft && (
+              <div className="capture-actions is-visible">
+                <button
+                  type="button"
+                  className="capture-clear-btn"
+                  title="清空草稿"
+                  aria-label="清空草稿"
+                  disabled={busy}
+                  onClick={() => {
+                    updateTitle("");
+                    setError("");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <PraxisIcon name="close" size={14} />
+                </button>
+                {title.trim() && (
+                  <button
+                    type="submit"
+                    className="btn-primary capture-add"
+                    disabled={locked}
+                  >
+                    {busy ? "保存中…" : "添加"}
+                  </button>
+                )}
+              </div>
+            )}
+          </form>
+        </div>
         {error && (
           <p role="alert" className="error">
             {feedbackMessage(error)}
@@ -324,11 +381,31 @@ export function InboxView({
                   >
                     <span>{task.title}</span>
                     {task.important && (
-                      <span className="task-important" aria-label="重要任务">
+                      <span className="tag-pill iris task-important" aria-label="重要任务">
                         重要
                       </span>
                     )}
                   </button>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="focus-whisper-btn"
+                      disabled={locked}
+                      title="专注此任务"
+                      aria-label={`专注此任务：${task.title}`}
+                      onClick={() =>
+                        writePomodoroState(
+                          assignPomodoroTask(
+                            readPomodoroState(),
+                            { id: task.taskId, title: task.title },
+                            Date.now(),
+                          ),
+                        )
+                      }
+                    >
+                      <PraxisIcon name="play" size={13} />
+                    </button>
+                  </div>
                 </li>
               );
             })}
@@ -339,7 +416,12 @@ export function InboxView({
         )}
         {!!completed.length && (
           <details className="completed-section">
-            <summary>已完成 · {completed.length}</summary>
+            <summary className="completed-toggle">
+              <span>
+                已完成 <span className="num">{completed.length}</span>
+              </span>
+              <PraxisIcon name="chevDown" size={13} />
+            </summary>
             <ul className="task-list inbox-list">
               {completed.map((task) => (
                 <li className="inbox-row completed" key={task.id}>

@@ -37,6 +37,7 @@ export function AccountButton({
     };
   }, []);
   const user = status?.user;
+  const initial = (user?.displayName || "").trim().slice(0, 1).toUpperCase();
   return (
     <button
       className="sidebar-account"
@@ -47,21 +48,31 @@ export function AccountButton({
       aria-label={`账号：${user?.displayName || "未登录"}`}
     >
       <span className="account-avatar" aria-hidden="true">
-        <svg viewBox="0 0 32 32" fill="currentColor">
-          <circle cx="16" cy="11" r="5" />
-          <path d="M5 27a11 11 0 0 1 22 0c-6 3-16 3-22 0Z" />
-        </svg>
+        {initial || (
+          <svg
+            className="svg-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+        )}
       </span>
       <span className="account-button-text">
         <strong>{user?.displayName || "登录 Praxis 账号"}</strong>
         <small>{user?.email || "开启云同步与 AI 助手"}</small>
       </span>
       <svg
-        className="account-button-arrow"
+        className="account-button-arrow svg-icon"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"
@@ -247,10 +258,11 @@ export function AccountPage({
               onClick={onBack}
             >
               <svg
+                className="svg-icon"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1.9"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 aria-hidden="true"
@@ -272,7 +284,20 @@ export function AccountPage({
               disabled={busy || switching || passwordBusy}
               onClick={onBack}
             >
-              ×
+              <svg
+                className="svg-icon"
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
             </button>
           </>
         )}
@@ -330,10 +355,13 @@ export function AccountPage({
                 <span className="settings-row-action">
                   更改登录密码
                   <svg
+                    className="svg-icon"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="1.8"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                     aria-hidden="true"
                   >
                     <path d="m9 6 6 6-6 6" />
@@ -489,10 +517,13 @@ export function AccountPage({
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     <svg
+                      className="svg-icon"
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.6"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                       aria-hidden="true"
                     >
                       <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
@@ -619,10 +650,13 @@ export function AccountPage({
 
 function SettingsNavIcon({ name }: { name: SettingsSection }) {
   const common = {
+    className: "svg-icon",
     viewBox: "0 0 24 24",
     fill: "none",
     stroke: "currentColor",
-    strokeWidth: 1.7,
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
     "aria-hidden": true as const,
   };
   if (name === "general")

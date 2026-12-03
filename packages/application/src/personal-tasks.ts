@@ -115,6 +115,16 @@ export function listedPersonalTasks(
     (task) => task.projectId === projectId && !placedToday?.has(task.id),
   );
 }
+export function listedPersonalTaskQuery(
+  work: WorkSnapshot,
+  projectId: string | null,
+  now: Date,
+  fallbackZone = "UTC",
+) {
+  const tasks = listedPersonalTasks(work, projectId, now, fallbackZone);
+  return personalTaskQuery({ ...work, tasks }, now, fallbackZone);
+}
+
 export function personalDeadlineGroup(
   value: TimeValue | null,
   now: Date,

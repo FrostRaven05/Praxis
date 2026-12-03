@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WorkTask } from "@praxis/application";
 import type { NextStepHandoff } from "./next-step-handoff";
+import { PraxisIcon } from "./PersonalTaskComposer";
 import "./next-step.css";
 
 export function NextStepBanner({
@@ -50,7 +51,7 @@ export function NextStepBanner({
           <strong className="next-step-target">
             {handoff.target.title}
             {handoff.projectName && (
-              <small> · {handoff.projectName}</small>
+              <small> {handoff.projectName}</small>
             )}
           </strong>
           {doneNotice && <small className="next-step-done">{doneNotice}</small>}
@@ -60,18 +61,19 @@ export function NextStepBanner({
         {handoff.kind === "complete_parent" && onCompleteParent ? (
           <button
             type="button"
-            className="primary"
+            className="btn-primary primary"
             disabled={busy || disabled}
             onClick={() => void run(() => onCompleteParent(handoff.target))}
           >
-            ✓ 完成父任务
+            <PraxisIcon name="check" size={13} />
+            <span>完成父任务</span>
           </button>
         ) : (
           <>
             {onStartPomodoro && (
               <button
                 type="button"
-                className="primary"
+                className="btn-primary primary"
                 disabled={busy || disabled}
                 onClick={() =>
                   void run(
@@ -80,12 +82,14 @@ export function NextStepBanner({
                   )
                 }
               >
-                ▶ 番茄钟开干
+                <PraxisIcon name="play" size={12} />
+                <span>番茄钟开干</span>
               </button>
             )}
             {!handoff.alreadyOnToday && onScheduleToday && (
               <button
                 type="button"
+                className="chip-btn"
                 disabled={busy || disabled}
                 onClick={() =>
                   void run(
@@ -100,6 +104,7 @@ export function NextStepBanner({
             {onOpenTask && (
               <button
                 type="button"
+                className="chip-btn"
                 disabled={busy || disabled}
                 onClick={() => onOpenTask(handoff.target)}
               >
@@ -110,11 +115,11 @@ export function NextStepBanner({
         )}
         <button
           type="button"
-          className="next-step-close"
+          className="next-step-close icon-btn"
           aria-label="关闭下一步提示"
           onClick={onDismiss}
         >
-          ×
+          <PraxisIcon name="close" size={14} />
         </button>
       </div>
     </aside>

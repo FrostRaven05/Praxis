@@ -87,8 +87,8 @@ export function MobileCaptureView({
   return (
     <section className="mobile-capture" aria-label="手机收集箱">
       <h1>收件箱</h1>
-      <p role="status">本地模式 · 内容仅保存在这台手机，尚未接入同步</p>
-      <p>待同步操作：{queue ?? "正在读取"} · 需要保留本机应用数据</p>
+      <p role="status">本地模式：内容仅保存在这台手机，尚未接入同步</p>
+      <p>待同步操作：{queue ?? "正在读取"}（保留本机应用数据）</p>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -184,7 +184,7 @@ export function MobileCaptureView({
             <li key={item.id}>
               <p className="mobile-capture-original">{item.rawText}</p>
               <small>
-                本机保存 · {new Date(item.updatedAt).toLocaleString()}
+                本机保存 {new Date(item.updatedAt).toLocaleString()}
               </small>
               <button
                 type="button"

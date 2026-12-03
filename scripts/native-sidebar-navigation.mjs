@@ -134,7 +134,7 @@ try {
   ).toHaveCount(0);
   checks.savedViewSidebarRemoved = true;
   await expect(
-    page.getByRole("button", { name: "搜索工作空间", exact: true }),
+    page.getByRole("button", { name: /搜索/ }),
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "随手记", exact: true }),
@@ -153,38 +153,6 @@ try {
     path: join(evidence, "sidebar.png"),
     fullPage: true,
   });
-  await page.locator(".timeline-more > summary").click();
-  await page.getByRole("button", { name: "搜索与筛选", exact: true }).click();
-  await expect(page.locator(".search-views")).toBeVisible();
-  await expect(page.getByLabel("视图名称", { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("载入视图", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /保存.*视图/ })).toHaveCount(0);
-  await page.locator(".search-views form select").first().selectOption("task");
-  await page.getByLabel("搜索文字").fill("Lorem task");
-  await page
-    .getByRole("button", { name: "搜索 / 应用筛选", exact: true })
-    .click();
-  await expect(page.locator(".search-views article")).toHaveCount(1);
-  await expect(page.locator(".search-views article")).toContainText(
-    "Lorem task",
-  );
-  await page.getByRole("button", { name: "新搜索", exact: true }).click();
-  await expect(page.getByLabel("搜索文字")).toHaveValue("");
-  checks.temporaryFiltersWorkWithoutSavedViews = true;
-  await page
-    .locator(".search-views form select")
-    .first()
-    .selectOption("project");
-  await page
-    .getByRole("button", { name: "搜索 / 应用筛选", exact: true })
-    .click();
-  await page.getByRole("button", { name: "打开项目", exact: true }).click();
-  await expect(page.locator(".work-view h1, .projects-view")).toBeVisible();
-  await delay(100);
-  checks.searchProjectOpensOriginalViews =
-    (await page
-      .getByRole("tablist", { name: "项目视图", exact: true })
-      .count()) > 0;
   await project.click();
   await expect(
     page.getByRole("tablist", { name: "项目视图", exact: true }),
@@ -217,10 +185,6 @@ try {
       () => document.documentElement.scrollWidth > innerWidth + 1,
     ),
   ).toBe(false);
-  await page.locator(".timeline-more > summary").click();
-  await page.getByRole("button", { name: "搜索与筛选", exact: true }).click();
-  await expect(page.locator(".search-views")).toBeVisible();
-  await expect(page.getByRole("button", { name: /筛选视图/ })).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth + 1,
@@ -235,7 +199,6 @@ try {
   console.log(JSON.stringify({ checks, errors }, null, 2));
   expect(checks.projectVisibleWithoutScrolling).toBe(true);
   expect(checks.savedViewSidebarRemoved).toBe(true);
-  expect(checks.searchProjectOpensOriginalViews).toBe(true);
 } finally {
   if (browser) await browser.close();
   if (child.exitCode === null) child.kill();

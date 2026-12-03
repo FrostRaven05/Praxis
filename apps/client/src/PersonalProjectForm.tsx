@@ -4,6 +4,7 @@ import {
   PersonalProjectRejectedError,
   type PersonalProjectFields,
 } from "@praxis/application";
+import { ProjectIcon } from "./ProjectIcon";
 import "./personal-projects.css";
 
 export function PersonalProjectForm({
@@ -27,23 +28,26 @@ export function PersonalProjectForm({
   const [isEdit] = useState(initial !== null);
   const [name, setName] = useState(initial?.name ?? "");
   const [outcome, setOutcome] = useState(initial?.outcome ?? "");
-  const [busy, setBusy] = useState(false),
-    [unknown, setUnknown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [unknown, setUnknown] = useState(false);
   const [error, setError] = useState("");
-  const active = useRef(false),
-    saved = useRef<string | null>(null);
+  const active = useRef(false);
+  const saved = useRef<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = isEdit ? "编辑项目" : "新建项目";
+
   useEffect(() => {
     if (modal && dialog.current && !dialog.current.open)
       dialog.current.showModal();
     return () => dialog.current?.close();
   }, [modal]);
+
   useEffect(() => {
     // An open draft also protects the parent's navigation and background refresh.
     onBusyChange(true);
     return () => onBusyChange(false);
   }, [onBusyChange]);
+
   useEffect(() => {
     const prevent = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -51,6 +55,7 @@ export function PersonalProjectForm({
     window.addEventListener("beforeunload", prevent);
     return () => window.removeEventListener("beforeunload", prevent);
   }, []);
+
   const form = (
     <form
       className="personal-project-form"
@@ -110,7 +115,7 @@ export function PersonalProjectForm({
         </p>
       )}
       <div className="personal-project-form-actions">
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="btn-primary" disabled={busy}>
           {busy
             ? "保存中…"
             : saved.current
@@ -121,24 +126,31 @@ export function PersonalProjectForm({
                   ? "保存项目"
                   : "创建项目"}
         </button>
-        <button type="button" disabled={busy || unknown} onClick={onCancel}>
+        <button
+          type="button"
+          className="btn-ghost"
+          disabled={busy || unknown}
+          onClick={onCancel}
+        >
           取消
         </button>
         {!isEdit && onSwitchToAi && !saved.current && (
           <button
             type="button"
-            className="ai-planner-launch"
+            className="btn-iris-soft ai-planner-launch"
             disabled={busy || unknown}
             onClick={() =>
               onSwitchToAi([name.trim(), outcome.trim()].filter(Boolean).join("\n"))
             }
           >
-            ✦ AI 拆解创建
+            <ProjectIcon name="spark" />
+            <span>AI 拆解创建</span>
           </button>
         )}
       </div>
     </form>
   );
+
   return modal ? (
     <dialog
       ref={dialog}

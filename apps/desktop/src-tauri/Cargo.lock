@@ -2710,7 +2710,7 @@ dependencies = [
 
 [[package]]
 name = "praxis-desktop"
-version = "1.0.8"
+version = "2.0.1"
 dependencies = [
  "chrono",
  "chrono-tz",

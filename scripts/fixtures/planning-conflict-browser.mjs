@@ -32,9 +32,9 @@ export function installPlanningFixture() {
   const receipts = new Set();
   const invoke = window.__TAURI_INTERNALS__.invoke;
   window.__TAURI_INTERNALS__.invoke = async (name, args = {}) => {
-    if (name === "habit_snapshot" && fixture.failHabitReadOnce) {
-      fixture.failHabitReadOnce = false;
-      throw Error("synthetic habit snapshot failure");
+    if (name === "list_day" && fixture.failTaskReadOnce) {
+      fixture.failTaskReadOnce = false;
+      throw Error("synthetic task list failure");
     }
     if (name === "list_day") {
       fixture.dayReads += 1;

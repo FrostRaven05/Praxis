@@ -1,0 +1,164 @@
+{
+  "source": "https://www.ppbzy.com/",
+  "configurationUrl": "https://www.ppbzy.com/_astro/constants.1o57vU37.js",
+  "importedOn": "2026-11-17",
+  "quality": "high",
+  "categories": {
+    "cat": {
+      "name": "猫",
+      "variants": [
+        {
+          "id": "Cat purr",
+          "name": "猫打呼 1",
+          "file": "ambience/ppbzy/cat/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Ambient/Cat%20purr_fa-cat/Cat%20purr_320.m4a",
+          "bytes": 871200,
+          "sha256": "a12f0ead255eef978408c26fb5ad3294fbf2999d916e513e005e7cffcd363a84"
+        }
+      ]
+    },
+    "rain": {
+      "name": "雨声",
+      "variants": [
+        {
+          "id": "Rain",
+          "name": "雨声 1",
+          "file": "ambience/ppbzy/rain/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Rain_fa-cloud-showers-heavy/Rain_320.m4a",
+          "bytes": 3361435,
+          "sha256": "9b12d228160655a772b599cb2a181432c7398ca1fbe52a612a93c656638f6a1e"
+        }
+      ]
+    },
+    "thunder": {
+      "name": "雷声",
+      "variants": [
+        {
+          "id": "Thunder 2",
+          "name": "雷声 1",
+          "file": "ambience/ppbzy/thunder/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Thunder_fa-bolt/Thunder%202_320.m4a",
+          "bytes": 2915264,
+          "sha256": "f7c453e87e9e5db962f3c7eb986ed65fc82e72b882a3a08d97c18abc48422305"
+        }
+      ]
+    },
+    "wind": {
+      "name": "风声",
+      "variants": [
+        {
+          "id": "Light",
+          "name": "微风",
+          "file": "ambience/ppbzy/wind/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Wind_fa-wind/Light_320.m4a",
+          "bytes": 2186970,
+          "sha256": "cd80e403e7b01bf8d0a29aa2bcc732a59063663b8f8d60ec862c3e8dae4b5de0"
+        }
+      ]
+    },
+    "blizzard": {
+      "name": "暴风雪",
+      "variants": [
+        {
+          "id": "Blizzard",
+          "name": "暴风雪",
+          "file": "ambience/ppbzy/blizzard/1.m4a",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Snow_fa-snow/Blizzard.m4a",
+          "bytes": 648980,
+          "sha256": "7c2b0505028ed553525435851c7bf8a42a2a538ae2e03c515c6e0e13e92e4d72"
+        }
+      ]
+    },
+    "fire": {
+      "name": "篝火",
+      "variants": [
+        {
+          "id": "Bonfire 1",
+          "name": "篝火 1",
+          "file": "ambience/ppbzy/fire/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Bonfire_fa-fire/Bonfire%201_320.m4a",
+          "bytes": 3805517,
+          "sha256": "873ce7f6da75aee6058dad1cb520d8f34564338a2430d4a745f71a281e727f3d"
+        }
+      ]
+    },
+    "waves": {
+      "name": "海浪",
+      "variants": [
+        {
+          "id": "Beach",
+          "name": "海浪 1",
+          "file": "ambience/ppbzy/waves/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Waves_fa-water/Beach_320.m4a",
+          "bytes": 1197883,
+          "sha256": "96ef15afe5f68f6eff9a329bee5f3f3cf147b2001d2e64c0bf70dd15658b63b0"
+        }
+      ]
+    },
+    "birds": {
+      "name": "鸟鸣",
+      "variants": [
+        {
+          "id": "Birdsong 1",
+          "name": "鸟鸣 1",
+          "file": "ambience/ppbzy/birds/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Birdsong_fa-dove/Birdsong%201_320.m4a",
+          "bytes": 1592423,
+          "sha256": "74714944d08802a79785581e030c0570d7ee63a292912eb5e9673c42cad235d5"
+        }
+      ]
+    },
+    "stream": {
+      "name": "溪流",
+      "variants": [
+        {
+          "id": "Stream",
+          "name": "溪流",
+          "file": "ambience/ppbzy/stream/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Stream_fa-bars-staggered/Stream_320.m4a",
+          "bytes": 625893,
+          "sha256": "efcc60becd98ba6b412dc801143da9c1cf669b5c1c8d6f7964644f0bbb81c5f5"
+        }
+      ]
+    },
+    "forest": {
+      "name": "森林",
+      "variants": [
+        {
+          "id": "Forest 1",
+          "name": "森林 1",
+          "file": "ambience/ppbzy/forest/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Forest_fa-tree/Forest%201_320.m4a",
+          "bytes": 4700995,
+          "sha256": "3f4165aef6643c3b7952b141882ac84ce6959908604a05cfc392b35873e45008"
+        }
+      ]
+    },
+    "night": {
+      "name": "夜晚",
+      "variants": [
+        {
+          "id": "Night",
+          "name": "夜晚 1",
+          "file": "ambience/ppbzy/night/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Background/Night_fa-moon/Night_320.m4a",
+          "bytes": 2427297,
+          "sha256": "50cb52ccddb2cc8a15138ae13dbe720756447891468f981ee042104b3457e115"
+        }
+      ]
+    },
+    "cafe": {
+      "name": "咖啡厅",
+      "variants": [
+        {
+          "id": "Cafe 1",
+          "name": "咖啡厅",
+          "file": "ambience/ppbzy/cafe/1.mp3",
+          "sourceUrl": "https://www.ppbzy.com/audio/Place/Cafe_fa-mug-saucer/Cafe%201_320.m4a",
+          "bytes": 9619329,
+          "sha256": "65897d3454cac041d1afe476191b221572a553495a128fbc38f52a801ce65bfa"
+        }
+      ]
+    }
+  }
+}

@@ -65,10 +65,10 @@
 }
 .pm-app .theme-settings {
   padding: 18px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: var(--radius-card);
-  background: var(--surface-card);
-  box-shadow: var(--shadow-card);
+  background: var(--paper-raised);
+  box-shadow: none;
 }
 .pm-app .theme-settings .settings-card-heading {
   padding-bottom: 14px;

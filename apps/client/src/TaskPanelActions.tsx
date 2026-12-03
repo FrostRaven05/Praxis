@@ -10,16 +10,20 @@ export function TaskPanelActions({
   taskId,
   disabled = false,
   onDelete,
+  onBeforeDelete,
+  onDeleteFailed,
   onChanged,
   onClose,
   onRefined,
 }: {
   taskId: string;
   disabled?: boolean;
-  onDelete?: () => Promise<void>;
+  onDelete?: (() => Promise<void>) | undefined;
+  onBeforeDelete?: (() => void) | undefined;
+  onDeleteFailed?: (() => void) | undefined;
   onChanged: () => Promise<unknown> | void;
   onClose: () => void;
-  onRefined?: (value: { title: string; notes: string }) => void;
+  onRefined?: ((value: { title: string; notes: string }) => void) | undefined;
 }) {
   const [inspiring, setInspiring] = useState(false);
   const [busy, setBusy] = useState<"delete" | null>(null);
@@ -30,6 +34,7 @@ export function TaskPanelActions({
     if (locked) return;
     setBusy("delete");
     setError("");
+    onBeforeDelete?.();
     try {
       if (onDelete) {
         await onDelete();
@@ -40,6 +45,7 @@ export function TaskPanelActions({
       await onChanged();
       onClose();
     } catch (caught) {
+      onDeleteFailed?.();
       setError(text(caught));
     } finally {
       setBusy(null);
@@ -66,10 +72,7 @@ export function TaskPanelActions({
         onClick={() => setInspiring(true)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 18h6" />
-          <path d="M10 21h4" />
-          <path d="M8.2 14.2A6 6 0 1 1 15.8 14c-.6.7-1.1 1.5-1.3 2.4H9.5c-.2-.9-.7-1.7-1.3-2.2Z" />
-          <path d="M18.2 3.2 19 5l1.8.8L19 6.6l-.8 1.8-.8-1.8L15.6 5.8 17.4 5Z" />
+          <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
         </svg>
       </button>
       <button

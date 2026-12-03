@@ -69,13 +69,6 @@ try {
   ]);
   await expect(drawer).toHaveCount(0);
   await open();
-  await menu.getByLabel("搜索工作空间", { exact: true }).fill("抽屉搜索验证");
-  await menu.getByLabel("搜索工作空间", { exact: true }).press("Enter");
-  await expect(drawer).toHaveCount(0);
-  await expect(page.getByLabel("搜索标题或正文", { exact: true })).toHaveValue(
-    "抽屉搜索验证",
-  );
-  await open();
   await menu.getByRole("button", { name: "新建项目", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.locator(".pm-dialog[open]")).toBeVisible();
@@ -109,7 +102,6 @@ try {
     ["日历", "日历"],
     ["收件箱", "收件箱"],
     ["项目", "项目"],
-    ["习惯", "习惯"],
     ["数据复盘", "数据复盘"],
     ["我的", "我的"],
     ["任务清单", "任务清单"],
@@ -164,7 +156,7 @@ try {
         passed: true,
         checks: [
           "Full height modal drawer; focus restored, Escape, backdrop and Android back close it.",
-          "Search transfers its query; project creation opens the existing editor without task writes; all navigation remains usable.",
+          "Project creation opens the existing editor without task writes; all navigation remains usable.",
           "Real 12-week completion heatmap, 320px internal scroll, pinned footer, dark colors and no horizontal overflow.",
         ],
         errors,
@@ -174,7 +166,7 @@ try {
     ),
   );
   console.log(
-    "PASS: Native Android drawer, search, navigation, dismissal, compact and dark layouts; tasks unchanged.",
+    "PASS: Native Android drawer, navigation, dismissal, compact and dark layouts; tasks unchanged.",
   );
 } finally {
   if (await drawer.count())

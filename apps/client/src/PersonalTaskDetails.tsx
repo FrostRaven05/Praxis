@@ -8,6 +8,7 @@ import {
 import { taskStorage } from "./storage";
 import { TaskDetailPanel } from "./TaskDetailPanel";
 import { InboxTaskPanel } from "./InboxTaskPanel";
+import { TaskPanelIcon } from "./TaskPanelIcon";
 
 export function PersonalTaskDetails({
   task,
@@ -67,10 +68,32 @@ export function PersonalTaskDetails({
     return () => onLockedChange(false);
   }, [loading, contentLocked, contentBusy, contentDirty, onLockedChange]);
   if (loading || error) return (
-    <aside className="task-detail reference-task-panel" aria-label="任务详情">
-      <p role={error ? "alert" : "status"}>{error || "正在读取任务详情…"}</p>
-      {error && <button onClick={() => setRevision((value) => value + 1)}>重新读取</button>}
-      <button onClick={onClose}>关闭任务详情</button>
+    <aside className="task-detail reference-task-panel right-pane" aria-label="任务详情">
+      <header className="task-panel-toolbar">
+        <span className="task-panel-field-label">任务详情</span>
+        <div className="task-panel-toolbar-actions">
+          <button
+            type="button"
+            className="task-panel-dismiss"
+            aria-label="关闭任务详情"
+            onClick={onClose}
+          >
+            <TaskPanelIcon name="close" />
+          </button>
+        </div>
+      </header>
+      <div className="task-panel-scroll">
+        <p className="task-panel-feedback" role={error ? "alert" : "status"}>
+          {error || "正在读取任务详情…"}
+        </p>
+        {error && (
+          <div className="task-panel-feedback">
+            <button type="button" onClick={() => setRevision((value) => value + 1)}>
+              重新读取
+            </button>
+          </div>
+        )}
+      </div>
     </aside>
   );
   return dailyTask ? (

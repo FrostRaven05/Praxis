@@ -56,7 +56,7 @@ pub(super) fn validate_query(q: &ViewQuery) -> StoreResult<()> {
         validate_mobile_filter(filter)?;
     }
     if q.text.len() > 2000
-        || !["all", "task", "project", "record", "habit"].contains(&q.entity_type.as_str())
+        || !["all", "task", "project", "record"].contains(&q.entity_type.as_str())
         || ![
             "title", "priority", "plan", "deadline", "followUp", "created",
         ]
@@ -142,7 +142,7 @@ fn validate_mobile_filter(filter: &Value) -> StoreResult<()> {
         (
             "kind",
             vec![
-                "", "task", "project", "record", "habit", "strategy", "decision", "review",
+                "", "task", "project", "record", "strategy", "decision", "review",
             ],
         ),
         (
@@ -454,7 +454,6 @@ impl Store {
             ("task", "SELECT json_object('id',t.id,'type','task','title',t.title,'body',t.notes,'projectId',t.project_id,'projectName',p.name,'status',CASE WHEN t.waiting=1 THEN 'waiting' ELSE t.status END,'rawStatus',t.status,'priority',t.priority_level,'estimate',t.default_estimated_minutes,'plan',json(t.plan_value),'deadline',json(t.deadline_value),'followUp',json(t.follow_up_value),'nextAction',json(CASE WHEN c.next_action_task_id=t.id THEN 'true' ELSE 'false' END),'independent',json(CASE WHEN t.project_id IS NULL THEN 'true' ELSE 'false' END),'projectActive',json(CASE WHEN p.status='active' AND p.canceled=0 THEN 'true' ELSE 'false' END),'unblocked',json(CASE WHEN t.status='blocked' OR EXISTS(SELECT 1 FROM task_dependencies d JOIN tasks before ON before.id=d.predecessor_id WHERE d.task_id=t.id AND before.deleted_at IS NULL AND before.status NOT IN('completed','cancelled')) THEN 'false' ELSE 'true' END),'labels',json((SELECT json_group_array(label_id) FROM task_labels WHERE task_id=t.id)),'archived',p.archived_at IS NOT NULL,'created',t.created_at) FROM tasks t LEFT JOIN projects p ON p.id=t.project_id LEFT JOIN project_context c ON c.project_id=t.project_id WHERE t.owner_id=? AND t.deleted_at IS NULL AND (p.id IS NULL OR p.deleted_at IS NULL)"),
             ("project","SELECT json_object('id',p.id,'type','project','title',p.name,'mobileBody','','deadline',json(CASE WHEN p.target_date IS NOT NULL THEN json_object('kind','date','date',p.target_date) ELSE 'null' END),'body',p.outcome||' '||coalesce(c.definition_of_done,'')||' '||coalesce(c.blocker_text,'')||' '||coalesce(c.last_context,'')||' '||coalesce(c.restart_hint,''),'projectId',p.id,'projectName',p.name,'status',CASE WHEN p.canceled=1 THEN 'cancelled' ELSE p.status END,'archived',p.archived_at IS NOT NULL,'created',p.created_at) FROM projects p LEFT JOIN project_context c ON c.project_id=p.id WHERE p.owner_id=? AND p.deleted_at IS NULL"),
             ("record","SELECT json_object('id',r.id,'type','record','title',r.title,'body',r.body,'status',r.record_type,'projectId',(SELECT target_id FROM record_links WHERE record_id=r.id AND target_type='project' ORDER BY target_id LIMIT 1),'projectName',(SELECT p.name FROM projects p JOIN record_links l ON l.target_id=p.id AND l.target_type='project' WHERE l.record_id=r.id ORDER BY p.id LIMIT 1),'projectIds',json((SELECT json_group_array(coalesce(p.id,t.project_id)) FROM record_links l LEFT JOIN projects p ON l.target_type='project' AND p.id=l.target_id AND p.deleted_at IS NULL LEFT JOIN tasks t ON l.target_type='task' AND t.id=l.target_id AND t.deleted_at IS NULL WHERE l.record_id=r.id)),'archived',0,'mobileArchived',(SELECT p.archived_at IS NOT NULL FROM projects p JOIN record_links l ON l.target_id=p.id AND l.target_type='project' WHERE l.record_id=r.id ORDER BY p.id LIMIT 1),'created',r.created_at) FROM records r WHERE r.owner_id=? AND r.deleted_at IS NULL"),
-            ("habit","SELECT json_object('id',h.id,'type','habit','title',h.name,'mobileBody',h.notes,'body',h.notes||' '||h.trigger_context||' '||h.normal_version||' '||h.minimum_version,'projectId',h.project_id,'projectName',p.name,'status','habit','archived',p.archived_at IS NOT NULL,'created',h.created_at) FROM habits h LEFT JOIN projects p ON p.id=h.project_id WHERE h.owner_id=? AND h.deleted_at IS NULL AND (h.project_id IS NULL OR p.deleted_at IS NULL)")
         ];
         let text = q.text.to_lowercase();
         for (kind, sql) in queries {

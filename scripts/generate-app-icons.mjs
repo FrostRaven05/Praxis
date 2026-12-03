@@ -13,7 +13,7 @@ const run = (args) => execFileSync(process.execPath, [cli, ...args], {
 });
 const master = join(root, "apps/desktop/icon.png");
 const source = "data:image/png;base64," + (await readFile(master)).toString("base64");
-const work = join(root, ".scratch/phoenix-icons");
+const work = join(root, ".scratch/app-icons");
 await mkdir(work, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.platform === "win32" ? { channel: "msedge" } : {}) });
 try {
@@ -27,37 +27,28 @@ try {
     const context = canvas.getContext("2d");
     context.drawImage(image, 0, 0, 1024, 1024);
     const pixels = context.getImageData(0, 0, 1024, 1024);
-    const [red, green, blue] = pixels.data;
+    // Sample the opaque purple field inside the disc, away from the white bird.
+    const [red, green, blue] = context.getImageData(512, 64, 1, 1).data;
     const background = "#" + [red, green, blue].map(value => value.toString(16).padStart(2, "0")).join("");
     // White feathers have neutral color. The purple field has a strong blue-green difference.
     for (let i = 0; i < pixels.data.length; i += 4) {
       const chroma = pixels.data[i + 2] - pixels.data[i + 1];
       const opacity = Math.min(1, Math.max(0, 1 - chroma / (blue - green)));
-      pixels.data[i + 3] = opacity < 0.06 ? 0 : Math.round(opacity * 255);
+      pixels.data[i + 3] = Math.round(opacity * pixels.data[i + 3]);
       pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 255;
     }
     context.putImageData(pixels, 0, 0);
-    const glyphSize = Math.round(canvas.width * 0.9);
-    const inset = (canvas.width - glyphSize) / 2;
-    const tile = document.createElement("canvas");
-    tile.width = tile.height = canvas.width;
-    const tileContext = tile.getContext("2d");
-    tileContext.fillStyle = background;
-    tileContext.fillRect(0, 0, tile.width, tile.height);
-    tileContext.drawImage(canvas, inset, inset, glyphSize, glyphSize);
     // Keep wing and tail tips inside Android's 66 dp safe circle on a 108 dp layer.
     const adaptive = document.createElement("canvas");
     adaptive.width = adaptive.height = 1024;
-    const adaptiveSize = glyphSize * 576 / canvas.width;
+    const adaptiveSize = 576;
     const adaptiveInset = (adaptive.width - adaptiveSize) / 2;
     adaptive.getContext("2d").drawImage(canvas, adaptiveInset, adaptiveInset, adaptiveSize, adaptiveSize);
     const foreground = adaptive.toDataURL();
     canvas.width = canvas.height = 128;
-    context.drawImage(tile, 0, 0, 128, 128);
-    return { foreground, background, tile: tile.toDataURL(), web: canvas.toDataURL() };
+    context.drawImage(image, 0, 0, 128, 128);
+    return { foreground, background, web: canvas.toDataURL() };
   }, source);
-  const tilePath = join(work, "phoenix-inset.png");
-  await writeFile(tilePath, Buffer.from(layers.tile.split(",")[1], "base64"));
   await writeFile(join(work, "foreground.png"), Buffer.from(layers.foreground.split(",")[1], "base64"));
   await writeFile(join(work, "background.svg"), `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="${layers.background}"/></svg>`);
   const webIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><image width="128" height="128" href="${layers.web}"/></svg>\n`;
@@ -66,7 +57,7 @@ try {
   }
   const manifest = join(work, "manifest.json");
   await writeFile(manifest, JSON.stringify({
-    default: tilePath,
+    default: master,
     bg_color: layers.background,
     android_bg: join(work, "background.svg"),
     android_fg: join(work, "foreground.png"),
@@ -75,7 +66,7 @@ try {
   }, null, 2));
   const generated = join(work, "generated");
   run(["icon", manifest, "--output", generated]);
-  run(["icon", tilePath, "--output", generated, "--png", "64"]);
+  run(["icon", master, "--output", generated, "--png", "64"]);
   const desktop = join(root, "apps/desktop/src-tauri/icons");
   for (const entry of await readdir(generated, { withFileTypes: true })) {
     if (entry.isFile() && /\.(png|ico|icns)$/.test(entry.name))
@@ -107,7 +98,7 @@ try {
       context.drawImage(image, spec.x, spec.y, spec.size, spec.size);
       return { ...spec, pixels: Array.from(context.getImageData(0, 0, spec.width, spec.height).data) };
     });
-  }, layers.tile);
+  }, source);
   for (const { name, width, height, pixels } of images) {
     const stride = (width * 3 + 3) & ~3;
     const bmp = Buffer.alloc(54 + stride * height);

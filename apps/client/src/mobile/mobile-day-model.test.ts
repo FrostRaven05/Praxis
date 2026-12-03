@@ -3,10 +3,13 @@ import { mobilePersonalWork } from "@praxis/storage-mobile";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
 import { recommendBacklog } from "../day-timeline";
 import {
+  mobileInitialTaskDraftData,
+  mobileProjectTasks,
   mobileScheduleTaskPatch,
   mobileScheduledForDate,
   mobileTaskDayPeriod,
   mobileTaskDayRank,
+  mobileTodoTasks,
   mobileUnscheduleTaskPatch,
 } from "./mobile-day-model";
 
@@ -153,5 +156,77 @@ describe("mobile-day-model", () => {
     const unscheduled = mobileUnscheduleTaskPatch({ ...t, data: moved });
     expect(unscheduled.executionDate).toBeNull();
     expect(unscheduled.dayPeriod).toBe("evening");
+  });
+
+  test("filters independent todos and project tasks cleanly and defaults project creation to unscheduled", () => {
+    const todoOpen = task("todo-1", { title: "买咖啡豆" });
+    const todoScheduledToday = task("todo-2", {
+      title: "取快递",
+      executionDate: "2026-11-23",
+    });
+    const todoDone = task("todo-3", {
+      title: "已买滤纸",
+      status: "completed",
+    });
+    const projOpen = task("proj-1", {
+      title: "写接口文档",
+      projectId: "proj-a",
+    });
+    const projSubtask = task("proj-sub", {
+      title: "列举字段",
+      projectId: "proj-a",
+      parentId: "proj-1",
+    });
+    const projDone = task("proj-2", {
+      title: "完成原型",
+      projectId: "proj-a",
+      status: "completed",
+    });
+    const all = [
+      todoOpen,
+      todoScheduledToday,
+      todoDone,
+      projOpen,
+      projSubtask,
+      projDone,
+    ];
+
+    const todos = mobileTodoTasks(all, "2026-11-23", "2026-11-23");
+    expect(todos.active.map((t) => t.id)).toEqual(["todo-1"]);
+    expect(todos.completed.map((t) => t.id)).toEqual(["todo-3"]);
+
+    const projectRows = mobileProjectTasks(all, "proj-a");
+    expect(projectRows.active.map((t) => t.id)).toEqual(["proj-1"]);
+    expect(projectRows.completed.map((t) => t.id)).toEqual(["proj-2"]);
+
+    const inProjectDraft = mobileInitialTaskDraftData({
+      section: "projects",
+      date: "2026-11-23",
+      today: "2026-11-23",
+      timeZone: "Asia/Shanghai",
+      defaultPeriod: "morning",
+      projectFilter: "proj-a",
+    });
+    expect(inProjectDraft.executionDate).toBeNull();
+    expect(inProjectDraft.projectId).toBe("proj-a");
+
+    const inTodosDraft = mobileInitialTaskDraftData({
+      section: "todos",
+      date: "2026-11-23",
+      today: "2026-11-23",
+      timeZone: "Asia/Shanghai",
+      defaultPeriod: "morning",
+    });
+    expect(inTodosDraft.executionDate).toBeNull();
+
+    const inTodayDraft = mobileInitialTaskDraftData({
+      section: "tasks",
+      date: "2026-11-23",
+      today: "2026-11-23",
+      timeZone: "Asia/Shanghai",
+      defaultPeriod: "afternoon",
+    });
+    expect(inTodayDraft.executionDate).toBe("2026-11-23");
+    expect(inTodayDraft.dayPeriod).toBe("afternoon");
   });
 });

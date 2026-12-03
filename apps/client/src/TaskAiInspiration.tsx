@@ -9,6 +9,7 @@ import {
   type InspirationTurn,
   type TaskInspiration,
 } from "./task-subtask-split";
+import { TaskPanelIcon } from "./TaskPanelIcon";
 import { useImeSubmit } from "./useImeSubmit";
 import "./task-ai-inspiration.css";
 
@@ -312,7 +313,7 @@ export function TaskAiInspiration({
       }}
     >
       <section
-        className="task-ai-sheet"
+        className="task-ai-sheet right-pane"
         role="dialog"
         aria-modal="true"
         aria-label="AI灵感"
@@ -355,9 +356,7 @@ export function TaskAiInspiration({
               title="关闭"
               onClick={onClose}
             >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 6 12 12M18 6 6 18" />
-              </svg>
+              <TaskPanelIcon name="close" />
             </button>
           </div>
         </header>
@@ -378,11 +377,11 @@ export function TaskAiInspiration({
             if (result.kind === "question") {
               return (
                 <div key={entry.id} className="task-ai-turn is-assistant">
-                  <article className="task-ai-card task-ai-question-card">
+                  <article className="task-ai-card task-ai-question-card ai-well">
                     <header>
                       <h3>
                         <span className="task-ai-badge" aria-hidden="true">?</span>
-                        需要补充一点信息
+                        <span>需要补充一点信息</span>
                       </h3>
                     </header>
                     <div className="task-ai-card-body">
@@ -407,7 +406,8 @@ export function TaskAiInspiration({
                   <article className="task-ai-card task-ai-history-card">
                     <header>
                       <h3>
-                        <span aria-hidden="true">✦</span> 上一轮建议
+                        <TaskPanelIcon name="spark" />
+                        <span>上一轮建议</span>
                       </h3>
                     </header>
                     <div className="task-ai-card-body">
@@ -428,10 +428,11 @@ export function TaskAiInspiration({
             return (
               <div key={entry.id} className="task-ai-turn is-assistant">
                 {result.steps.length > 0 && (
-                  <article className="task-ai-card task-ai-starter-card">
+                  <article className="task-ai-card task-ai-starter-card ai-well">
                     <header>
                       <h3>
-                        <span aria-hidden="true">⚡</span> 先迈出第一步
+                        <TaskPanelIcon name="spark" />
+                        <span>先迈出第一步</span>
                       </h3>
                     </header>
                     <div className="task-ai-card-body">
@@ -455,7 +456,8 @@ export function TaskAiInspiration({
                           }
                           onClick={() => void applyStarter(true)}
                         >
-                          {busy === "starter" ? "应用中…" : "▶ 加入并开番茄钟"}
+                          <TaskPanelIcon name="play" />
+                          <span>{busy === "starter" ? "应用中…" : "加入并开番茄钟"}</span>
                         </button>
                         <button
                           type="button"
@@ -465,7 +467,14 @@ export function TaskAiInspiration({
                           }
                           onClick={() => void applyStarter(false)}
                         >
-                          {applied.starter ? "✓ 已加入" : "仅加入这一步"}
+                          {applied.starter ? (
+                            <>
+                              <TaskPanelIcon name="check" />
+                              <span>已加入</span>
+                            </>
+                          ) : (
+                            <span>仅加入这一步</span>
+                          )}
                         </button>
                       </div>
                     </div>
@@ -476,7 +485,8 @@ export function TaskAiInspiration({
                   <article className="task-ai-card">
                     <header>
                       <h3>
-                        <span aria-hidden="true">✦</span> 智能完善
+                        <TaskPanelIcon name="spark" />
+                        <span>智能完善</span>
                       </h3>
                       <button
                         type="button"
@@ -484,11 +494,16 @@ export function TaskAiInspiration({
                         disabled={busy !== null || applied.refine}
                         onClick={() => void refine(result)}
                       >
-                        {busy === "refine"
-                          ? "应用中…"
-                          : applied.refine
-                            ? "✓ 已应用"
-                            : "应用"}
+                        {busy === "refine" ? (
+                          "应用中…"
+                        ) : applied.refine ? (
+                          <>
+                            <TaskPanelIcon name="check" />
+                            <span>已应用</span>
+                          </>
+                        ) : (
+                          "应用"
+                        )}
                       </button>
                     </header>
                     <div className="task-ai-card-body">
@@ -507,7 +522,8 @@ export function TaskAiInspiration({
                   <article className="task-ai-card">
                     <header>
                       <h3>
-                        <span aria-hidden="true">✦</span> 智能拆解
+                        <TaskPanelIcon name="spark" />
+                        <span>智能拆解</span>
                       </h3>
                       <button
                         type="button"
@@ -517,11 +533,16 @@ export function TaskAiInspiration({
                         }
                         onClick={() => void split()}
                       >
-                        {busy === "split"
-                          ? "应用中…"
-                          : applied.split
-                            ? "✓ 已应用"
-                            : `应用所选 (${selectedSteps.length})`}
+                        {busy === "split" ? (
+                          "应用中…"
+                        ) : applied.split ? (
+                          <>
+                            <TaskPanelIcon name="check" />
+                            <span>已应用</span>
+                          </>
+                        ) : (
+                          `应用所选 (${selectedSteps.length})`
+                        )}
                       </button>
                     </header>
                     <div className="task-ai-card-body">
@@ -529,7 +550,7 @@ export function TaskAiInspiration({
                         {steps.map((step, stepIndex) => (
                           <li
                             key={step.id}
-                            className={`task-ai-step-item ${step.selected ? "" : "is-muted"}`}
+                            className={`task-ai-step-item step-draft ${step.selected ? "" : "is-muted"}`}
                           >
                             <label className="task-ai-step-check">
                               <input
@@ -538,7 +559,7 @@ export function TaskAiInspiration({
                                 disabled={busy !== null || applied.split}
                                 onChange={() => toggleStep(step.id)}
                               />
-                              <span className="task-ai-step-num">{stepIndex + 1}</span>
+                              <span className="task-ai-step-num num">{stepIndex + 1}</span>
                             </label>
                             <div className="task-ai-step-content">
                               <input
@@ -626,7 +647,7 @@ export function TaskAiInspiration({
               placeholder={
                 waitingForAnswer
                   ? "回复 AI 的问题，继续生成拆解…"
-                  : "继续对话：补充背景、调整拆解粒度或提出要求…"
+                  : "继续对话：补充背景、调整拆解粒度…"
               }
               value={reply}
               disabled={loading || busy !== null}
@@ -653,7 +674,10 @@ export function TaskAiInspiration({
             </button>
           </div>
           <div className="task-ai-meta">
-            <span className="task-ai-disclaimer">内容由 AI 生成 · Enter 发送</span>
+            <span className="task-ai-disclaimer">
+              <span>内容由 AI 生成</span>
+              <span>Enter 发送</span>
+            </span>
             <button
               type="button"
               className="task-ai-copy-btn"

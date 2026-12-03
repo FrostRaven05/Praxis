@@ -199,7 +199,7 @@ export function ProjectTaskPanel({
   return (
     <aside
       id="project-task-panel"
-      className="task-detail reference-task-panel project-task-panel"
+      className="task-detail right-pane reference-task-panel project-task-panel"
       aria-label="项目任务详情"
       onKeyDown={(event) => {
         if (

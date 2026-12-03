@@ -4,6 +4,7 @@ import { AiPlannerPanel } from "../AiPlannerPanel";
 import { aiStorage, mobileAiContext } from "../ai-storage";
 import type { AiPlannerLaunch } from "../ai-planner-model";
 import { mobileStorage } from "../mobile-storage";
+import { MobileNavIcon } from "./MobileNavIcon";
 import {
   WorkspaceRejectedError,
   type WorkspaceCommand,
@@ -351,7 +352,7 @@ export function Inbox({
         </section>
       )}
       <h2>
-        待处理 · {captures.filter((e) => e.data.status !== "clarified").length}
+        待处理 <span className="num">{captures.filter((e) => e.data.status !== "clarified").length}</span>
       </h2>
       {!captures.length && <p className="pm-empty">随手记下，稍后再整理。</p>}
       {captures
@@ -362,9 +363,9 @@ export function Inbox({
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
               {String(c.data.rawText)}
             </p>
-            <small>
-              {c.data.status === "clarified" ? "已澄清" : "待处理"} ·{" "}
-              {new Date(c.updatedAt).toLocaleString()}
+            <small className="mx-inline-meta">
+              <span>{c.data.status === "clarified" ? "已澄清" : "待处理"}</span>
+              <span>{new Date(c.updatedAt).toLocaleString()}</span>
             </small>
             {Array.isArray(c.data.lastOutputs) &&
               c.data.lastOutputs.length > 0 &&
@@ -401,7 +402,27 @@ export function Inbox({
                   预览澄清
                 </button>
               )}
-              {c.data.status !== "clarified" && <button type="button" className="ai-planner-launch" disabled={disabled || !!text || !!source} onClick={() => setAiLaunch({ mode: "clarify", input: String(c.data.rawText), context: mobileAiContext(snapshot, null, { id: c.id, version: c.version, rawText: String(c.data.rawText) }) })}>✦ 整理想法</button>}
+              {c.data.status !== "clarified" && (
+                <button
+                  type="button"
+                  className="ai-planner-launch"
+                  disabled={disabled || !!text || !!source}
+                  onClick={() =>
+                    setAiLaunch({
+                      mode: "clarify",
+                      input: String(c.data.rawText),
+                      context: mobileAiContext(snapshot, null, {
+                        id: c.id,
+                        version: c.version,
+                        rawText: String(c.data.rawText),
+                      }),
+                    })
+                  }
+                >
+                  <MobileNavIcon name="sparkle" size={14} />
+                  <span>整理想法</span>
+                </button>
+              )}
             </div>
           </article>
         ))}

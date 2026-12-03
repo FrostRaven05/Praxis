@@ -69,18 +69,18 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border: 0;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #a289d2, #70509f);
-  color: white;
-  font-size: 16px;
-  font-weight: 600;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
 }
 .account-avatar svg {
-  width: 22px;
-  height: 22px;
+  width: 15px;
+  height: 15px;
 }
 .account-button-text {
   display: grid;
@@ -147,11 +147,11 @@
   box-sizing: border-box;
   width: min(420px, 100%);
   padding: 32px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 12px 40px rgb(30 25 18 / 6%);
+  border: 0;
+  border-radius: var(--radius-dialog, 16px);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
   font-family: var(--font-ui);
   font-size: 14px;
   text-align: left;
@@ -166,12 +166,13 @@
   width: 40px;
   height: 40px;
   margin: 0 auto 16px;
-  border-radius: 11px;
-  background: var(--primary-text);
-  color: var(--surface);
-  font-family: var(--font-title, var(--font-ui));
-  font-size: 24px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-ui);
+  font-size: 22px;
   font-weight: 700;
+  box-shadow: var(--shadow-sm);
 }
 .account-login-heading h2 {
   margin: 0;
@@ -262,19 +263,19 @@
 }
 :is(.account-auth-card, .settings-auth) .account-submit {
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   margin-top: 24px;
   padding: 10px 16px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--primary-text);
-  color: var(--surface);
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent);
+  color: var(--accent-ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 .account-submit:hover:not(:disabled) {
-  filter: brightness(0.92);
+  background: var(--accent-hover);
 }
 :is(.account-auth-card, .settings-auth) button:disabled,
 .account-panel button:disabled {
@@ -358,11 +359,10 @@
   flex-direction: column;
   width: 100%;
   min-height: 100dvh;
-  background: var(--surface-card, #fff);
-  color: var(--text-primary);
-  /* a plain sans face reads clearly at settings sizes */
-  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-  font-size: 15px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14.5px;
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
 }
@@ -373,52 +373,54 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
+  min-height: 52px;
   padding: 0 16px 0 22px;
+  border-bottom: 1px solid var(--rule);
 }
 .settings-dialog-layer {
   position: fixed;
   z-index: 900;
-  top: 32px;
+  top: 0;
   right: 0;
   bottom: 0;
   left: 0;
   display: grid;
   place-items: center;
   padding: 28px 24px;
-  background: rgb(20 16 12 / 28%);
+  background: var(--backdrop);
 }
 .settings-dialog-layer .settings-shell {
-  width: min(880px, 100%);
-  height: min(640px, 100%);
+  width: min(860px, 100%);
+  height: min(620px, 100%);
   min-height: 0;
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--radius-dialog, 16px);
   overflow: hidden;
-  box-shadow: 0 24px 60px rgb(20 16 12 / 22%);
+  box-shadow: var(--shadow-pop);
 }
 .settings-shell-bar h1 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
+  font-size: 17px;
+  font-weight: 700;
 }
 .settings-shell-close {
-  width: 32px;
-  height: 32px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-ctl, 8px);
   background: transparent;
-  color: var(--text-secondary);
-  font-size: 22px;
-  line-height: 1;
+  color: var(--ink-3);
   cursor: pointer;
 }
 .settings-shell-close:hover:not(:disabled) {
-  background: var(--surface-tertiary);
-  color: var(--text-primary);
+  background: var(--paper-well);
+  color: var(--ink);
 }
 .settings-shell-body {
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-columns: 192px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -426,7 +428,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px 24px;
+  padding: 12px;
+  background: var(--paper-sidebar);
+  border-right: 1px solid var(--rule);
 }
 .settings-shell-nav button {
   display: flex;
@@ -434,31 +438,34 @@
   gap: 10px;
   width: 100%;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-ctl, 8px);
   background: transparent;
-  color: var(--text-primary);
+  color: var(--ink-2);
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 .settings-shell-nav button svg {
-  width: 16px;
-  height: 16px;
-  color: var(--text-secondary);
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
 }
 .settings-shell-nav button[aria-current="page"] {
-  background: color-mix(in srgb, var(--primary) 28%, var(--surface-card));
-  box-shadow: inset 3px 0 0 var(--primary-text);
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
 }
 .settings-shell-nav button[aria-current="page"] svg {
-  color: var(--primary-text);
+  color: var(--accent);
 }
 .settings-shell-main {
   min-width: 0;
-  padding: 8px 48px 40px 12px;
+  padding: 20px 36px 40px;
   overflow: auto;
 }
 .settings-pane-heading h2 {
@@ -695,8 +702,9 @@ button.settings-row:hover:not(:disabled) {
 }
 .workspace.modern-workspace .settings-shell .settings-shell-nav button[aria-current="page"],
 .workspace.modern-workspace .settings-shell .settings-shell-nav button[aria-current="page"]:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--primary) 22%, var(--surface-card));
-  color: var(--primary-text);
+  background-color: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
   box-shadow: none;
 }
 .workspace.modern-workspace .settings-shell .settings-shell-close,
@@ -827,10 +835,10 @@ button.settings-row:hover:not(:disabled) {
   margin-top: 4px;
   padding: 24px 20px 22px;
   box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  border-radius: var(--radius-dialog, 16px);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-sm);
 }
 .settings-shell.is-account-only .account-login-heading {
   margin-bottom: 22px;
@@ -872,7 +880,21 @@ button.settings-row:hover:not(:disabled) {
 .sidebar-userbar .sidebar-account .account-button-arrow,
 .sidebar-userbar .sidebar-account .account-button-text small { display: none; }
 
-.update-notice { position: fixed; right: 16px; bottom: 16px; z-index: 100; display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text-primary); box-shadow: 0 4px 18px #0002; }
+.update-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
 .update-transfer {
   display: grid;
   gap: 4px;

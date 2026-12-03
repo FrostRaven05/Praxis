@@ -1,1745 +1,599 @@
 /*
- * Praxis visual redesign — loads last.
- * 只使用 DESIGN.md 语义令牌；通过更高特异性覆盖前面各层的零散样式。
+ * Praxis Alabaster & Deep Iris Desktop Shell — loads after component styles.
+ * Defines shared focus-measure containers, sidebar shell, serene 7-day strip,
+ * shared UI primitives, and clean modal/drawer rules with zero border+shadow double-ups.
  */
 
-/* ---------- 1. 基础令牌与壳层 ---------- */
+/* ---------- 1. Base Shell & Shared Utilities ---------- */
 .workspace.modern-workspace {
-  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
-  --radius-control: 10px;
-  --radius-card: 14px;
-  --hairline: color-mix(in srgb, var(--text-secondary) 16%, var(--surface));
-  --line: var(--hairline);
-  --accent-soft: color-mix(in srgb, var(--primary) 20%, var(--surface));
-  --accent-strong: color-mix(in srgb, var(--primary) 38%, var(--surface));
-  --row-hover: color-mix(in srgb, var(--text-secondary) 7%, var(--surface));
-  --shadow-soft:
-    0 1px 2px color-mix(in srgb, var(--text-primary) 5%, transparent),
-    0 4px 14px color-mix(in srgb, var(--text-primary) 4%, transparent);
-  --shadow-pop:
-    0 2px 6px color-mix(in srgb, var(--text-primary) 8%, transparent),
-    0 18px 44px color-mix(in srgb, var(--text-primary) 14%, transparent);
-  --content-max: 920px;
-  background: var(--surface-canvas);
-  color: var(--text-primary);
-  font-size: 14px;
+  --sidebar-width: 208px;
+  --inspector-width: 340px;
+  --content-max: 720px;
+  --content-wide: 960px;
+  --hairline: var(--rule);
+  --line: var(--rule);
+  --accent-soft: var(--accent-tint);
+  --accent-strong: var(--accent-line);
+  --row-hover: var(--paper-well);
+  --shadow-soft: var(--shadow-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
   line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 .workspace.modern-workspace :is(button, a, summary, [role="button"]) {
   -webkit-tap-highlight-color: transparent;
 }
-.workspace.modern-workspace button:not(:disabled):active {
-  transform: translateY(1px) scale(0.985);
-}
 .workspace.modern-workspace button:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.48;
 }
-.workspace.modern-workspace .reference-day,
-.workspace.modern-workspace .work-view {
-  background: var(--surface-canvas);
+.workspace.modern-workspace :is(input, textarea) {
+  caret-color: var(--accent);
 }
-
-/* ---------- 2. 侧栏 ---------- */
-.workspace.modern-workspace .sidebar {
-  padding: 22px 14px 14px;
-  background: var(--sidebar-surface);
-  border-right: 1px solid var(--hairline);
+.num,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
-.workspace.modern-workspace .brand {
-  margin: 0 8px 22px;
-  font-size: 19px;
-  letter-spacing: -0.3px;
-}
-.workspace.modern-workspace .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  font-size: 17px;
-}
-.workspace.modern-workspace .sidebar .nav-item {
-  min-height: 38px;
-  margin-top: 2px;
-  padding: 8px 12px;
-  gap: 10px;
-  border-radius: 9px;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-}
-.workspace.modern-workspace .sidebar .nav-item:hover {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .sidebar .nav-item.active {
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-weight: 600;
-}
-.workspace.modern-workspace .sidebar .nav-item.active::before {
-  display: none;
-}
-.workspace.modern-workspace .sidebar .nav-item svg {
+.svg-icon {
+  display: inline-block;
   flex-shrink: 0;
-  opacity: 0.85;
-}
-.workspace.modern-workspace .nav-shortcut {
-  margin-left: auto;
-  opacity: 0;
-  transition: opacity 160ms var(--ease-out);
-}
-.workspace.modern-workspace .nav-item:hover .nav-shortcut,
-.workspace.modern-workspace .nav-item:focus-visible .nav-shortcut {
-  opacity: 1;
-}
-.workspace.modern-workspace .sidebar-projects {
-  margin-top: 24px;
-}
-.workspace.modern-workspace .sidebar-project-heading {
-  margin: 0 8px 6px;
-}
-.workspace.modern-workspace .sidebar-project-heading h2 {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.workspace.modern-workspace .sidebar-project-list .project-card {
-  min-height: 36px;
-  padding: 7px 12px;
-  gap: 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-.workspace.modern-workspace .sidebar-project-list .project-card:hover {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .sidebar-project-list .project-card.active,
-.workspace.modern-workspace
-  .sidebar-project-list
-  .project-card[aria-current="page"] {
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-weight: 600;
-}
-.workspace.modern-workspace .sidebar-bottom {
-  padding-top: 12px;
-}
-.workspace.modern-workspace .sidebar-bottom .sidebar-settings {
-  min-height: 38px;
-  padding: 8px 12px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.workspace.modern-workspace .sidebar-bottom .sidebar-settings:hover,
-.workspace.modern-workspace .sidebar-bottom .sidebar-settings.active {
-  background: var(--accent-soft);
-  color: var(--primary-text);
+  vertical-align: middle;
 }
 
-/* ---------- 3. 顶部日期栏 ---------- */
-.workspace.modern-workspace .timeline-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  gap: 12px;
-  padding: 44px max(28px, calc((100% - var(--content-max)) / 2)) 14px 28px;
-  background: var(--surface-canvas);
-  border-bottom: 1px solid transparent;
-}
-.workspace.modern-workspace .timeline-navigation {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.workspace.modern-workspace .reference-day .date-strip-row {
-  flex: 0 1 auto;
-  width: auto;
-  gap: 8px;
-}
-.workspace.modern-workspace .reference-day .date-strip {
-  min-height: 0;
-  padding: 3px 6px;
-  gap: 2px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: none;
-}
-.workspace.modern-workspace .reference-day .date-strip button {
-  transition:
-    background 140ms var(--ease-out),
-    color 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
-}
-.workspace.modern-workspace .reference-day .date-strip .date-strip-day {
-  width: 36px;
-  height: 44px;
-  min-height: 44px;
-  border-radius: 10px;
-  background: transparent;
-  box-shadow: none;
-}
-.workspace.modern-workspace
-  .reference-day
-  .date-strip
-  .date-strip-day:hover:not(:disabled):not(.is-selected) {
-  background: var(--row-hover);
-}
-.workspace.modern-workspace
-  .reference-day
-  .date-strip-day.is-today:not(.is-selected) {
-  box-shadow: inset 0 0 0 1.5px var(--accent-strong);
-}
-.workspace.modern-workspace .reference-day .date-strip-day.is-selected {
-  background: var(--primary);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 55%, transparent);
-}
-.workspace.modern-workspace .reference-day .date-strip-arrow {
-  width: 30px;
-  height: 34px;
-  border-radius: 8px;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace
-  .reference-day
-  .date-strip-arrow:hover:not(:disabled) {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .reference-day .date-strip .date-strip-label {
-  padding: 6px 10px;
-  color: var(--text-primary);
-  font-weight: 500;
-}
-.workspace.modern-workspace
-  .reference-day
-  .date-strip
-  .date-strip-label:hover:not(:disabled) {
-  background: var(--row-hover);
-}
-.workspace.modern-workspace .reference-day .date-strip-today {
-  height: 36px;
-  border: 1px solid var(--hairline);
-  background: var(--surface-card);
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace
-  .reference-day
-  .date-strip-today:hover:not(:disabled) {
-  border-color: var(--accent-strong);
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .reference-day .date-strip-today:disabled {
-  display: none;
-}
-.workspace.modern-workspace .desktop-quick-create {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  margin-left: auto;
-  padding: 8px 16px;
-  border-radius: 10px;
-  background: var(--primary);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 14%, transparent);
-  color: var(--on-primary);
-  font-size: 14px;
-  font-weight: 600;
-  transition:
-    background 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out),
-    transform 160ms var(--ease-out);
-}
-.workspace.modern-workspace .desktop-quick-create:hover:not(:disabled) {
-  background: var(--primary-hover);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 50%, transparent);
-  transform: translateY(-1px);
-}
-.workspace.modern-workspace .timeline-more > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 38px;
-  padding: 8px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: 10px;
-  background: var(--surface-card);
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  list-style: none;
-  user-select: none;
-}
-.workspace.modern-workspace .timeline-more > summary::-webkit-details-marker {
-  display: none;
-}
-.workspace.modern-workspace .timeline-more > summary::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin: -3px 0 0 4px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform 160ms var(--ease-out);
-}
-.workspace.modern-workspace .timeline-more[open] > summary::after {
-  margin-top: 3px;
-  transform: rotate(225deg);
-}
-.workspace.modern-workspace .timeline-more[open] > summary {
-  border-color: var(--accent-strong);
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .timeline-more > nav {
-  width: 224px;
-  padding: 6px;
-  border-radius: 14px;
-  box-shadow: var(--shadow-pop);
-  animation: praxis-pop 160ms var(--ease-out);
-  transform-origin: top right;
-}
-.workspace.modern-workspace .timeline-more > nav button {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 8px;
-  color: var(--text-primary);
-  font-size: 14px;
-}
-.workspace.modern-workspace .timeline-more > nav button:hover {
-  background: var(--row-hover);
-}
-.workspace.modern-workspace .timeline-more > nav button[aria-pressed="true"] {
-  background: var(--accent-soft);
-  color: var(--primary-text);
-  font-weight: 600;
-}
-@keyframes praxis-pop {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.97);
-  }
-}
-
-/* ---------- 4. 内容列、快速录入、时段卡片、任务行 ---------- */
-.workspace.modern-workspace .reference-day {
-  --gutter: max(28px, calc((100% - var(--content-max)) / 2));
-}
-.workspace.modern-workspace .reference-day .capture-form {
-  min-height: 44px;
-  margin: 4px var(--gutter) 20px;
-  padding: 0;
-  gap: 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.workspace.modern-workspace .reference-day .capture-form:focus-within {
-  border: 0;
-  box-shadow: none;
-}
-.workspace.modern-workspace .reference-day .capture-form input {
-  min-height: 44px;
-  background: var(--surface-card);
-  font-size: 15px;
-}
-.workspace.modern-workspace .reference-day .capture-form input::placeholder {
-  color: var(--text-tertiary);
-}
-.workspace.modern-workspace .reference-day .capture-form .capture-add {
-  flex: none;
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .reference-day .capture-status {
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.workspace.modern-workspace .day-periods {
-  gap: 14px;
-  padding: 0 var(--gutter);
-}
-.workspace.modern-workspace .reference-day .day-period {
-  border-radius: 14px;
-  box-shadow: var(--shadow-soft);
-  transition:
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out);
-}
-.workspace.modern-workspace .reference-day .day-period.is-drop-target {
-  border-color: var(--primary-text);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-.workspace.modern-workspace .reference-day .list-heading {
-  min-height: 40px;
-  padding: 8px 20px;
-  border-bottom: 1px solid var(--hairline);
-  background: transparent;
-}
-.workspace.modern-workspace .reference-day .list-heading h2 {
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  letter-spacing: 0.02em;
-}
-.workspace.modern-workspace .reference-day .list-heading h2 span {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  background: var(--surface-tertiary);
-  color: var(--text-secondary);
-  font-size: 11px;
-}
-.workspace.modern-workspace .reference-day .period-empty {
-  min-height: 48px;
-  padding: 12px 20px;
-  color: var(--text-tertiary);
-  font-size: 13px;
-}
-.workspace.modern-workspace .reference-day .task-item {
-  min-height: 52px;
-  padding: 6px 16px 6px 20px;
-  border-bottom: 1px solid var(--hairline);
-}
-.workspace.modern-workspace .reference-day .task-item:has(.task-row.selected) {
-  background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--primary-text);
-}
-.workspace.modern-workspace .reference-day .task-row {
-  border-radius: 8px;
-  cursor: pointer;
-}
-.workspace.modern-workspace .reference-day .task-title {
-  font-size: 15px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .reference-day .task-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.workspace.modern-workspace .task-card-note {
-  display: block;
-  max-width: 100%;
-  margin-top: 2px;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.4;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.workspace.modern-workspace .reference-day .task-item.completed .task-title {
-  color: var(--text-tertiary);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(
-    in srgb,
-    var(--text-tertiary) 60%,
-    transparent
-  );
-}
-.workspace.modern-workspace .reference-day .task-meta {
-  margin-top: 2px;
-}
-.workspace.modern-workspace .task-circle,
-.workspace.modern-workspace .completion-toggle {
-  transition:
-    transform 180ms var(--ease-spring),
-    border-color 140ms var(--ease-out),
-    background 140ms var(--ease-out);
-}
-.workspace.modern-workspace
-  .completion-toggle:hover:not(:disabled)
-  .task-circle {
-  border-color: var(--primary-text);
-  background: var(--accent-soft);
-  transform: scale(1.08);
-}
-.workspace.modern-workspace .reference-day .completed-section {
-  margin: 20px var(--gutter) 0;
-}
-.workspace.modern-workspace .reference-day .completed-heading {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .reference-day .completed-heading:hover {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .timeline-attention {
-  margin: 0 var(--gutter) 20px;
-  border-radius: 14px;
-  border-color: color-mix(in srgb, var(--warning) 30%, var(--hairline));
-  background: var(--warning-surface);
-}
-.workspace.modern-workspace .reference-day .error,
-.workspace.modern-workspace .reference-day .load-error {
-  margin: 0 var(--gutter) 16px;
-  padding: 12px 16px;
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--hairline));
-  border-radius: 12px;
-  background: var(--danger-surface);
-  color: var(--danger-text);
-  font-size: 13px;
-}
-.workspace.modern-workspace .reference-day .loading {
-  margin: 24px var(--gutter);
-  color: var(--text-secondary);
-}
-
-/* ---------- 5. 右侧详情面板 ---------- */
-.workspace.modern-workspace .reference-task-panel {
-  border-left: 1px solid var(--hairline);
-  background: var(--surface-card);
-  box-shadow: -12px 0 32px
-    color-mix(in srgb, var(--text-primary) 4%, transparent);
-  animation: praxis-slide-in 220ms var(--ease-out);
-}
-@keyframes praxis-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-}
-.workspace.modern-workspace .task-panel-toolbar {
-  gap: 10px;
-  padding: 14px 16px 6px 20px;
-}
-.workspace.modern-workspace .task-status-pill {
-  padding: 3px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-tertiary);
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .task-panel-toolbar-actions button,
-.workspace.modern-workspace .task-panel-toolbar-actions button:hover:not(:disabled),
-.workspace.modern-workspace .task-panel-toolbar-actions button:focus,
-.workspace.modern-workspace .task-panel-toolbar-actions button:focus-visible,
-.workspace.modern-workspace .reference-task-panel .task-panel-dismiss,
-.workspace.modern-workspace .reference-task-panel .task-panel-dismiss:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel .task-panel-dismiss:focus,
-.workspace.modern-workspace .reference-task-panel .task-panel-dismiss:focus-visible {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  outline: none;
-  background: transparent;
-  background-color: transparent;
-  color: var(--text-secondary);
-  box-shadow: none;
-  transition:
-    background 140ms var(--ease-out),
-    color 140ms var(--ease-out);
-}
-.workspace.modern-workspace .task-panel-toolbar-actions button:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel .task-panel-dismiss:hover:not(:disabled) {
-  background: transparent;
-  background-color: transparent;
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .task-panel-intro {
-  padding: 0 24px 16px;
-}
-.workspace.modern-workspace .reference-task-panel .task-panel-title {
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-.workspace.modern-workspace .reference-task-panel .task-panel-notes {
-  margin: 8px 0 16px;
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-.workspace.modern-workspace
-  .reference-task-panel
-  :is(.task-panel-title, .task-panel-notes) {
-  border-radius: 8px;
-  transition:
-    background 140ms var(--ease-out),
-    border-color 140ms var(--ease-out);
-}
-.workspace.modern-workspace
-  .reference-task-panel
-  :is(.task-panel-title, .task-panel-notes):hover {
-  background: var(--row-hover);
-}
-.workspace.modern-workspace
-  .reference-task-panel
-  :is(.task-panel-title, .task-panel-notes):focus {
-  background: var(--surface);
-  border-color: var(--primary-text);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  outline: none;
-}
-.workspace.modern-workspace .task-date-options {
-  border: 0;
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .task-date-options button {
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.workspace.modern-workspace .task-date-options button:hover:not(:disabled) {
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .task-date-options button[aria-pressed="true"],
-.workspace.modern-workspace .task-date-options button.active {
-  background: var(--surface-card);
-  color: var(--primary-text);
-  box-shadow: var(--shadow-soft);
-}
-.workspace.modern-workspace .task-panel-field,
-.workspace.modern-workspace .task-panel-project-field {
-  flex-shrink: 0;
-  min-height: min-content;
-  gap: 14px;
-  padding: 14px 24px;
-  border-top: 1px solid var(--hairline);
-}
-.workspace.modern-workspace .task-panel-field > .task-panel-icon,
-.workspace.modern-workspace .task-panel-project-field > .task-panel-icon {
-  width: 18px;
-  height: 18px;
-  margin-top: 2px;
-  color: var(--text-tertiary);
-}
-.workspace.modern-workspace .task-panel-field-body > label,
-.workspace.modern-workspace .task-panel-field-label {
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .task-panel-extra {
-  padding-block: 0;
-}
-.workspace.modern-workspace .task-panel-extra > summary {
-  padding-block: 12px;
-  font-weight: 500;
-  transition: color 140ms var(--ease-out);
-}
-.workspace.modern-workspace .task-panel-extra > summary:hover {
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .task-panel-secondary {
-  padding: 16px 24px;
-}
-.workspace.modern-workspace .task-panel-footer {
-  min-height: 44px;
-  padding: 10px 24px;
-  border-top: 1px solid var(--hairline);
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.workspace.modern-workspace .task-panel-footer .status-dot {
-  background: var(--success);
-}
-.workspace.modern-workspace .task-effort-options {
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .task-effort-options button {
-  border-radius: 6px;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.workspace.modern-workspace .task-effort-options button[aria-pressed="true"] {
-  background: var(--surface-card);
-  color: var(--primary-text);
-  box-shadow: var(--shadow-soft);
-}
-
-/* ---------- 6. 工作视图页面（搜索 / 项目 / 习惯 / 设置等） ---------- */
-.workspace.modern-workspace .work-view {
-  --gutter: max(28px, calc((100% - var(--content-max)) / 2));
-  padding: 0 0 56px;
-}
-.workspace.modern-workspace
-  .work-view
-  > :not(.timeline-header):not(.work-overlay) {
-  margin-inline: var(--gutter);
-}
-.workspace.modern-workspace .work-view .page-heading {
-  margin-top: 32px;
-  margin-bottom: 4px;
-}
-.workspace.modern-workspace .work-view .timeline-header {
-  margin-inline: 0;
-  padding-inline: var(--gutter);
-}
-.workspace.modern-workspace .page-heading h1,
-.workspace.modern-workspace .inbox-toolbar h1,
-.workspace.modern-workspace .settings-heading h1 {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-}
-.workspace.modern-workspace .page-description {
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-.workspace.modern-workspace .work-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 12px 0 20px;
-  padding: 3px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .work-tabs button {
-  min-height: 32px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-.workspace.modern-workspace .work-tabs button[aria-pressed="true"] {
-  background: var(--surface-card);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-soft);
-}
-
-/* 通用表单控件 */
-.workspace.modern-workspace
-  :is(input, select, textarea):not(
-    [type="checkbox"],
-    [type="radio"],
-    [type="range"]
-  ) {
-  min-height: 38px;
-  padding: 7px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 14px;
-  transition:
-    border-color 160ms var(--ease-out),
-    box-shadow 160ms var(--ease-out),
-    background 160ms var(--ease-out);
-}
-.workspace.modern-workspace
-  :is(input, select, textarea):not(
-    [type="checkbox"],
-    [type="radio"],
-    [type="range"]
-  ):hover:not(:disabled) {
-  border-color: var(--accent-strong);
-}
-.workspace.modern-workspace
-  :is(input, select, textarea):not(
-    [type="checkbox"],
-    [type="radio"],
-    [type="range"]
-  ):focus-visible {
-  border-color: var(--primary-text);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  outline: none;
-}
-.workspace.modern-workspace select {
-  appearance: none;
-  padding-right: 32px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
-    linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
-  background-position:
-    calc(100% - 17px) 50%,
-    calc(100% - 12px) 50%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  cursor: pointer;
-}
-.workspace.modern-workspace input[type="checkbox"],
-.workspace.modern-workspace input[type="radio"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--primary-text);
-  cursor: pointer;
-}
-
-/* 通用按钮：次按钮 / 主按钮 / 危险按钮 */
-.workspace.modern-workspace
-  :is(
-    .work-view,
-    .work-dialog,
-    .work-overlay,
-    .simple-inbox,
-    .simple-project-workspace
-  )
-  button:not(.nav-item):not([aria-pressed]):not(.primary):not(.danger):not(
-    .icon-button
-  ):not(.task-row):not(.completion-toggle):not(.desktop-quick-create):not(
-    [class*="link"]
-  ):not([class*="date-"]):not([class*="personal-todo-"]):not(
-    .kanban-task-title
-  ):not(.personal-project-open):not(.task-panel-dismiss):not(
-    .task-description-image
-  ):not(.task-subtask-delete):not(.project-settings-button) {
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-control);
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  transition:
-    background 140ms var(--ease-out),
-    border-color 140ms var(--ease-out),
-    transform 140ms var(--ease-out);
-}
-.workspace.modern-workspace
-  :is(
-    .work-view,
-    .work-dialog,
-    .work-overlay,
-    .simple-inbox,
-    .simple-project-workspace
-  )
-  button:not(.nav-item):not([aria-pressed]):not(.primary):not(.danger):not(
-    .icon-button
-  ):not(.task-row):not(.completion-toggle):not(.desktop-quick-create):not(
-    [class*="link"]
-  ):not([class*="date-"]):not([class*="personal-todo-"]):not(
-    .kanban-task-title
-  ):not(.personal-project-open):not(.task-panel-dismiss):not(
-    .task-description-image
-  ):not(.task-subtask-delete):not(.project-settings-button):hover:not(:disabled) {
-  border-color: var(--accent-strong);
-  background: var(--row-hover);
-}
-.workspace.modern-workspace button.primary,
-.workspace.modern-workspace button[type="submit"].primary {
-  min-height: 36px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
-}
-.workspace.modern-workspace button.primary:hover:not(:disabled) {
-  background: var(--primary-hover);
-}
-.workspace.modern-workspace button.danger {
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--danger-surface);
-  color: var(--danger-text);
-}
-.workspace.modern-workspace button.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 18%, var(--surface));
-}
-
-/* ---------- 7. 搜索与筛选 ---------- */
-.workspace.modern-workspace .search-views {
-  gap: 20px;
-  margin-top: 8px;
-}
-.workspace.modern-workspace .search-views .view-shortcuts button {
-  min-height: 32px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--surface-card);
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-.workspace.modern-workspace
-  .search-views
-  .view-shortcuts
-  button:hover:not(:disabled) {
-  border-color: var(--primary-text);
-  background: var(--accent-soft);
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .search-views .search-text {
-  gap: 8px;
-}
-.workspace.modern-workspace .search-views .search-text > label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .search-views .search-input-row input {
-  min-height: 46px;
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-}
-.workspace.modern-workspace .search-views .search-input-row button.primary {
-  min-height: 46px;
-  padding-inline: 22px;
-  border-radius: 12px;
-}
-.workspace.modern-workspace .search-views fieldset {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  align-items: end;
-  gap: 14px 16px;
-  padding: 36px 20px 18px;
-  position: relative;
-  border: 1px solid var(--hairline);
-  border-radius: 14px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-}
-.workspace.modern-workspace .search-views fieldset legend {
-  position: absolute;
-  top: 12px;
-  left: 20px;
-  float: none;
-  width: auto;
-  padding: 0;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.workspace.modern-workspace .search-views fieldset label {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.workspace.modern-workspace
-  .search-views
-  fieldset
-  label:has(input[type="checkbox"]) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  color: var(--text-primary);
-  font-size: 14px;
-}
-.workspace.modern-workspace
-  .search-views
-  :is(select, input:not([type="checkbox"])) {
+/* Centered focus measures */
+.focus-measure {
   width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
 }
-.workspace.modern-workspace .search-views article {
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: var(--shadow-soft);
-  transition: border-color 140ms var(--ease-out);
-}
-.workspace.modern-workspace .search-views article:hover {
-  border-color: var(--accent-strong);
+.focus-measure-wide,
+.focus-measure.wide {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
 }
 
-/* ---------- 8. 弹窗 / 遮罩 / 空状态 ---------- */
-.workspace.modern-workspace .work-overlay {
-  background: var(--backdrop);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  animation: praxis-fade 180ms var(--ease-out);
-}
-.workspace.modern-workspace .work-dialog {
-  padding: 28px;
-  border: 1px solid var(--hairline);
-  border-radius: 20px;
-  box-shadow: var(--shadow-pop);
-  animation: praxis-rise 240ms var(--ease-out);
-}
-@keyframes praxis-fade {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes praxis-rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
-  }
-}
-.workspace.modern-workspace :is(.empty-state, .load-error) {
-  padding: 32px;
-  border: 1px dashed var(--hairline);
-  background: transparent;
-  color: var(--text-secondary);
-  text-align: center;
-}
-.workspace.modern-workspace
-  :is(
-    .work-group,
-    .habits-panel,
-    .habit-card,
-    .project-card:not(.sidebar-project-list .project-card)
-  ) {
-  border-radius: var(--radius-card);
-  border-color: var(--hairline);
-  box-shadow: var(--shadow-soft);
-}
-
-/* ---------- 9. 键盘焦点与降低动效 ---------- */
-.workspace.modern-workspace :is(button, a, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-@media (max-width: 900px) {
-  .workspace.modern-workspace .timeline-header {
-    padding-inline: 20px;
-  }
-  .workspace.modern-workspace .desktop-quick-create {
-    margin-left: 0;
-  }
-  .workspace.modern-workspace {
-    --gutter: 20px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .workspace.modern-workspace *,
-  .workspace.modern-workspace *::before,
-  .workspace.modern-workspace *::after {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-
-/* Keep date navigation compact when the task inspector reduces the content width. */
-.workspace.modern-workspace .reference-day .timeline-navigation {
-  container-type: inline-size;
-}
-.workspace.modern-workspace .reference-day .date-strip-row {
-  width: max-content;
-  max-width: 100%;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-.workspace.modern-workspace .reference-day .date-strip {
-  display: grid;
-  grid-template-columns: 26px auto 26px auto;
-  flex: 0 0 auto;
-  width: max-content;
-  max-width: 100%;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.workspace.modern-workspace .reference-day .date-strip-days {
-  display: grid;
-  grid-template-columns: repeat(7, 36px);
-  min-width: 0;
-  gap: 2px;
-}
-.workspace.modern-workspace .reference-day .date-strip .date-strip-day {
-  width: 100%;
-  min-width: 0;
-  max-width: 36px;
-  justify-self: center;
-  min-height: 36px;
-  height: 36px;
-  padding: 2px;
-}
-.workspace.modern-workspace .reference-day .date-strip-arrow {
-  width: 26px;
-  padding: 2px;
-}
-.workspace.modern-workspace .reference-day .date-strip .date-strip-label {
-  flex-basis: auto;
-  margin: 0;
-  font-size: 12px;
-  padding: 4px 6px;
-  white-space: nowrap;
-}
-.workspace.modern-workspace .reference-day .date-strip-today {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-.workspace.modern-workspace .reference-day .date-strip-today:disabled {
-  display: none;
-}
-@container (max-width: 490px) {
-  .workspace.modern-workspace .reference-day .date-strip-row,
-  .workspace.modern-workspace .reference-day .date-strip {
-    width: 100%;
-  }
-  .workspace.modern-workspace .reference-day .date-strip {
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
-  }
-  .workspace.modern-workspace .reference-day .date-strip-days {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-  .workspace.modern-workspace .reference-day .date-strip .date-strip-label {
-    grid-column: 1 / -1;
-    justify-self: center;
-    min-height: 26px;
-    height: 26px;
-    padding-block: 0;
-  }
-}
-.workspace.modern-workspace .inbox-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 8px;
-}
-.workspace.modern-workspace .inbox-row .inbox-task-title {
-  flex: 1;
-  min-width: 0;
-}
-.workspace.modern-workspace .inbox-row .completion-toggle {
-  flex-shrink: 0;
-  width: 32px;
-  min-width: 32px;
-  min-height: 32px;
-  padding: 4px;
-  border: 0;
-  background: transparent;
-}
-.workspace.modern-workspace .simple-inbox .completed-section {
-  margin-top: 20px;
-}
-.workspace.modern-workspace .simple-inbox .completed-section summary {
-  cursor: pointer;
-  padding: 12px 0;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .inbox-row.completed .inbox-task-title {
-  text-decoration: line-through;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .task-description-field {
-  position: relative;
-  margin: 2px 0 14px;
-}
-.workspace.modern-workspace .task-description {
-  position: relative;
-  min-height: 48px;
-  max-height: 220px;
-  overflow: auto;
-  padding: 4px 32px 4px 0;
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  outline: none;
-}
-.workspace.modern-workspace .task-description p {
-  margin: 0;
-}
-.workspace.modern-workspace .task-description img {
-  display: block;
-  max-width: 100%;
-  margin: 8px 0;
-  border-radius: 8px;
-}
-.workspace.modern-workspace .task-description[data-empty="true"]::before {
-  content: attr(data-placeholder);
-  position: absolute;
-  color: var(--text-secondary);
-  pointer-events: none;
-}
-.workspace.modern-workspace .task-description-image {
-  position: absolute;
-  top: 4px;
-  right: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .task-description-image:hover:not(:disabled) {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .task-description-image svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.workspace.modern-workspace .task-description-error {
-  margin: 4px 0 0;
-  color: var(--danger, #b8432f);
-  font-size: 12px;
-}
-.workspace.modern-workspace .reference-task-panel :is(.task-panel-title, .task-panel-notes),
-.workspace.modern-workspace .reference-task-panel :is(.task-panel-title, .task-panel-notes):hover,
-.workspace.modern-workspace .reference-task-panel :is(.task-panel-title, .task-panel-notes):focus,
-.workspace.modern-workspace .reference-task-panel :is(.task-panel-title, .task-panel-notes):focus-visible {
-  min-height: 0;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-}
-.workspace.modern-workspace .task-date-options {
-  flex-wrap: wrap;
-  width: auto;
-  max-width: 100%;
-  border-radius: 18px;
-}
-.workspace.modern-workspace .task-panel-project {
-  min-width: 0;
-}
-.workspace.modern-workspace .task-panel-project label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding: 2px 8px 2px 12px;
-  border-radius: 999px;
-  background: var(--surface-tertiary);
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.workspace.modern-workspace .task-panel-project label > span {
-  flex: 0 0 auto;
-}
-.workspace.modern-workspace .task-panel-toolbar .task-panel-project select,
-.workspace.modern-workspace .task-panel-toolbar .task-panel-project select:hover:not(:disabled),
-.workspace.modern-workspace .task-panel-toolbar .task-panel-project select:focus,
-.workspace.modern-workspace .task-panel-toolbar .task-panel-project select:focus-visible {
-  width: auto;
-  max-width: 160px;
-  min-height: 28px;
-  padding: 2px 18px 2px 2px;
-  border: 0;
-  border-radius: 999px;
-  background-color: transparent;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236e6e80' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 1px center;
-  background-size: 12px 12px;
-  background-repeat: no-repeat;
-  box-shadow: none;
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-.workspace.modern-workspace .task-panel-project-error {
-  margin: 2px 0 0;
-  color: var(--danger, #b8432f);
-  font-size: 12px;
-}
-.workspace.modern-workspace .task-panel-toolbar > .task-panel-complete {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .task-panel-toolbar > .task-panel-complete:hover {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .task-panel-toolbar > .task-panel-complete[aria-pressed="true"] {
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .task-date-options .date-picker-trigger > svg:first-child {
-  display: none;
-}
-.workspace.modern-workspace .task-reminder {
-  align-items: center;
-  min-height: 52px;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.workspace.modern-workspace .task-reminder .date-picker {
-  flex: 1;
-  min-width: 0;
-}
-.workspace.modern-workspace .task-reminder .date-picker-trigger {
-  width: 100%;
-  justify-content: flex-start;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 450;
-}
-.workspace.modern-workspace .task-reminder .date-picker-trigger svg {
-  display: none;
-}
-.workspace.modern-workspace .task-workload {
-  align-items: center;
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-.workspace.modern-workspace .task-workload > span {
-  color: var(--text-primary);
-  font-size: 14px;
-  white-space: nowrap;
-}
-.workspace.modern-workspace .task-workload .task-effort-options {
-  margin-left: auto;
-  gap: 0;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.workspace.modern-workspace .task-workload .task-effort-options button {
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: none;
-}
-.workspace.modern-workspace .task-workload .task-effort-options button[aria-pressed="true"] {
-  background: var(--surface-tertiary);
-  color: var(--text-primary);
-  box-shadow: none;
-}
-.workspace.modern-workspace .task-panel-scroll {
-  display: flex;
-  flex-direction: column;
-}
-.workspace.modern-workspace .reference-task-panel .task-panel-form,
-.workspace.modern-workspace .reference-task-panel .task-panel-form > fieldset {
-  display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
-  min-height: 100%;
-}
-.workspace.modern-workspace .reference-task-panel input.task-panel-subtitle,
-.workspace.modern-workspace .reference-task-panel input.task-panel-subtitle:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel input.task-panel-subtitle:focus,
-.workspace.modern-workspace .reference-task-panel input.task-panel-subtitle:focus-visible {
-  width: 100%;
-  min-height: 0;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  outline: none;
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-.workspace.modern-workspace .reference-task-panel input.task-panel-subtitle::placeholder {
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .task-panel-form > fieldset > .task-description-field {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 240px;
-  margin: 12px 24px 24px;
-}
-.workspace.modern-workspace .task-panel-form > fieldset > .task-description-field .task-description {
-  flex: 1;
-  min-height: 220px;
-  max-height: none;
-}
-
-/* 项目页：标题旁是项目设置，任务区只切换列表和看板 */
-.workspace.modern-workspace .simple-project-workspace .project-summary {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
-  column-gap: 10px;
-  row-gap: 2px;
-  align-items: center;
-  width: 100%;
-  max-width: 100%;
-  padding: 14px 16px;
-  margin: 0 0 14px;
-  border: 1px solid var(--hairline);
-  border-radius: 16px;
-  background: var(--surface-card);
-  box-shadow: none;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-icon {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  width: 22px;
-  height: 22px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-icon .project-icon {
-  width: 20px;
-  height: 20px;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-main {
-  display: contents;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-heading {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-settings-button,
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-settings-button:hover:not(:disabled),
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-settings-button:focus-visible {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  margin-left: 2px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-tertiary);
-  box-shadow: none;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-settings-button:hover:not(:disabled) {
-  background: var(--row-hover);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary h2 {
-  font-size: 20px;
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: 0;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-outcome,
-.workspace.modern-workspace .simple-project-workspace .project-summary small {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-heading,
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-outcome,
-.workspace.modern-workspace .simple-project-workspace .project-summary small {
-  grid-column: 2;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .personal-project-progress {
-  display: flex;
-  grid-column: 1 / 3;
-  flex-wrap: wrap;
-  align-items: center;
-  max-width: 100%;
-  margin: 6px 0 0;
-  padding: 0;
-  gap: 8px;
-  overflow: visible;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary progress {
-  width: 88px;
-  height: 6px;
-}
-.workspace.modern-workspace .simple-project-workspace .ai-planner-launch-group {
-  margin: 0 0 12px;
-}
-.workspace.modern-workspace .simple-project-workspace .ai-planner-launch,
-.workspace.modern-workspace .simple-project-workspace .ai-planner-launch:hover:not(:disabled),
-.workspace.modern-workspace .simple-project-workspace .ai-planner-launch:focus-visible {
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-card);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: var(--shadow-soft);
-  transform: none;
-}
-.workspace.modern-workspace .simple-project-workspace .ai-planner-launch:hover:not(:disabled) {
-  background: var(--row-hover);
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary {
+/* Prototype shared primitives */
+.page-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 16px;
 }
-.workspace.modern-workspace .simple-project-workspace .project-summary-icon {
-  grid-column: auto;
-  grid-row: auto;
-  align-self: flex-start;
-  margin-top: 2px;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-main {
+.title-wrap {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: baseline;
+  gap: 16px;
+  flex-wrap: wrap;
   min-width: 0;
+}
+.page-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.ring-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink-3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.seg {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: var(--radius-ctl);
+  background: var(--paper-well);
   gap: 2px;
 }
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-heading,
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-outcome,
-.workspace.modern-workspace .simple-project-workspace .project-summary small,
-.workspace.modern-workspace .simple-project-workspace .project-summary .personal-project-progress {
-  grid-column: auto;
+.seg button {
+  border: 0;
+  background: transparent;
+  padding: 4px 12px;
+  min-height: 28px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
 }
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-heading h2 {
+.seg button:hover:not(:disabled) {
+  color: var(--ink);
+}
+.seg button.active,
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"] {
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.btn-primary {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 8px 16px;
+  min-height: 32px;
+  border-radius: var(--radius-ctl);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn-ghost {
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  padding: 4px 12px;
+  min-height: 30px;
+  border-radius: var(--radius-ctl);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.btn-iris-soft {
+  border: 0;
+  background: var(--accent-tint);
+  color: var(--accent);
+  padding: 6px 12px;
+  min-height: 32px;
+  border-radius: var(--radius-ctl);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.btn-iris-soft:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.chip-btn {
+  border: 1px solid var(--rule);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  padding: 4px 12px;
+  min-height: 28px;
+  border-radius: var(--radius-ctl);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.chip-btn:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.chip-btn.active,
+.chip-btn[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  border-color: var(--accent-line);
+  font-weight: 600;
+}
+.icon-btn {
+  border: 0;
+  background: transparent;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--radius-ctl);
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.focus-whisper-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition:
+    opacity var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.focus-whisper-btn.is-visible,
+.focus-whisper-btn:focus-visible,
+.focus-whisper-btn:hover {
+  opacity: 1;
+}
+.focus-whisper-btn:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.tag-pill {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+  background: var(--paper-well);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.tag-pill.iris {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.tag-pill.amber {
+  background: var(--dawn-tint);
+  color: var(--dawn-ink);
+}
+.tag-pill.green {
+  background: var(--success-tint);
+  color: var(--success-text);
+}
+.tag-pill.red {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+.ai-well {
+  background: var(--paper-well);
+  border: 0;
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+.progress-track {
+  width: 100%;
+  height: 6px;
+  min-height: 6px;
+  border-radius: var(--radius-ctl);
+  background: var(--paper-well);
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-ctl);
+}
+.proj-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* ---------- 2. Serene 2-Column Sidebar (~208px) ---------- */
+.workspace.modern-workspace .sidebar {
+  width: var(--sidebar-width);
+  padding: 16px 12px 12px;
+  background: var(--paper-sidebar);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.desktop-shell .workspace.modern-workspace {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.desktop-shell .workspace.modern-workspace::-webkit-scrollbar-track {
+  margin-top: 36px;
+  margin-bottom: 8px;
+}
+/* Keep the review scrollbar below the window controls in WebView2. */
+@media (forced-colors: none) {
+  .desktop-shell .workspace.modern-workspace:has(> .desktop-review) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .desktop-shell .workspace.modern-workspace:has(> .desktop-review)::-webkit-scrollbar {
+    width: 10px;
+  }
+  .desktop-shell .workspace.modern-workspace:has(> .desktop-review)::-webkit-scrollbar-button {
+    display: none;
+  }
+  .desktop-shell .workspace.modern-workspace:has(> .desktop-review)::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 28%, transparent) padding-box;
+  }
+  .desktop-shell .workspace.modern-workspace:has(> .desktop-review)::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--ink) 48%, transparent);
+  }
+}
+.desktop-shell .workspace.modern-workspace .sidebar {
+  padding-top: 28px;
+}
+.workspace.modern-workspace .brand,
+.workspace.modern-workspace .brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0 8px 4px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.workspace.modern-workspace .brand > span,
+.workspace.modern-workspace .brand-wordmark {
+  font-family: "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: 600;
+  font-style: italic;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  background: linear-gradient(130deg, oklch(22% 0.04 276) 15%, oklch(46% 0.175 276) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-right: 2px;
+}
+.workspace.modern-workspace .brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-ctl);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+.workspace.modern-workspace .brand-dot {
+  display: none;
+}
+
+.workspace.modern-workspace .nav-shortcut {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--paper-well);
+  color: var(--ink-2);
+  font-family: var(--font-data);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Primary navigation items */
+.workspace.modern-workspace .sidebar .nav-item {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 2px;
+  padding: 8px 12px;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .sidebar .nav-item:not(.active):not([aria-current="page"]):hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.workspace.modern-workspace .sidebar .nav-item.active,
+.workspace.modern-workspace .sidebar .nav-item[aria-current="page"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+.workspace.modern-workspace .sidebar .nav-item.active::before {
+  display: none;
+}
+.workspace.modern-workspace .sidebar .nav-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.workspace.modern-workspace .sidebar .nav-item svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke-width: 1.5;
+  color: currentColor;
+  opacity: 0.85;
+}
+.workspace.modern-workspace .sidebar .nav-item.active svg {
+  opacity: 1;
+}
+.workspace.modern-workspace .sidebar .nav-count {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.workspace.modern-workspace .sidebar .nav-item.active .nav-count {
+  color: var(--accent);
+}
+
+/* Sidebar Projects list */
+.workspace.modern-workspace .sidebar-projects {
+  margin-top: 20px;
+  padding-top: 0;
+  border-top: 0;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.workspace.modern-workspace .sidebar-project-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 12px 8px;
+}
+.workspace.modern-workspace .sidebar-project-heading h2,
+.workspace.modern-workspace .sidebar-project-heading .project-list-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+.workspace.modern-workspace .sidebar-project-heading .project-list-link:hover {
+  color: var(--ink);
+}
+.workspace.modern-workspace .sidebar-project-heading .new-project-button,
+.workspace.modern-workspace .sidebar-project-heading .proj-add-mini {
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.workspace.modern-workspace .sidebar-project-heading .new-project-button:hover:not(:disabled),
+.workspace.modern-workspace .sidebar-project-heading .proj-add-mini:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--accent);
+}
+.workspace.modern-workspace .sidebar-project-list {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0;
+}
+.workspace.modern-workspace .sidebar-project-list .project-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 7px 12px;
+  gap: 8px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .sidebar-project-list .project-card:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.workspace.modern-workspace .sidebar-project-list .project-card.active,
+.workspace.modern-workspace .sidebar-project-list .project-card.selected,
+.workspace.modern-workspace .sidebar-project-list .project-card[aria-current="page"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.workspace.modern-workspace .sidebar-project-list .project-card strong {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: inherit;
+  color: inherit;
 }
-.workspace.modern-workspace .simple-project-workspace .project-summary .project-settings-button .project-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary .personal-project-progress {
-  width: 100%;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-aside {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  align-self: center;
-  gap: 8px;
+.workspace.modern-workspace .sidebar-project-count {
   margin-left: auto;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-aside .ai-planner-launch-group {
-  justify-content: flex-end;
-  margin: 0;
-}
-.workspace.modern-workspace .simple-project-workspace .project-summary-aside .project-view-controls {
-  margin-left: 0;
-}
-.workspace.modern-workspace .today.simple-project-workspace {
-  width: calc(100vw - var(--sidebar-width, 238px));
-  max-width: calc(100vw - var(--sidebar-width, 238px));
-}
-.workspace.modern-workspace:has(.task-detail) .today.simple-project-workspace {
-  width: calc(100vw - var(--sidebar-width, 238px) - var(--inspector-width, 360px));
-  max-width: calc(100vw - var(--sidebar-width, 238px) - var(--inspector-width, 360px));
-}
-.workspace.modern-workspace .simple-project-workspace .project-view-toolbar {
-  justify-content: space-between;
-  flex-wrap: nowrap;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 0;
-  margin: 0 0 12px;
   padding: 0;
-  border: 0;
-}
-.workspace.modern-workspace .simple-project-workspace .project-view-controls {
-  gap: 2px;
-  margin-left: auto;
-  max-width: 100%;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-tertiary);
-}
-.workspace.modern-workspace .simple-project-workspace .project-view-tabs {
-  gap: 2px;
-  padding: 0;
-  border: 0;
   border-radius: 0;
   background: transparent;
+  color: var(--ink-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
-.workspace.modern-workspace .simple-project-workspace .project-view-tabs button,
-.workspace.modern-workspace .simple-project-workspace .project-view-tabs button:hover:not(:disabled) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
+.workspace.modern-workspace .sidebar-project-list .project-card.active .sidebar-project-count,
+.workspace.modern-workspace .sidebar-project-list .project-card[aria-current="page"] .sidebar-project-count {
+  color: var(--accent);
 }
-.workspace.modern-workspace .simple-project-workspace .project-view-tabs button:hover:not(:disabled):not([aria-selected="true"]) {
-  background: color-mix(in srgb, var(--text-secondary) 8%, transparent);
-  color: var(--text-primary);
-}
-.workspace.modern-workspace .simple-project-workspace .project-view-tabs button[aria-selected="true"] {
-  background: var(--surface-card);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-soft);
-}
-.workspace.modern-workspace .task-subtasks {
-  align-items: flex-start;
-  flex-shrink: 0;
-  min-height: min-content;
-}
-.workspace.modern-workspace .task-subtasks .task-panel-field-body {
-  flex: 1 0 auto;
-  min-height: min-content;
-}
-.workspace.modern-workspace .task-subtasks > .task-panel-icon {
-  margin-top: 8px;
-}
-.workspace.modern-workspace .task-subtask-list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.workspace.modern-workspace .task-subtask-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-.workspace.modern-workspace .task-subtask-grip {
-  flex-shrink: 0;
-  width: 12px;
-  height: 18px;
-  cursor: grab;
-  background-image: radial-gradient(circle, var(--text-tertiary) 1.1px, transparent 1.2px);
-  background-size: 6px 6px;
-  background-position: 0 2px;
-  user-select: none;
-}
-.workspace.modern-workspace .task-subtask-grip:active {
-  cursor: grabbing;
-}
-.workspace.modern-workspace .task-subtask-list li.is-dragging {
-  opacity: 0.45;
-}
-.workspace.modern-workspace .task-subtask-list li.is-pending {
-  opacity: 0.7;
-}
-.workspace.modern-workspace .task-subtask-list li.drop-before {
-  box-shadow: inset 0 2px 0 var(--primary-text);
-}
-.workspace.modern-workspace .task-subtask-list li.drop-after {
-  box-shadow: inset 0 -2px 0 var(--primary-text);
-}
-.workspace.modern-workspace .reference-task-panel .task-subtask-check,
-.workspace.modern-workspace .reference-task-panel .task-subtask-check:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel .task-subtask-delete,
-.workspace.modern-workspace .reference-task-panel .task-subtask-delete:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel .task-subtask-delete:focus,
-.workspace.modern-workspace .reference-task-panel .task-subtask-delete:focus-visible {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  min-height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-tertiary);
-  font-size: 12px;
-}
-.workspace.modern-workspace .reference-task-panel .task-subtask-check,
-.workspace.modern-workspace .reference-task-panel .task-subtask-check:hover:not(:disabled) {
-  border: 1.5px solid var(--text-tertiary);
-}
-.workspace.modern-workspace .reference-task-panel .task-subtask-check[aria-pressed="true"],
-.workspace.modern-workspace .reference-task-panel .task-subtask-check[aria-pressed="true"]:hover:not(:disabled) {
-  border-color: var(--primary-text);
-  background: var(--selected);
-  color: var(--primary-text);
-}
-.workspace.modern-workspace .task-subtask-title {
-  flex: 1;
-  min-width: 0;
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1.4;
-}
-.workspace.modern-workspace .task-subtask-title.completed {
-  color: var(--text-tertiary);
-  text-decoration: line-through;
-}
-.workspace.modern-workspace .reference-task-panel .task-subtask-input,
-.workspace.modern-workspace .reference-task-panel .task-subtask-input:hover:not(:disabled),
-.workspace.modern-workspace .reference-task-panel .task-subtask-input:focus,
-.workspace.modern-workspace .reference-task-panel .task-subtask-input:focus-visible {
-  width: 100%;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-primary);
-  font-size: 14px;
-}
-.workspace.modern-workspace .reference-task-panel .task-subtask-input::placeholder {
-  color: var(--text-secondary);
-  opacity: 1;
-}
-.workspace.modern-workspace .task-subtasks [role="alert"] {
-  margin: 0;
-  color: var(--danger-text);
-  font-size: 12px;
-}
-/* Sidebar footer: name on the left, sync status and the settings menu on the right. */
+
+/* Sidebar footer (quiet tinted avatar + LAN sync + settings) */
+.workspace.modern-workspace .sidebar-bottom,
 .workspace.modern-workspace .sidebar-bottom.sidebar-userbar {
   display: flex;
   align-items: center;
   gap: 2px;
   margin-top: auto;
-  padding: 10px 8px 12px;
-  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+  border-top: 1px solid var(--rule);
 }
 .workspace.modern-workspace .sidebar-userbar .sidebar-account,
 .workspace.modern-workspace .sidebar-userbar .sidebar-account:hover:not(:disabled),
@@ -1747,51 +601,586 @@
   display: flex;
   flex: 1;
   align-items: center;
+  gap: 7px;
   width: auto;
   min-width: 0;
-  min-height: 36px;
+  min-height: 34px;
   margin: 0;
-  padding: 0 10px;
+  padding: 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-ctl);
   background: transparent;
   box-shadow: none;
-  color: var(--text-primary);
+  color: var(--ink);
 }
 .workspace.modern-workspace .sidebar-userbar .sidebar-account:hover:not(:disabled) {
-  background: var(--row-hover);
+  background: var(--paper-well);
+}
+.workspace.modern-workspace .sidebar-userbar .account-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+.workspace.modern-workspace .sidebar-userbar .account-avatar svg {
+  width: 14px;
+  height: 14px;
 }
 .workspace.modern-workspace .sidebar-userbar .account-button-text strong {
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
 }
 .workspace.modern-workspace .sidebar-userbar .lan-sync .lan-sync-icon,
 .workspace.modern-workspace .sidebar-userbar .sidebar-more,
-.workspace.modern-workspace .sidebar-userbar .sidebar-more:hover:not(:disabled),
-.workspace.modern-workspace .sidebar-userbar .sidebar-more:focus-visible {
+.workspace.modern-workspace .sidebar-userbar .sidebar-more:hover:not(:disabled) {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  min-height: 0;
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-ctl);
   background: transparent;
   box-shadow: none;
-  color: var(--text-secondary);
+  color: var(--ink-3);
 }
-.workspace.modern-workspace .sidebar-userbar .lan-sync button.lan-sync-icon:hover,
+.workspace.modern-workspace .sidebar-userbar .lan-sync button.lan-sync-icon:hover:not(:disabled),
 .workspace.modern-workspace .sidebar-userbar .sidebar-more:hover:not(:disabled) {
-  background: var(--row-hover);
-  color: var(--text-primary);
+  background: var(--paper-well);
+  color: var(--ink);
 }
+.workspace.modern-workspace .sidebar-userbar .lan-sync .lan-sync-icon svg,
 .workspace.modern-workspace .sidebar-userbar .sidebar-more svg {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.5;
 }
 .workspace.modern-workspace .sidebar-userbar .lan-sync-indicator {
-  right: 7px;
-  top: 7px;
+  right: 3px;
+  top: 3px;
+}
+
+/* ---------- 3. Centered Workspace & Right-Drawer Responsiveness ---------- */
+.workspace.modern-workspace .today,
+.workspace.modern-workspace .work-view,
+.workspace.modern-workspace > .personal-todo-home {
+  margin-left: var(--sidebar-width);
+  width: calc(100% - var(--sidebar-width));
+  min-width: 0;
+  background: var(--paper);
+}
+.workspace.modern-workspace .today .today-content,
+.workspace.modern-workspace .reference-day .today-content {
+  width: 100%;
+  max-width: var(--content-max);
+  margin-inline: auto;
+  padding: 32px 32px 96px;
+}
+.desktop-shell .workspace.modern-workspace .today .today-content,
+.desktop-shell .workspace.modern-workspace .reference-day .today-content,
+.desktop-shell .workspace.modern-workspace > .personal-todo-home {
+  padding-top: 36px;
+}
+.workspace.modern-workspace :is(.simple-project-workspace, .desktop-review) .today-content {
+  max-width: var(--content-wide);
+}
+.workspace.modern-workspace .work-view {
+  padding: 32px max(32px, calc((100% - var(--sidebar-width) - var(--content-max)) / 2)) 96px;
+}
+.workspace.modern-workspace .work-view > :not(.timeline-header):not(.work-overlay) {
+  margin-inline: 0;
+}
+.workspace.modern-workspace .timeline-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 20px 0 12px;
+  background: var(--paper);
+  border-bottom: 0;
+}
+.workspace.modern-workspace .reference-day {
+  --gutter: 0px;
+}
+
+@media (min-width: 1100px) {
+  .workspace.modern-workspace:has(
+      .task-detail,
+      .personal-agent,
+      .ai-planner-panel,
+      .right-pane
+    )
+    :is(.today, .work-view, > .personal-todo-home, .simple-project-workspace) {
+    width: calc(100% - var(--sidebar-width) - var(--inspector-width));
+    max-width: calc(100% - var(--sidebar-width) - var(--inspector-width));
+    margin-right: var(--inspector-width);
+  }
+}
+
+/* ---------- 4. Compact Serene 7-Day Date Strip ---------- */
+.workspace.modern-workspace .reference-day .date-strip-row,
+.workspace.modern-workspace .date-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 20px;
+  flex: 0 1 auto;
+}
+.workspace.modern-workspace .reference-day .date-strip,
+.workspace.modern-workspace .date-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-day .date-strip-days,
+.workspace.modern-workspace .date-strip-days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+}
+.workspace.modern-workspace .reference-day .date-strip .date-strip-day,
+.workspace.modern-workspace .date-strip .date-strip-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-width: 44px;
+  max-width: none;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .date-strip .date-strip-day:hover:not(:disabled):not(.is-selected) {
+  background: var(--paper-raised);
+  border-color: var(--rule);
+}
+.workspace.modern-workspace .date-strip-weekday {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-3);
+}
+.workspace.modern-workspace .date-strip-number {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.workspace.modern-workspace .date-strip .date-strip-day.is-today:not(.is-selected) {
+  box-shadow: none;
+  border-color: transparent;
+}
+.workspace.modern-workspace .date-strip .date-strip-day.is-today:not(.is-selected) .date-strip-number {
+  color: var(--accent);
+  font-weight: 700;
+}
+.workspace.modern-workspace .date-strip .date-strip-day.is-selected,
+.workspace.modern-workspace .date-strip .date-strip-day.is-selected:hover:not(:disabled) {
+  background: var(--accent-tint);
+  border-color: transparent;
+  color: var(--accent);
+  box-shadow: none;
+}
+.workspace.modern-workspace .date-strip .date-strip-day.is-selected .date-strip-weekday {
+  color: var(--accent);
+  opacity: 0.85;
+}
+.workspace.modern-workspace .date-strip .date-strip-day.is-selected .date-strip-number {
+  color: var(--accent);
+  font-weight: 700;
+}
+.workspace.modern-workspace .date-strip-arrow {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  color: var(--ink-3);
+}
+.workspace.modern-workspace .date-strip-arrow:hover:not(:disabled) {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+.workspace.modern-workspace .date-strip-arrow svg {
+  width: 15px;
+  height: 15px;
+}
+.workspace.modern-workspace .date-strip-today {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-ctl);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.workspace.modern-workspace .date-strip-today:hover:not(:disabled) {
+  background: var(--paper-well);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.workspace.modern-workspace .date-strip-today:disabled {
+  display: none;
+}
+
+/* ---------- 5. De-boxed Today & Capture Defaults ---------- */
+.workspace.modern-workspace .reference-day .capture-form,
+.workspace.modern-workspace .capture-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin: 0 0 24px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  background: var(--paper-raised);
+  box-shadow: none;
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .capture-form:focus-within,
+.workspace.modern-workspace .capture-bar:focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.workspace.modern-workspace .reference-day .capture-form input,
+.workspace.modern-workspace .capture-bar input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.workspace.modern-workspace .reference-day .capture-form input:focus-visible,
+.workspace.modern-workspace .capture-bar input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.workspace.modern-workspace .day-periods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 0;
+}
+.workspace.modern-workspace .reference-day .day-period,
+.workspace.modern-workspace .period-group {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.workspace.modern-workspace .reference-day .day-period.is-drop-target {
+  border-radius: var(--radius-card);
+  outline: 1.5px dashed var(--accent-line);
+  background: var(--accent-tint);
+}
+.workspace.modern-workspace .reference-day .day-period .list-heading,
+.workspace.modern-workspace .period-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 8px;
+  border-bottom: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.workspace.modern-workspace .reference-day .day-period .list-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.workspace.modern-workspace .reference-day .day-period .list-heading h2 span {
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.workspace.modern-workspace .reference-day .task-list {
+  border-top: 0;
+}
+.workspace.modern-workspace .reference-day .task-item {
+  min-height: 46px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-card);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .task-item:hover {
+  background: var(--paper-raised);
+  border-color: var(--rule);
+}
+.workspace.modern-workspace .reference-day .task-item:has(.task-row.selected) {
+  background: var(--accent-tint);
+  border-color: var(--accent-line);
+  box-shadow: none;
+}
+.workspace.modern-workspace .task-item .task-drag-handle {
+  opacity: 0;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .task-item:hover .task-drag-handle,
+.workspace.modern-workspace .task-item:focus-within .task-drag-handle,
+.workspace.modern-workspace .task-item .task-drag-handle:focus-visible {
+  opacity: 0.85;
+}
+@media (hover: none) {
+  .workspace.modern-workspace .task-item .task-drag-handle {
+    opacity: 0.55;
+  }
+}
+.workspace.modern-workspace .reference-day .completed-section {
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-day .completed-heading,
+.completed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspace.modern-workspace .reference-day .completed-heading:hover,
+.completed-toggle:hover {
+  background: var(--paper-well);
+  color: var(--ink);
+}
+
+/* ---------- 6. Right Drawer Base Geometry ---------- */
+.workspace.modern-workspace .reference-task-panel,
+.workspace.modern-workspace .right-pane {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--inspector-width);
+  background: var(--paper-raised);
+  border-left: 1px solid var(--rule);
+  box-shadow: none;
+  z-index: 25;
+}
+.desktop-shell .workspace.modern-workspace .reference-task-panel,
+.desktop-shell .workspace.modern-workspace .right-pane {
+  top: 32px;
+}
+
+/* ---------- 7. Shared Form Controls, Overlays & Focus ---------- */
+.workspace.modern-workspace
+  :where(input, select, textarea):not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"]
+  ) {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-ctl);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace
+  :where(input, select, textarea):not(
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"]
+  ):focus-visible {
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+  outline: none;
+}
+.workspace.modern-workspace :where(button, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Generic zero-specificity button defaults inside views */
+.workspace.modern-workspace :where(.work-view, .work-dialog, .work-overlay) :where(button:not(.nav-item):not([aria-pressed]):not(.primary):not(.danger)) {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-ctl);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+.workspace.modern-workspace button.primary,
+.workspace.modern-workspace button[type="submit"].primary {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.workspace.modern-workspace button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+.workspace.modern-workspace button.danger {
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: var(--danger-tint);
+  color: var(--danger-text);
+}
+
+/* Clean floating popups & dialogs (shadow only, no border double-up) */
+.workspace.modern-workspace .work-overlay {
+  background: var(--backdrop);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.workspace.modern-workspace .work-dialog,
+.workspace.modern-workspace .task-details-dialog,
+.workspace.modern-workspace .timeline-more > nav,
+.task-action-popover {
+  border: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+.workspace.modern-workspace .timeline-more > summary {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-ctl);
+  background: var(--paper-raised);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---------- 8. Responsive Shell ---------- */
+@media (max-width: 1099px) {
+  .workspace.modern-workspace {
+    --sidebar-width: 196px;
+  }
+  .workspace.modern-workspace:has(
+      .task-detail,
+      .personal-agent,
+      .ai-planner-panel,
+      .right-pane
+    )
+    :is(.today, .work-view, > .personal-todo-home, .simple-project-workspace) {
+    width: calc(100% - var(--sidebar-width));
+    max-width: calc(100% - var(--sidebar-width));
+    margin-right: 0;
+  }
+  .workspace.modern-workspace .reference-task-panel,
+  .workspace.modern-workspace .right-pane {
+    width: min(380px, 100vw);
+    border-left: 0;
+    box-shadow: var(--shadow-pop);
+  }
+}
+@media (max-width: 720px) {
+  .workspace.modern-workspace .sidebar {
+    position: static;
+    width: 100%;
+    padding: 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .workspace.modern-workspace .today,
+  .workspace.modern-workspace .work-view,
+  .workspace.modern-workspace > .personal-todo-home {
+    margin-left: 0;
+    width: 100%;
+    padding: 20px 16px 96px;
+  }
+  .workspace.modern-workspace .today .today-content,
+  .workspace.modern-workspace .reference-day .today-content {
+    padding: 0 0 88px;
+  }
+  .workspace.modern-workspace .date-strip-days {
+    gap: 2px;
+  }
+  .workspace.modern-workspace .date-strip .date-strip-day {
+    min-width: 38px;
+    padding: 4px 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace.modern-workspace *,
+  .workspace.modern-workspace *::before,
+  .workspace.modern-workspace *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

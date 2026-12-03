@@ -1,7 +1,7 @@
 import { feedbackMessage } from "../feedback-message";
-import praxisMark from "../../landing/mark.svg";
 import "../personal-shell.css";
 import "../feedback.css";
+import { accountStorage } from "../account-storage";
 import { AccountPage } from "../AccountPanel";
 import { PersonalProjectForm } from "../PersonalProjectForm";
 import { PersonalAgentPanel } from "../PersonalAgentPanel";
@@ -13,11 +13,10 @@ import {
 import { mobileProjectSave } from "../personal-project-storage";
 import { LanSyncPanel } from "./LanSyncPanel";
 import { useLanRefresh } from "../useLanRefresh";
-import { PersonalTodoHome } from "../PersonalTodoHome";
-import { PomodoroDock } from "../PomodoroDock";
 import {
   assignPomodoroTask,
   formatPomodoroClock,
+  pausePomodoro,
   pomodoroChanged,
   pomodoroRemainingMs,
   readPomodoroState,
@@ -56,7 +55,6 @@ import {
   periodForTime,
   personalTaskQuery,
   personalDeadlineDay,
-  timeDay,
   timeLabel,
   type DayPeriod,
 } from "@praxis/application";
@@ -65,13 +63,17 @@ import { Capacitor } from "@capacitor/core";
 import { mobileStorage } from "../mobile-storage";
 import { Inbox } from "./Inbox";
 import { Extras, type ExtraSection } from "./Extras";
+import { FocusView } from "./FocusView";
 import { MobileDrawer } from "./MobileDrawer";
 import { MonthCalendar } from "./MonthCalendar";
 import { MobileNavIcon, type MobileIconName } from "./MobileNavIcon";
 import {
+  mobileInitialTaskDraftData,
+  mobileProjectTasks,
   mobileScheduledForDate,
   mobileScheduleTaskPatch,
   mobileTaskDayPeriod,
+  mobileTodoTasks,
   mobileUnscheduleTaskPatch,
 } from "./mobile-day-model";
 import { MobileTaskActionSheet, MobileTaskSheet } from "./MobileTaskSheet";
@@ -83,13 +85,12 @@ const labels: Record<string, string> = {
   todos: "杂事",
   calendar: "日历",
   projects: "项目",
-  stats: "数据复盘",
+  stats: "复盘",
   settings: "我的",
   inbox: "收件箱",
   repeat: "重复任务",
   records: "记录",
   review: "回顾",
-  search: "搜索与筛选",
   trash: "回收站",
   focus: "专注",
   templates: "策略与决策",
@@ -100,6 +101,14 @@ const periodTitles: Record<DayPeriod, string> = {
   afternoon: "中午",
   evening: "晚上",
 };
+
+const periodIcons: Record<DayPeriod, MobileIconName> = {
+  morning: "dawn",
+  afternoon: "sun",
+  evening: "moon",
+};
+
+const weekdayNames = ["日", "一", "二", "三", "四", "五", "六"];
 
 const text = (e: WorkspaceEntity, key: string) => String(e.data[key] ?? "");
 
@@ -115,6 +124,7 @@ function shifted(date: string, n: number) {
 
 export function MobileApp() {
   const [accountOpen, setAccountOpen] = useState(false);
+  const [avatarInitial, setAvatarInitial] = useState("P");
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     entities: [],
     pendingOperations: 0,
@@ -129,12 +139,25 @@ export function MobileApp() {
   const [editing, setEditing] = useState<WorkspaceEntity | null>(null),
     [actionTask, setActionTask] = useState<WorkspaceEntity | null>(null),
     [inspireTaskId, setInspireTaskId] = useState<string | null>(null),
-    [projectFilter, setProjectFilter] = useState(""),
-    [searchQuery, setSearchQuery] = useState("");
+    [projectFilter, setProjectFilter] = useState("");
   const [basicProject, setBasicProject] = useState(false);
   const [captureTitle, setCaptureTitle] = useState("");
   const [captureDeadline, setCaptureDeadline] = useState("");
+  const [capturePeriod, setCapturePeriod] = useState<DayPeriod | null>(null);
+  const [periodPopoverOpen, setPeriodPopoverOpen] = useState(false);
+  const [todosCaptureTitle, setTodosCaptureTitle] = useState("");
+  const [todosCaptureExpanded, setTodosCaptureExpanded] = useState(false);
+  const [todosCaptureDeadline, setTodosCaptureDeadline] = useState("");
+  const [todosCaptureNotes, setTodosCaptureNotes] = useState("");
+  const [todosCaptureProjectId, setTodosCaptureProjectId] = useState("");
+  const [todosCaptureJoinToday, setTodosCaptureJoinToday] = useState(false);
+  const [projectCaptureTitle, setProjectCaptureTitle] = useState("");
+  const [projectCaptureExpanded, setProjectCaptureExpanded] = useState(false);
+  const [projectCaptureJoinToday, setProjectCaptureJoinToday] = useState(false);
+  const [projectCaptureDeadline, setProjectCaptureDeadline] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [showTodosCompleted, setShowTodosCompleted] = useState(false);
+  const [showProjectCompleted, setShowProjectCompleted] = useState(false);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -150,6 +173,23 @@ export function MobileApp() {
   );
   const [pomodoroNow, setPomodoroNow] = useState(() => Date.now());
   const ime = useImeSubmit();
+  const periodWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    void accountStorage
+      .status()
+      .then((status) => {
+        if (!active) return;
+        const name = status.user?.displayName || status.user?.email || "";
+        const first = Array.from(name.trim())[0];
+        if (first) setAvatarInitial(first.toUpperCase());
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const sync = (event: Event) => {
@@ -170,6 +210,24 @@ export function MobileApp() {
   }, [focusOpen, pomodoroState.phase.kind]);
 
   useEffect(() => {
+    if (!periodPopoverOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!periodWrapRef.current?.contains(event.target as Node)) {
+        setPeriodPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPeriodPopoverOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [periodPopoverOpen]);
+
+  useEffect(() => {
     if (!personalAgent && agentTask) {
       setAgentTask(null);
       void openTodoTask(agentTask);
@@ -178,6 +236,10 @@ export function MobileApp() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    setProjectCaptureTitle("");
+    setProjectCaptureExpanded(false);
+    setProjectCaptureJoinToday(false);
+    setProjectCaptureDeadline("");
   }, [section, projectFilter]);
 
   useEffect(() => {
@@ -236,14 +298,6 @@ export function MobileApp() {
     return () => window.removeEventListener("praxis-open-account", open);
   }, []);
 
-  useEffect(() => {
-    const openFocus = () => {
-      if (!draftActive.current) setSection("focus");
-    };
-    window.addEventListener("praxis-pomodoro", openFocus);
-    return () => window.removeEventListener("praxis-pomodoro", openFocus);
-  }, []);
-
   async function refresh(background = false, reportFailure = false) {
     const deferForDraft = () => {
       if (!background || !draftActive.current) return false;
@@ -254,11 +308,7 @@ export function MobileApp() {
     const sequence = ++refreshSequence.current;
     try {
       const next = await mobileStorage.workspaceSnapshot();
-      if (
-        sequence !== refreshSequence.current ||
-        deferForDraft()
-      )
-        return;
+      if (sequence !== refreshSequence.current || deferForDraft()) return;
       const zone = String(
         next.entities.find((e) => e.kind === "settings" && !e.deleted)?.data
           .timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -302,6 +352,10 @@ export function MobileApp() {
   backHandler.current = () => {
     if (accountOpen) {
       window.dispatchEvent(new Event("praxis-account-back"));
+      return;
+    }
+    if (focusOpen) {
+      setFocusOpen(false);
       return;
     }
     if (saving.current || pending.current) {
@@ -388,8 +442,13 @@ export function MobileApp() {
   }
 
   function navigate(next: string) {
+    if (next === "focus") {
+      setMenu(false);
+      setFocusOpen(true);
+      return;
+    }
     if (!canNavigate()) return;
-    if (next === "search") setSearchQuery("");
+    if (focusOpen) setFocusOpen(false);
     setSection(next);
     setMenu(false);
     setProjectFilter("");
@@ -638,7 +697,14 @@ export function MobileApp() {
     if (!canNavigate()) return;
     setBasicProject(kind === "project");
     setError("");
-    const scheduleDate = section === "todos" ? null : date;
+    const scheduleDate =
+      section === "todos" || section === "projects" ? null : date;
+    const defaultPeriod = defaultPeriodForDate(
+      scheduleDate ?? date,
+      today,
+      new Date(),
+      timeZone,
+    );
     setEditing({
       id: crypto.randomUUID(),
       kind,
@@ -648,29 +714,26 @@ export function MobileApp() {
       updatedAt: new Date().toISOString(),
       data:
         kind === "task"
-          ? {
-              title: "",
-              status: "todo",
-              executionDate: parent ? null : scheduleDate,
-              dayPeriod:
-                period ??
-                defaultPeriodForDate(
-                  scheduleDate ?? date,
-                  today,
-                  new Date(),
-                  timeZone,
-                ),
-              priority: 0,
-              tags: [],
-              parentId: parent?.id ?? null,
-              projectId: parent?.data.projectId ?? (projectFilter || null),
-            }
+          ? mobileInitialTaskDraftData({
+              section,
+              date,
+              today,
+              timeZone,
+              defaultPeriod,
+              projectFilter,
+              ...(parent ? { parent } : {}),
+              ...(period ? { period } : {}),
+            })
           : { title: "", status: "active" },
     });
   }
 
+  const effectiveCapturePeriod: DayPeriod =
+    capturePeriod ?? defaultPeriodForDate(date, today, new Date(), timeZone);
+
   async function handleQuickCapture(event: FormEvent) {
     event.preventDefault();
+    if (ime.blocked()) return;
     const trimmed = captureTitle.trim();
     if (!trimmed || busy || saving.current || pending.current) return;
     const freshEntity: WorkspaceEntity = {
@@ -685,13 +748,9 @@ export function MobileApp() {
         dueDate: captureDeadline || null,
         status: "todo",
         executionDate: date,
-        dayPeriod: defaultPeriodForDate(
-          date,
-          today,
-          new Date(),
-          timeZone,
-          trimmed,
-        ),
+        dayPeriod:
+          capturePeriod ??
+          defaultPeriodForDate(date, today, new Date(), timeZone, trimmed),
         priority: 0,
         tags: [],
         parentId: null,
@@ -702,6 +761,98 @@ export function MobileApp() {
     if (ok) {
       setCaptureTitle("");
       setCaptureDeadline("");
+      setPeriodPopoverOpen(false);
+    }
+  }
+
+  async function handleTodosCapture(event: FormEvent) {
+    event.preventDefault();
+    if (ime.blocked()) return;
+    const trimmed = todosCaptureTitle.trim();
+    if (!trimmed || busy || saving.current || pending.current) return;
+    const targetExecutionDate = todosCaptureJoinToday ? date : null;
+    const freshEntity: WorkspaceEntity = {
+      id: crypto.randomUUID(),
+      kind: "task",
+      version: 0,
+      deleted: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      data: {
+        title: trimmed,
+        notes: todosCaptureNotes.trim(),
+        dueDate: todosCaptureDeadline || null,
+        status: "todo",
+        executionDate: targetExecutionDate,
+        ...(targetExecutionDate
+          ? {
+              dayPeriod: defaultPeriodForDate(
+                targetExecutionDate,
+                today,
+                new Date(),
+                timeZone,
+                trimmed,
+              ),
+            }
+          : {}),
+        priority: 0,
+        tags: [],
+        parentId: null,
+        projectId: todosCaptureProjectId || null,
+      },
+    };
+    const ok = await save(freshEntity, freshEntity.data);
+    if (ok) {
+      setTodosCaptureTitle("");
+      setTodosCaptureDeadline("");
+      setTodosCaptureNotes("");
+      setTodosCaptureProjectId("");
+      setTodosCaptureJoinToday(false);
+      setTodosCaptureExpanded(false);
+    }
+  }
+
+  async function handleProjectCapture(event: FormEvent) {
+    event.preventDefault();
+    if (ime.blocked() || !projectFilter) return;
+    const trimmed = projectCaptureTitle.trim();
+    if (!trimmed || busy || saving.current || pending.current) return;
+    const targetExecutionDate = projectCaptureJoinToday ? date : null;
+    const freshEntity: WorkspaceEntity = {
+      id: crypto.randomUUID(),
+      kind: "task",
+      version: 0,
+      deleted: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      data: {
+        title: trimmed,
+        dueDate: projectCaptureDeadline || null,
+        status: "todo",
+        executionDate: targetExecutionDate,
+        ...(targetExecutionDate
+          ? {
+              dayPeriod: defaultPeriodForDate(
+                targetExecutionDate,
+                today,
+                new Date(),
+                timeZone,
+                trimmed,
+              ),
+            }
+          : {}),
+        priority: 0,
+        tags: [],
+        parentId: null,
+        projectId: projectFilter,
+      },
+    };
+    const ok = await save(freshEntity, freshEntity.data);
+    if (ok) {
+      setProjectCaptureTitle("");
+      setProjectCaptureDeadline("");
+      setProjectCaptureJoinToday(false);
+      setProjectCaptureExpanded(false);
     }
   }
 
@@ -744,8 +895,15 @@ export function MobileApp() {
     targetDate = date,
     period?: DayPeriod,
   ) {
-    const entity = tasks.find((t) => t.id === taskId);
-    if (!entity) return;
+    let entity = tasks.find((t) => t.id === taskId);
+    if (!entity) {
+      const freshSnapshot = await mobileStorage.workspaceSnapshot();
+      entity = freshSnapshot.entities.find(
+        (t) => t.kind === "task" && !t.deleted && t.id === taskId,
+      );
+      if (!entity) return false;
+      setSnapshot(freshSnapshot);
+    }
     const resolvedPeriod =
       period ??
       defaultPeriodForDate(
@@ -757,12 +915,23 @@ export function MobileApp() {
       );
     setAcceptingId(taskId);
     try {
-        return await save(
+      return await save(
         entity,
         mobileScheduleTaskPatch(entity, targetDate, resolvedPeriod),
       );
     } finally {
       setAcceptingId(null);
+    }
+  }
+
+  async function focusRecommendedTask(actionTask: {
+    id: string;
+    title: string;
+  }) {
+    if (acceptingId || busy || childBusy || pending.current) return;
+    const ok = await scheduleTaskIdForDate(actionTask.id, date);
+    if (ok) {
+      startPomodoroFor({ id: actionTask.id, title: actionTask.title });
     }
   }
 
@@ -875,6 +1044,16 @@ export function MobileApp() {
   const projectNames = new Map(
     projects.map((p) => [p.id, text(p, "title")]),
   );
+  const activeProjectsList = projects.filter(
+    (p) => p.data.status === "active" && !p.data.archivedAt,
+  );
+  const activeProjectIds = new Set(activeProjectsList.map((p) => p.id));
+
+  const { active: activeTodoTasks, completed: completedTodoTasks } =
+    mobileTodoTasks(entities, today, date);
+
+  const { active: activeProjectTasks, completed: completedProjectTasks } =
+    mobileProjectTasks(entities, projectFilter);
 
   const calendarVisible = tasks.filter(
     (t) =>
@@ -890,7 +1069,10 @@ export function MobileApp() {
     scheduled.periods.afternoon.length +
     scheduled.periods.evening.length;
 
-  function renderDayTaskRow(task: WorkspaceEntity) {
+  function renderTaskRow(
+    task: WorkspaceEntity,
+    mode: "today" | "todos" | "project" | "calendar",
+  ) {
     const projected = personal?.task(task.id);
     const completed = text(task, "status") === "completed";
     const desktopMeta =
@@ -916,21 +1098,41 @@ export function MobileApp() {
       : !personal && text(task, "dueDate")
         ? `截止 ${text(task, "dueDate")}`
         : "";
-    const metaParts = [
-      task.data.priority ? `P${task.data.priority}` : "",
-      projected?.legacy
-        ? projected.label
-        : !personal && task.data.waiting
-          ? "等待跟进"
-          : "",
-      deadlineText,
-      projectTitle,
-    ].filter(Boolean);
+    const execDate = text(task, "executionDate");
+    const showJoinToday =
+      !completed &&
+      ((mode === "todos" && execDate !== date) ||
+        (mode === "project" && execDate !== date));
+
+    const metaTokens: { label: string; tone?: "warn" | "accent" }[] = [];
+    if (task.data.priority && Number(task.data.priority) > 0 && Number(task.data.priority) < 4) {
+      metaTokens.push({ label: `P${task.data.priority}` });
+    }
+    if (projected?.legacy && projected.label) {
+      metaTokens.push({ label: projected.label });
+    } else if (!personal && task.data.waiting) {
+      metaTokens.push({ label: "等待跟进" });
+    }
+    if (deadlineText) {
+      metaTokens.push({ label: deadlineText, tone: "warn" });
+    }
+    if ((mode === "today" || mode === "calendar") && projectTitle) {
+      metaTokens.push({ label: projectTitle });
+    }
+    if (mode === "project") {
+      metaTokens.push(
+        execDate
+          ? { label: `已排入 ${execDate}`, tone: "accent" }
+          : { label: "未排期" },
+      );
+    } else if (mode === "todos" && execDate && execDate !== date && execDate !== today) {
+      metaTokens.push({ label: `已排入 ${execDate}` });
+    }
 
     return (
       <li
         key={task.id}
-        className={`pm-day-task${completed ? " is-complete" : ""}`}
+        className={`m-task-row${completed ? " is-complete" : ""}`}
       >
         <TaskCompletionButton
           completed={completed}
@@ -941,7 +1143,7 @@ export function MobileApp() {
         />
         <button
           type="button"
-          className="pm-day-task-main"
+          className="m-task-main"
           disabled={busy || Boolean(pending.current)}
           onClick={() => {
             if (canNavigate()) {
@@ -951,40 +1153,74 @@ export function MobileApp() {
             }
           }}
         >
-          <span className="pm-day-task-title">
+          <span className="m-task-title">
             {important && (
               <span className="task-important" aria-label="重要任务">
                 重要
               </span>
             )}
-            <span className="pm-day-task-text">{text(task, "title")}</span>
+            <span className="m-task-text">{text(task, "title")}</span>
             {objective && (
-              <span className="task-next-subtask" title={objective.title}>
-                当前 · {objective.title}
+              <span className="m-task-next-subtask" title={objective.title}>
+                <span>当前</span>
+                <span>{objective.title}</span>
               </span>
             )}
           </span>
-          {subtitle && <span className="pm-day-task-note">{subtitle}</span>}
-          {metaParts.length > 0 && (
-            <span className="pm-day-task-meta">{metaParts.join(" · ")}</span>
+          {subtitle && <span className="m-task-note">{subtitle}</span>}
+          {metaTokens.length > 0 && (
+            <span className="m-task-meta-inline">
+              {metaTokens.map((item, idx) => (
+                <span
+                  key={`${item.label}-${idx}`}
+                  className={
+                    item.tone === "warn"
+                      ? "is-warn"
+                      : item.tone === "accent"
+                        ? "is-accent"
+                        : undefined
+                  }
+                >
+                  {item.label}
+                </span>
+              ))}
+            </span>
           )}
         </button>
         {!completed && (
-          <button
-            type="button"
-            className="pm-day-task-focus"
-            aria-label={`专注执行：${text(task, "title")}`}
-            disabled={busy || childBusy || Boolean(pending.current)}
-            onClick={() =>
-              startPomodoroFor({ id: task.id, title: text(task, "title") })
-            }
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="13" r="7" />
-              <path d="M12 9.5V13l2.2 1.5" />
-              <path d="M5.5 4.5 3 7M18.5 4.5 21 7" />
-            </svg>
-          </button>
+          <div className="m-task-actions">
+            {showJoinToday && (
+              <button
+                type="button"
+                className="m-join-today-btn"
+                disabled={
+                  busy ||
+                  childBusy ||
+                  Boolean(pending.current) ||
+                  acceptingId === task.id
+                }
+                aria-label={`加入${date === today ? "今日" : date}：${text(task, "title")}`}
+                onClick={() => void scheduleTaskIdForDate(task.id, date)}
+              >
+                {acceptingId === task.id ? "…" : "+ 今日"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="m-row-focus-btn"
+              aria-label={`专注执行：${text(task, "title")}`}
+              title="开始专注"
+              disabled={busy || childBusy || Boolean(pending.current)}
+              onClick={() =>
+                startPomodoroFor({
+                  id: task.id,
+                  title: text(task, "title") || "未命名任务",
+                })
+              }
+            >
+              <MobileNavIcon name="play" size={13} />
+            </button>
+          </div>
         )}
       </li>
     );
@@ -1001,9 +1237,13 @@ export function MobileApp() {
       ? text(activeProject, "title") || "项目"
       : labels[section];
   const isDailySection = section === "tasks" || section === "todos";
+  const showFloatingMiniPomo =
+    !focusOpen &&
+    section !== "focus" &&
+    pomodoroState.phase.kind === "running";
 
   return (
-    <div className="pm-app">
+    <div className={`pm-app${showFloatingMiniPomo ? " has-mini-pomo" : ""}`}>
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
@@ -1035,7 +1275,8 @@ export function MobileApp() {
           onChanged={() => void refresh()}
           onStartedPomodoro={() => {
             setInspireTaskId(null);
-            setSection("focus");
+            setPomodoroState(readPomodoroState());
+            setFocusOpen(true);
           }}
         />
       )}
@@ -1045,19 +1286,19 @@ export function MobileApp() {
         </p>
       )}
       <header className="pm-header">
-        <div className={isDailySection ? "pm-top pm-top-daily" : "pm-top"}>
+        <div className="pm-top pm-top-bar">
           <div className="pm-top-leading">
             {section === "projects" && projectFilter ? (
               <button
                 type="button"
                 aria-label="返回项目列表"
-                className="pm-icon"
+                className="pm-icon pm-back-btn"
                 disabled={busy || childBusy || Boolean(pending.current)}
                 onClick={() => {
                   if (canNavigate()) setProjectFilter("");
                 }}
               >
-                <MobileNavIcon name="back" />
+                <MobileNavIcon name="back" size={18} />
               </button>
             ) : (
               <button
@@ -1073,37 +1314,58 @@ export function MobileApp() {
                   childBusy ||
                   !!organizing
                 }
-                className="pm-icon"
+                className="pm-avatar-btn"
                 onClick={() => {
                   if (menu || canNavigate()) setMenu(!menu);
                 }}
               >
-                ☰
+                <span>{avatarInitial}</span>
               </button>
             )}
             <div ref={setSyncSlot} />
           </div>
-          <div className="pm-top-title">
-            <span className="pm-brand-chip">
-              <img className="pm-brand-mark" src={praxisMark} alt="" />Praxis
-              <span className="pm-brand-dot">.</span>
-            </span>
-            <h1>{headerTitle}</h1>
+
+          <div className="pm-top-center">
+            {isDailySection ? (
+              <div className="pm-seg" role="tablist" aria-label="视图切换">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === "tasks"}
+                  className={section === "tasks" ? "active" : ""}
+                  onClick={() => navigate("tasks")}
+                >
+                  今日
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === "todos"}
+                  className={section === "todos" ? "active" : ""}
+                  onClick={() => navigate("todos")}
+                >
+                  杂事
+                </button>
+              </div>
+            ) : (
+              <h1 className="pm-top-heading">{headerTitle}</h1>
+            )}
           </div>
+
           <div className="pm-top-actions">
-            {isDailySection && (
+            {section === "projects" && projectFilter && (
               <button
                 type="button"
-                className="pm-icon pm-todos-trigger"
-                aria-label="杂事"
-                aria-current={section === "todos" ? "page" : undefined}
-                title="杂事"
-                onClick={() => navigate("todos")}
+                className="pm-header-add-btn"
+                aria-label="新建项目任务"
+                disabled={busy || childBusy || Boolean(pending.current)}
+                onClick={() => create("task")}
               >
-                <MobileNavIcon name="todos" />
+                <MobileNavIcon name="plus" size={14} />
+                <span>新建</span>
               </button>
             )}
-            {isDailySection || section === "projects" ? (
+            {(isDailySection || section === "projects") && (
               <button
                 type="button"
                 className="pm-icon pm-ai-trigger"
@@ -1125,13 +1387,12 @@ export function MobileApp() {
                     });
                 }}
               >
-                <MobileNavIcon name="sparkle" />
+                <MobileNavIcon name="sparkle" size={17} />
               </button>
-            ) : (
-              <span className="pm-icon" aria-hidden="true" />
             )}
           </div>
         </div>
+
         {section === "tasks" && (
           <div className="pm-week-bar">
             <div className="pm-week-title">
@@ -1140,9 +1401,9 @@ export function MobileApp() {
                 aria-label="上一周"
                 onClick={() => chooseDate(shifted(date, -7))}
               >
-                ‹
+                <MobileNavIcon name="chevronLeft" size={15} />
               </button>
-              <span>
+              <span className="num">
                 {new Date(`${date}T12:00:00`).toLocaleDateString("zh-CN", {
                   year: "numeric",
                   month: "long",
@@ -1162,13 +1423,15 @@ export function MobileApp() {
                 aria-label="下一周"
                 onClick={() => chooseDate(shifted(date, 7))}
               >
-                ›
+                <MobileNavIcon name="chevronRight" size={15} />
               </button>
             </div>
             <div className="pm-week">
               {days.map((d, i) => {
                 const isSelected = d === date;
                 const isTodayCell = d === today;
+                const wk =
+                  weekdayNames[new Date(`${d}T12:00:00`).getDay()] ?? "";
                 return (
                   <button
                     key={d}
@@ -1179,7 +1442,8 @@ export function MobileApp() {
                     aria-current={isTodayCell ? "date" : undefined}
                     onClick={() => chooseDate(d)}
                   >
-                    <b>{Number(d.slice(-2))}</b>
+                    <span className="pm-week-wk">{wk}</span>
+                    <b className="num">{Number(d.slice(-2))}</b>
                     <i
                       className={`pm-week-dot${dayHasTasks[i] ? " has-items" : ""}`}
                       aria-hidden="true"
@@ -1191,7 +1455,9 @@ export function MobileApp() {
           </div>
         )}
       </header>
+
       <LanSyncPanel refresh={() => refresh(true, true)} buttonSlot={syncSlot} />
+
       {menu && (
         <MobileDrawer
           triggerRef={menuButton}
@@ -1217,6 +1483,7 @@ export function MobileApp() {
           }}
         />
       )}
+
       {error && (
         <div className="pm-error" role="alert">
           <span>{feedbackMessage(error)}</span>
@@ -1234,72 +1501,116 @@ export function MobileApp() {
           </button>
         </div>
       )}
+
       <main className="pm-main">
         {loading ? (
           <p className="pm-empty">正在读取本机数据…</p>
         ) : (
           <>
             {section === "todos" && (
-              <PersonalTodoHome
-                embedded
-                hideComposer
-                hideHistory
-                revision={snapshot.entities
-                  .map((e) => `${e.id}:${e.version}:${e.deleted}`)
-                  .join("|")}
-                externalBusy={
-                  personalAgent !== null ||
-                  busy ||
-                  editing !== null ||
-                  actionTask !== null ||
-                  organizing !== null ||
-                  pending.current !== null
-                }
-                onBusyChange={setChildBusy}
-                onOpenProject={(id) => {
-                  if (canNavigate()) {
-                    setProjectFilter(id);
-                    setSection("projects");
-                  }
-                }}
-                onChanged={() => void refresh()}
-              />
-            )}
-            {section === "tasks" && (
-              <div className="pm-today-view">
-                <form
-                  className="pm-capture-form"
-                  onSubmit={(event) => void handleQuickCapture(event)}
-                  aria-label={`添加 ${date} 的任务`}
-                >
-                  <label className="sr-only" htmlFor="pm-quick-capture">
-                    任务标题
-                  </label>
-                  <input
-                    id="pm-quick-capture"
-                    value={captureTitle}
-                    placeholder={`添加${date === today ? "今日" : date}任务…`}
-                    autoComplete="off"
-                    disabled={busy || childBusy || Boolean(pending.current)}
-                    onChange={(event) => setCaptureTitle(event.target.value)}
-                    onCompositionStart={ime.onCompositionStart}
-                    onCompositionEnd={ime.onCompositionEnd}
-                    onKeyDown={ime.onKeyDown}
-                  />
-                  {captureTitle.trim() && (
-                      <TaskDeadlinePicker value={captureDeadline} onChange={setCaptureDeadline}
-                        disabled={busy || childBusy || Boolean(pending.current)} />
-                    )}
-                    {captureTitle.trim() && (
+              <div className="pm-todos-view">
+                <div className="m-capture-wrap">
+                  <form
+                    className="m-capture-bar"
+                    onSubmit={(event) => void handleTodosCapture(event)}
+                    aria-label="记下杂事"
+                  >
+                    <span className="m-capture-plus" aria-hidden="true">
+                      <MobileNavIcon name="plus" size={15} />
+                    </span>
+                    <input
+                      id="pm-todos-capture"
+                      aria-label="记下杂事"
+                      value={todosCaptureTitle}
+                      placeholder="记下杂事，回车即存…"
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      disabled={busy || childBusy || Boolean(pending.current)}
+                      onChange={(event) =>
+                        setTodosCaptureTitle(event.target.value)
+                      }
+                      onCompositionStart={ime.onCompositionStart}
+                      onCompositionEnd={ime.onCompositionEnd}
+                      onKeyDown={ime.onKeyDown}
+                    />
                     <button
-                      type="submit"
-                      className="pm-capture-submit"
-                      disabled={busy || Boolean(pending.current)}
+                      type="button"
+                      className={`m-capture-opt-btn${todosCaptureExpanded ? " is-active" : ""}`}
+                      aria-label="展开可选字段"
+                      aria-expanded={todosCaptureExpanded}
+                      title="展开可选字段"
+                      onClick={() => setTodosCaptureExpanded((v) => !v)}
                     >
-                      {busy ? "保存中…" : "添加"}
+                      <MobileNavIcon name="sliders" size={14} />
                     </button>
+                    <div
+                      className={`m-capture-actions${todosCaptureTitle.trim() ? " is-visible" : ""}`}
+                    >
+                      <button
+                        type="submit"
+                        className="m-capture-submit"
+                        disabled={
+                          !todosCaptureTitle.trim() ||
+                          busy ||
+                          Boolean(pending.current)
+                        }
+                      >
+                        {busy ? "保存中…" : "添加"}
+                      </button>
+                    </div>
+                  </form>
+                  {todosCaptureExpanded && (
+                    <div className="m-capture-extra">
+                      <input
+                        className="m-capture-extra-input"
+                        aria-label="备注（可选）"
+                        placeholder="补充备注（可选）"
+                        value={todosCaptureNotes}
+                        onChange={(e) => setTodosCaptureNotes(e.target.value)}
+                      />
+                      <div className="m-capture-extra-row">
+                        <label className="m-capture-field">
+                          <span>截止日期</span>
+                          <input
+                            type="date"
+                            aria-label="截止日期（可选）"
+                            value={todosCaptureDeadline}
+                            onChange={(e) =>
+                              setTodosCaptureDeadline(e.target.value)
+                            }
+                          />
+                        </label>
+                        <label className="m-capture-field">
+                          <span>所属项目</span>
+                          <select
+                            aria-label="所属项目（可选）"
+                            value={todosCaptureProjectId}
+                            onChange={(e) =>
+                              setTodosCaptureProjectId(e.target.value)
+                            }
+                          >
+                            <option value="">独立杂事</option>
+                            {activeProjectsList.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {text(p, "title")}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <label className="m-capture-check">
+                        <input
+                          type="checkbox"
+                          checked={todosCaptureJoinToday}
+                          onChange={(e) =>
+                            setTodosCaptureJoinToday(e.target.checked)
+                          }
+                        />
+                        <span>同时加入今日安排（默认不排期）</span>
+                      </label>
+                    </div>
                   )}
-                </form>
+                </div>
 
                 {dayHandoff && (
                   <NextStepBanner
@@ -1309,7 +1620,8 @@ export function MobileApp() {
                       startPomodoroFor({ id: task.id, title: task.title })
                     }
                     onScheduleToday={async (task) => {
-                      if (!(await scheduleTaskIdForDate(task.id, date))) throw Error("未能加入日程");
+                      if (!(await scheduleTaskIdForDate(task.id, date)))
+                        throw Error("未能加入日程");
                     }}
                     onCompleteParent={async (task) => {
                       const parent = tasks.find((t) => t.id === task.id);
@@ -1323,126 +1635,231 @@ export function MobileApp() {
                   />
                 )}
 
-                {recommendations.length > 0 && (
-                  <section
-                    className="pm-recommendations"
-                    aria-label="建议任务"
-                  >
-                    <div className="pm-recommendations-head">
-                      <h2>
-                        建议任务
-                      </h2>
-                      <button
-                        type="button"
-                        className="pm-ai-pill"
-                        disabled={busy || childBusy || Boolean(pending.current)}
-                        onClick={() => {
-                          if (canNavigate())
-                            setPersonalAgent({ mode: "next" });
-                        }}
-                      >
-                        ✦ 接下来做什么
-                      </button>
-                    </div>
-                    <ul className="pm-rec-list">
-                      {recommendations.map((row) => {
-                        const projectName = row.task.projectId
-                          ? projectNames.get(row.task.projectId)
-                          : "杂事";
-                        const attention = row.reasons.find((reason) =>
-                          [
-                            "已逾期",
-                            "今日截止",
-                            "即将截止",
-                            "进行中",
-                            "到期跟进",
-                            "P1",
-                          ].includes(reason),
-                        );
-                        const keptDate =
-                          timeDay(row.actionTask.deadline, timeZone) ??
-                          timeDay(row.task.deadline, timeZone) ??
-                          timeDay(row.task.plan, timeZone);
-                        const hasLeaf = row.actionTask.id !== row.task.id;
-                        return (
-                          <li key={row.task.id} className="pm-rec-item">
-                            <div className="pm-rec-info">
-                              <span className="pm-rec-title">
-                                {row.task.title}
-                                {hasLeaf && (
-                                  <span className="task-next-subtask">
-                                    当前 · {row.actionTask.title}
-                                  </span>
-                                )}
-                              </span>
-                              <span className="pm-rec-meta">
-                                {projectName &&
-                                  projectName.trim() !==
-                                    row.task.title.trim() && (
-                                    <span>{projectName}</span>
-                                  )}
-                                <span>{keptDate ?? "没有日期"}</span>
-                                {attention && (
-                                  <span className="pm-rec-reason">
-                                    {attention}
-                                  </span>
-                                )}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              className="pm-rec-accept"
-                              disabled={
-                                busy ||
-                                childBusy ||
-                                Boolean(pending.current) ||
-                                acceptingId === row.actionTask.id
-                              }
-                              aria-label={`加入${date === today ? "今日" : date}：${hasLeaf ? row.actionTask.title : row.task.title}`}
-                              onClick={() =>
-                                void scheduleTaskIdForDate(
-                                  row.actionTask.id,
-                                  date,
-                                )
-                              }
-                            >
-                              {acceptingId === row.actionTask.id
-                                ? "加入中…"
-                                : date === today
-                                  ? "加入今日"
-                                  : "加入当天"}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
+                <div className="m-section-label">
+                  <span>杂事</span>
+                  <span className="num">{activeTodoTasks.length}</span>
+                </div>
+
+                {activeTodoTasks.length > 0 ? (
+                  <ul className="m-task-sheet" aria-label="杂事列表">
+                    {activeTodoTasks.map((t) => renderTaskRow(t, "todos"))}
+                  </ul>
+                ) : (
+                  <div className="m-empty-quiet">
+                    <p>杂事已清空</p>
+                  </div>
                 )}
 
-                {!focusOpen && pomodoroState.phase.kind !== "idle" && (
-                  <button
-                    type="button"
-                    className="pm-active-focus-bar"
-                    onClick={() => setFocusOpen(true)}
+                {completedTodoTasks.length > 0 && (
+                  <section
+                    className="pm-completed-section"
+                    aria-label="已完成杂事"
                   >
-                    <span className="pm-active-focus-dot" aria-hidden="true" />
-                    <span className="pm-active-focus-clock">
-                      {formatPomodoroClock(
-                        pomodoroRemainingMs(pomodoroState, pomodoroNow),
-                      )}
-                    </span>
-                    <span className="pm-active-focus-title">
-                      {pomodoroState.task?.title || "专注中"}
-                    </span>
-                    <span className="pm-active-focus-cta">回到专注</span>
-                  </button>
+                    <button
+                      type="button"
+                      className="pm-completed-toggle"
+                      aria-expanded={showTodosCompleted}
+                      onClick={() => setShowTodosCompleted((v) => !v)}
+                    >
+                      <MobileNavIcon
+                        name={showTodosCompleted ? "chevronDown" : "chevronRight"}
+                        size={14}
+                      />
+                      <span>已完成</span>
+                      <span className="num">{completedTodoTasks.length}</span>
+                    </button>
+                    {showTodosCompleted && (
+                      <ul className="m-task-sheet pm-completed-list">
+                        {completedTodoTasks.map((t) =>
+                          renderTaskRow(t, "todos"),
+                        )}
+                      </ul>
+                    )}
+                  </section>
                 )}
+              </div>
+            )}
+
+            {section === "tasks" && (
+              <div className="pm-today-view">
+                <div className="m-capture-wrap">
+                  <form
+                    className="m-capture-bar"
+                    onSubmit={(event) => void handleQuickCapture(event)}
+                    aria-label={`添加 ${date} 的任务`}
+                  >
+                    <span className="m-capture-plus" aria-hidden="true">
+                      <MobileNavIcon name="plus" size={15} />
+                    </span>
+                    <label className="sr-only" htmlFor="pm-quick-capture">
+                      任务标题
+                    </label>
+                    <input
+                      id="pm-quick-capture"
+                      value={captureTitle}
+                      placeholder={
+                        date === today
+                          ? "记下今日任务，回车即存…"
+                          : `添加 ${date} 任务…`
+                      }
+                      autoComplete="off"
+                      enterKeyHint="done"
+                      disabled={busy || childBusy || Boolean(pending.current)}
+                      onChange={(event) => setCaptureTitle(event.target.value)}
+                      onCompositionStart={ime.onCompositionStart}
+                      onCompositionEnd={ime.onCompositionEnd}
+                      onKeyDown={ime.onKeyDown}
+                    />
+                    <div className="m-period-mark-wrap" ref={periodWrapRef}>
+                      <button
+                        type="button"
+                        className="m-period-mark-btn"
+                        data-period={effectiveCapturePeriod}
+                        aria-label={`当前排入${periodTitles[effectiveCapturePeriod]}，点击切换时段`}
+                        aria-expanded={periodPopoverOpen}
+                        title={`当前排入${periodTitles[effectiveCapturePeriod]}`}
+                        onClick={() => setPeriodPopoverOpen((v) => !v)}
+                      >
+                        <MobileNavIcon
+                          name={periodIcons[effectiveCapturePeriod]}
+                          size={15}
+                        />
+                      </button>
+                      {periodPopoverOpen && (
+                        <div
+                          className="m-period-popover"
+                          role="menu"
+                          aria-label="选择排入时段"
+                        >
+                          {dayPeriods.map((period) => (
+                            <button
+                              key={period}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={effectiveCapturePeriod === period}
+                              className={`m-period-opt${effectiveCapturePeriod === period ? " active" : ""}`}
+                              onClick={() => {
+                                setCapturePeriod(period);
+                                setPeriodPopoverOpen(false);
+                              }}
+                            >
+                              <MobileNavIcon
+                                name={periodIcons[period]}
+                                size={14}
+                              />
+                              <span>{periodTitles[period]}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div
+                      className={`m-capture-actions${captureTitle.trim() ? " is-visible" : ""}`}
+                    >
+                      {captureTitle.trim() && (
+                        <TaskDeadlinePicker
+                          value={captureDeadline}
+                          onChange={setCaptureDeadline}
+                          disabled={
+                            busy || childBusy || Boolean(pending.current)
+                          }
+                        />
+                      )}
+                      <button
+                        type="submit"
+                        className="m-capture-submit"
+                        disabled={
+                          !captureTitle.trim() ||
+                          busy ||
+                          Boolean(pending.current)
+                        }
+                      >
+                        {busy ? "保存中…" : "添加"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {dayHandoff && (
+                  <NextStepBanner
+                    handoff={dayHandoff}
+                    disabled={busy || Boolean(pending.current)}
+                    onStartPomodoro={(task) =>
+                      startPomodoroFor({ id: task.id, title: task.title })
+                    }
+                    onScheduleToday={async (task) => {
+                      if (!(await scheduleTaskIdForDate(task.id, date)))
+                        throw Error("未能加入日程");
+                    }}
+                    onCompleteParent={async (task) => {
+                      const parent = tasks.find((t) => t.id === task.id);
+                      if (parent) await toggleTaskCompletion(parent);
+                    }}
+                    onOpenTask={(task) => {
+                      setDayHandoff(null);
+                      void openTodoTask(task.id);
+                    }}
+                    onDismiss={() => setDayHandoff(null)}
+                  />
+                )}
+
+                {recommendations.length > 0 && (() => {
+                  const row = recommendations[0]!;
+                  const hasLeaf = row.actionTask.id !== row.task.id;
+                  const recTitle = hasLeaf
+                    ? row.actionTask.title
+                    : row.task.title;
+                  const recDisabled =
+                    busy ||
+                    childBusy ||
+                    Boolean(pending.current) ||
+                    acceptingId === row.actionTask.id;
+                  return (
+                    <section
+                      className="m-rec-strip"
+                      aria-label="建议任务"
+                      title={`推荐：${recTitle}`}
+                    >
+                      <span className="m-rec-spark" aria-hidden="true">
+                        <MobileNavIcon name="sparkle" size={14} />
+                      </span>
+                      <span className="m-rec-title">{recTitle}</span>
+                      <button
+                        type="button"
+                        className="m-rec-icon-btn"
+                        disabled={recDisabled}
+                        aria-label={`加入${date === today ? "今日" : date}：${recTitle}`}
+                        title="加入今日"
+                        onClick={() =>
+                          void scheduleTaskIdForDate(row.actionTask.id, date)
+                        }
+                      >
+                        <MobileNavIcon name="plus" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="m-rec-focus-btn"
+                        disabled={recDisabled}
+                        aria-label={`直接开始专注：${recTitle}`}
+                        title="直接开始专注"
+                        onClick={() =>
+                          void focusRecommendedTask({
+                            id: row.actionTask.id,
+                            title: row.actionTask.title,
+                          })
+                        }
+                      >
+                        <MobileNavIcon name="play" size={12} />
+                      </button>
+                    </section>
+                  );
+                })()}
 
                 <div className="pm-periods-bar">
                   <span className="pm-periods-now">
                     {date === today
-                      ? `当前时段 · ${periodTitles[periodForTime(new Date(), timeZone)]}`
-                      : `${date} · 早中晚安排`}
+                      ? `当前时段 ${periodTitles[periodForTime(new Date(), timeZone)]}`
+                      : `${date} 安排`}
                   </span>
                   <button
                     type="button"
@@ -1455,43 +1872,62 @@ export function MobileApp() {
                     }
                     onClick={() => void autoArrangeMobileDay()}
                   >
-                    ⏱ 按时间安排早中晚
+                    <MobileNavIcon name="clock" size={13} />
+                    <span>智能排时段</span>
                   </button>
                 </div>
 
                 <div className="pm-periods">
                   {dayPeriods.map((period) => {
                     const periodTasks = scheduled.periods[period];
+                    const currentPeriod =
+                      date === today &&
+                      periodForTime(new Date(), timeZone) === period;
                     return (
                       <section
                         key={period}
-                        className="pm-period-card"
+                        className={`m-period-group${currentPeriod ? " is-current" : ""}`}
                         aria-label={dayPeriodLabels[period]}
                         data-period={period}
                       >
-                        <div className="pm-period-head">
+                        <div className="m-period-head">
                           <h2>
-                            {periodTitles[period]}{" "}
-                            <span>{periodTasks.length}</span>
+                            <MobileNavIcon
+                              name={periodIcons[period]}
+                              size={14}
+                            />
+                            <span>{periodTitles[period]}</span>
+                            <span className="m-period-count num">
+                              {periodTasks.length}
+                            </span>
                           </h2>
                           <button
                             type="button"
-                            className="pm-period-add"
+                            className="m-period-add"
                             aria-label={`在${periodTitles[period]}添加任务`}
                             disabled={
                               busy || childBusy || Boolean(pending.current)
                             }
                             onClick={() => create("task", undefined, period)}
                           >
-                            ＋
+                            <MobileNavIcon name="plus" size={15} />
                           </button>
                         </div>
                         {periodTasks.length > 0 ? (
-                          <ul className="pm-day-task-list">
-                            {periodTasks.map((t) => renderDayTaskRow(t))}
+                          <ul className="m-task-sheet">
+                            {periodTasks.map((t) => renderTaskRow(t, "today"))}
                           </ul>
                         ) : (
-                          <p className="pm-period-empty">此时段暂无任务</p>
+                          <button
+                            type="button"
+                            className="m-period-empty-btn"
+                            disabled={
+                              busy || childBusy || Boolean(pending.current)
+                            }
+                            onClick={() => create("task", undefined, period)}
+                          >
+                            此时段暂无任务，点击添加
+                          </button>
                         )}
                       </section>
                     );
@@ -1502,9 +1938,11 @@ export function MobileApp() {
                   scheduled.completed.length === 0 &&
                   recommendations.length === 0 && (
                     <div className="pm-empty">
-                      <span>○</span>
+                      <span aria-hidden="true">
+                        <MobileNavIcon name="sun" size={26} />
+                      </span>
                       <h2>给今天留一个明确的下一步</h2>
-                      <p>在上方输入任务，或点击右下角快速添加。</p>
+                      <p>在上方输入任务，或从杂事中挑选加入今日。</p>
                     </div>
                   )}
 
@@ -1519,12 +1957,18 @@ export function MobileApp() {
                       aria-expanded={showCompleted}
                       onClick={() => setShowCompleted((v) => !v)}
                     >
-                      {showCompleted ? "⌄" : "›"} 已完成 ·{" "}
-                      {scheduled.completed.length}
+                      <MobileNavIcon
+                        name={showCompleted ? "chevronDown" : "chevronRight"}
+                        size={14}
+                      />
+                      <span>已完成</span>
+                      <span className="num">{scheduled.completed.length}</span>
                     </button>
                     {showCompleted && (
-                      <ul className="pm-day-task-list pm-completed-list">
-                        {scheduled.completed.map((t) => renderDayTaskRow(t))}
+                      <ul className="m-task-sheet pm-completed-list">
+                        {scheduled.completed.map((t) =>
+                          renderTaskRow(t, "today"),
+                        )}
                       </ul>
                     )}
                   </section>
@@ -1544,7 +1988,7 @@ export function MobileApp() {
                   <div className="pm-list-heading">
                     <h2>
                       {date === today ? "今天" : date}{" "}
-                      <small>{calendarVisible.length} 项</small>
+                      <small className="num">{calendarVisible.length} 项</small>
                     </h2>
                     <button
                       type="button"
@@ -1554,7 +1998,7 @@ export function MobileApp() {
                     </button>
                   </div>
                   {calendarVisible.length ? (
-                    <ul className="pm-day-task-list">
+                    <ul className="m-task-sheet">
                       {calendarVisible
                         .filter(
                           (t) =>
@@ -1562,13 +2006,15 @@ export function MobileApp() {
                               (p) => p.id === t.data.parentId,
                             ),
                         )
-                        .map((t) => renderDayTaskRow(t))}
+                        .map((t) => renderTaskRow(t, "calendar"))}
                     </ul>
                   ) : (
                     <div className="pm-empty">
-                      <span>○</span>
+                      <span aria-hidden="true">
+                        <MobileNavIcon name="calendar" size={24} />
+                      </span>
                       <h2>这一天还没有安排</h2>
-                      <p>点击右下角添加任务，或从收件箱安排。</p>
+                      <p>点击右下角添加任务，或从杂事中安排。</p>
                     </div>
                   )}
                 </div>
@@ -1578,88 +2024,203 @@ export function MobileApp() {
             {section === "projects" && (
               <>
                 {projectFilter ? (
-                  <>
-                    <div className="personal-project-detail-summary">
+                  <div className="pm-project-detail">
+                    <div className="m-proj-hero">
                       {activeProject?.data.outcome ? (
-                        <p>{text(activeProject, "outcome")}</p>
+                        <p className="m-proj-outcome">
+                          {text(activeProject, "outcome")}
+                        </p>
                       ) : null}
                       {activeProject?.data.dueDate ? (
-                        <small>目标日期 {text(activeProject, "dueDate")}</small>
+                        <small className="m-proj-due num">
+                          目标日期 {text(activeProject, "dueDate")}
+                        </small>
                       ) : null}
                       <PersonalProjectProgress
                         work={mobilePersonalWork(snapshot, timeZone)}
                         projectId={projectFilter}
                       />
-                      <button
-                        type="button"
-                        className="pm-secondary"
-                        disabled={busy || childBusy || !!editing}
-                        onClick={() => {
-                          if (canNavigate() && activeProject) {
-                            setBasicProject(true);
-                            setEditing(activeProject);
+                      <div className="m-proj-actions">
+                        <button
+                          type="button"
+                          className="m-proj-ai-btn"
+                          disabled={
+                            busy || childBusy || !!editing || !!organizing
                           }
-                        }}
-                      >
-                        编辑基本信息
-                      </button>
+                          onClick={() => {
+                            if (canNavigate())
+                              setPersonalAgent({
+                                mode: "decompose",
+                                projectId: projectFilter,
+                              });
+                          }}
+                        >
+                          <MobileNavIcon name="sparkle" size={14} />
+                          <span>拆成步骤</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="m-proj-ai-btn"
+                          disabled={
+                            busy || childBusy || !!editing || !!organizing
+                          }
+                          onClick={() => {
+                            if (canNavigate())
+                              setPersonalAgent({
+                                mode: "next",
+                                projectId: projectFilter,
+                              });
+                          }}
+                        >
+                          <MobileNavIcon name="sparkle" size={14} />
+                          <span>下一步</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="m-proj-edit-btn"
+                          disabled={busy || childBusy || !!editing}
+                          onClick={() => {
+                            if (canNavigate() && activeProject) {
+                              setBasicProject(true);
+                              setEditing(activeProject);
+                            }
+                          }}
+                        >
+                          编辑项目
+                        </button>
+                      </div>
                     </div>
-                    <div className="ai-planner-launch-group">
-                      <button
-                        type="button"
-                        className="ai-planner-launch"
-                        disabled={
-                          busy || childBusy || !!editing || !!organizing
-                        }
-                        onClick={() => {
-                          if (canNavigate())
-                            setPersonalAgent({
-                              mode: "decompose",
-                              projectId: projectFilter,
-                            });
-                        }}
+
+                    <div className="m-capture-wrap">
+                      <form
+                        className="m-capture-bar"
+                        onSubmit={(event) => void handleProjectCapture(event)}
+                        aria-label="添加项目任务"
                       >
-                        ✦ 拆成步骤
-                      </button>
-                      <button
-                        type="button"
-                        className="ai-planner-launch"
-                        disabled={
-                          busy || childBusy || !!editing || !!organizing
-                        }
-                        onClick={() => {
-                          if (canNavigate())
-                            setPersonalAgent({
-                              mode: "next",
-                              projectId: projectFilter,
-                            });
-                        }}
-                      >
-                        ✦ 下一步
-                      </button>
+                        <span className="m-capture-plus" aria-hidden="true">
+                          <MobileNavIcon name="plus" size={15} />
+                        </span>
+                        <input
+                          id="pm-project-capture"
+                          aria-label="添加项目任务"
+                          value={projectCaptureTitle}
+                          placeholder="添加项目任务（默认不排期）…"
+                          autoComplete="off"
+                          enterKeyHint="done"
+                          disabled={
+                            busy || childBusy || Boolean(pending.current)
+                          }
+                          onChange={(event) =>
+                            setProjectCaptureTitle(event.target.value)
+                          }
+                          onCompositionStart={ime.onCompositionStart}
+                          onCompositionEnd={ime.onCompositionEnd}
+                          onKeyDown={ime.onKeyDown}
+                        />
+                        <button
+                          type="button"
+                          className={`m-capture-opt-btn${projectCaptureExpanded ? " is-active" : ""}`}
+                          aria-label="展开排期选项"
+                          aria-expanded={projectCaptureExpanded}
+                          title="展开排期选项"
+                          onClick={() => setProjectCaptureExpanded((v) => !v)}
+                        >
+                          <MobileNavIcon name="sliders" size={14} />
+                        </button>
+                        <div
+                          className={`m-capture-actions${projectCaptureTitle.trim() ? " is-visible" : ""}`}
+                        >
+                          <button
+                            type="submit"
+                            className="m-capture-submit"
+                            disabled={
+                              !projectCaptureTitle.trim() ||
+                              busy ||
+                              Boolean(pending.current)
+                            }
+                          >
+                            {busy ? "保存中…" : "添加"}
+                          </button>
+                        </div>
+                      </form>
+                      {projectCaptureExpanded && (
+                        <div className="m-capture-extra">
+                          <label className="m-capture-check">
+                            <input
+                              type="checkbox"
+                              checked={projectCaptureJoinToday}
+                              onChange={(e) =>
+                                setProjectCaptureJoinToday(e.target.checked)
+                              }
+                            />
+                            <span>同时加入今日安排（默认不排期）</span>
+                          </label>
+                          <label className="m-capture-field">
+                            <span>截止日期</span>
+                            <input
+                              type="date"
+                              aria-label="项目任务截止日期（可选）"
+                              value={projectCaptureDeadline}
+                              onChange={(e) =>
+                                setProjectCaptureDeadline(e.target.value)
+                              }
+                            />
+                          </label>
+                        </div>
+                      )}
                     </div>
-                    <PersonalTodoHome
-                      key={projectFilter}
-                      projectId={projectFilter}
-                      embedded
-                      revision={snapshot.entities
-                        .map((e) => `${e.id}:${e.version}:${e.deleted}`)
-                        .join("|")}
-                      externalBusy={
-                        personalAgent !== null ||
-                        busy ||
-                        editing !== null ||
-                        actionTask !== null ||
-                        organizing !== null ||
-                        pending.current !== null
-                      }
-                      onBusyChange={setChildBusy}
-                      onOpenProject={(id) => {
-                        if (canNavigate()) setProjectFilter(id);
-                      }}
-                      onChanged={() => void refresh()}
-                    />
-                  </>
+
+                    <div className="m-section-label">
+                      <span>项目任务</span>
+                      <span className="num">{activeProjectTasks.length}</span>
+                    </div>
+
+                    {activeProjectTasks.length > 0 ? (
+                      <ul className="m-task-sheet" aria-label="项目任务列表">
+                        {activeProjectTasks.map((t) =>
+                          renderTaskRow(t, "project"),
+                        )}
+                      </ul>
+                    ) : (
+                      <div className="m-empty-quiet">
+                        <p>暂无待办任务，在上方直接添加或使用 AI 拆成步骤。</p>
+                      </div>
+                    )}
+
+                    {completedProjectTasks.length > 0 && (
+                      <section
+                        className="pm-completed-section"
+                        aria-label="已完成项目任务"
+                      >
+                        <button
+                          type="button"
+                          className="pm-completed-toggle"
+                          aria-expanded={showProjectCompleted}
+                          onClick={() => setShowProjectCompleted((v) => !v)}
+                        >
+                          <MobileNavIcon
+                            name={
+                              showProjectCompleted
+                                ? "chevronDown"
+                                : "chevronRight"
+                            }
+                            size={14}
+                          />
+                          <span>已完成</span>
+                          <span className="num">
+                            {completedProjectTasks.length}
+                          </span>
+                        </button>
+                        {showProjectCompleted && (
+                          <ul className="m-task-sheet pm-completed-list">
+                            {completedProjectTasks.map((t) =>
+                              renderTaskRow(t, "project"),
+                            )}
+                          </ul>
+                        )}
+                      </section>
+                    )}
+                  </div>
                 ) : (
                   <PersonalProjectList
                     work={mobilePersonalWork(snapshot, timeZone)}
@@ -1694,8 +2255,6 @@ export function MobileApp() {
               />
             )}
 
-            {section === "focus" && <PomodoroDock variant="page" />}
-
             {![
               "todos",
               "tasks",
@@ -1706,7 +2265,6 @@ export function MobileApp() {
             ].includes(section) && (
               <Extras
                 section={section as ExtraSection}
-                searchQuery={searchQuery}
                 snapshot={snapshot}
                 refresh={refresh}
                 onBusyChange={setChildBusy}
@@ -1718,6 +2276,7 @@ export function MobileApp() {
       </main>
 
       {["todos", "tasks", "calendar", "projects"].includes(section) &&
+        !focusOpen &&
         !editing &&
         !actionTask &&
         !childBusy && (
@@ -1734,20 +2293,57 @@ export function MobileApp() {
               )
             }
           >
-            ＋
+            <MobileNavIcon name="plus" size={22} />
           </button>
         )}
+
+      {showFloatingMiniPomo && (
+        <div className="pm-mini-pomo" role="region" aria-label="正在进行的番茄钟">
+          <button
+            type="button"
+            className="pm-mini-pomo-main"
+            onClick={() => setFocusOpen(true)}
+          >
+            <span className="pm-mini-pomo-icon" aria-hidden="true">
+              <MobileNavIcon name="clock" size={15} />
+            </span>
+            <span className="pm-mini-pomo-clock num">
+              {formatPomodoroClock(
+                pomodoroRemainingMs(pomodoroState, pomodoroNow),
+              )}
+            </span>
+            <span className="pm-mini-pomo-title">
+              {pomodoroState.task?.title || "自由专注"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="pm-mini-pomo-pause"
+            onClick={() => {
+              const paused = pausePomodoro(pomodoroState, Date.now());
+              writePomodoroState(paused);
+              setPomodoroState(paused);
+            }}
+          >
+            暂停
+          </button>
+        </div>
+      )}
 
       <nav className="pm-bottom" aria-label="主导航">
         {(
           [
             ["tasks", "今日", "sun"],
             ["projects", "项目", "projects"],
-            ["settings", "我的", "settings"],
+            ["focus", "专注", "focus"],
+            ["stats", "复盘", "stats"],
           ] as [string, string, MobileIconName][]
         ).map(([key, label, icon]) => {
           const isActive =
-            key === "tasks" ? isDailySection : section === key;
+            key === "focus"
+              ? focusOpen || section === "focus"
+              : !focusOpen &&
+                (key === "tasks" ? isDailySection : section === key);
           return (
             <button
               key={key}
@@ -1756,27 +2352,33 @@ export function MobileApp() {
               aria-current={isActive ? "page" : undefined}
               onClick={() => navigate(key)}
             >
-              <MobileNavIcon name={icon} />
-              {label}
+              <MobileNavIcon name={icon} size={18} />
+              <span>{label}</span>
             </button>
           );
         })}
       </nav>
 
-      {focusOpen && (
-        <PomodoroDock
-          variant="overlay"
-          onClose={() => {
+      {(focusOpen || section === "focus") && (
+        <FocusView
+          entities={entities}
+          onMinimize={() => {
             setPomodoroState(readPomodoroState());
             setPomodoroNow(Date.now());
             setFocusOpen(false);
+            if (section === "focus") setSection("tasks");
           }}
-          onCompleteTask={(taskId) => {
+          onStateChange={(next) => {
+            setPomodoroState(next);
+            setPomodoroNow(Date.now());
+          }}
+          onCompleteTask={async (taskId) => {
             setPomodoroState(readPomodoroState());
             setFocusOpen(false);
+            if (section === "focus") setSection("tasks");
             const found = tasks.find((t) => t.id === taskId);
             if (found && text(found, "status") !== "completed") {
-              void toggleTaskCompletion(found);
+              await toggleTaskCompletion(found);
             }
           }}
         />
@@ -1818,12 +2420,12 @@ export function MobileApp() {
           entity={editing}
           today={today}
           tasks={tasks}
-          projects={projects}
+          projects={activeProjectsList.length ? projects : projects.filter((p) => activeProjectIds.has(p.id) || p.id === editing.data.projectId)}
           sections={entities.filter((e) => e.kind === "section")}
           busy={busy}
           error={error}
           onRetry={pending.current ? () => void retryPending() : undefined}
-          onSave={(data, deleted) => void save(editing, data, deleted)}
+          onSave={(data, deleted) => save(editing, data, deleted)}
           onClose={() => {
             if (!pending.current) setEditing(null);
             else setError("保存结果未确认，请先重试。");
@@ -1996,9 +2598,9 @@ function Organizer({
         }}
       >
         <div className="pm-dialog-top">
-          <h2>{mode === "plan" ? `${date} · 每日安排` : "项目分区"}</h2>
-          <button type="button" onClick={close}>
-            ×
+          <h2>{mode === "plan" ? `${date} 每日安排` : "项目分区"}</h2>
+          <button type="button" onClick={close} aria-label="关闭">
+            <MobileNavIcon name="close" size={16} />
           </button>
         </div>
         {error && (

@@ -93,64 +93,6 @@ try {
   checks.push(
     "Mobile record links to project and task arrive in native content; desktop body edit returns to mobile with links intact",
   );
-  await nav("习惯");
-  await mobile.getByLabel("习惯名称", { exact: true }).fill(tag + " 习惯");
-  await mobile.getByRole("button", { name: "创建", exact: true }).click();
-  await expect
-    .poll(() => find("habit", tag + " 习惯"), { timeout: 60000 })
-    .toBeTruthy();
-  const habit = await find("habit", tag + " 习惯"),
-    date = new Date().toLocaleDateString("en-CA", {
-      timeZone: "Asia/Hong_Kong",
-    });
-  let card = mobile.locator("article").filter({
-    has: mobile.getByRole("heading", { name: tag + " 习惯", exact: true }),
-  });
-  await card.getByRole("button", { name: "完成", exact: true }).click();
-  const readHabit = async () =>
-    (await ipc("habit_snapshot", { date })).habits.find(
-      (row) => row.habit.id === habit.id,
-    );
-  await expect
-    .poll(async () => (await readHabit())?.entry?.status, { timeout: 60000 })
-    .toBe("done");
-  let h = await readHabit();
-  await command("habit_command", {
-    type: "entry",
-    id: habit.id,
-    date,
-    status: "done",
-    note: "桌面同日备注",
-    timeZone: (await ipc("habit_snapshot", { date })).timeZone,
-    expectedVersion: h.entry.version,
-  });
-  await expect(card).toContainText("桌面同日备注", { timeout: 60000 });
-  await expect
-    .poll(
-      async () =>
-        (await entities()).filter(
-          (e) =>
-            e.kind === "habit_check" &&
-            e.data.habitId === habit.id &&
-            e.data.date === date &&
-            !e.deleted,
-        ).length,
-      { timeout: 60000 },
-    )
-    .toBe(1);
-  await card.getByRole("button", { name: "撤销", exact: true }).click();
-  await expect
-    .poll(async () => (await readHabit())?.entry?.status ?? null, {
-      timeout: 60000,
-    })
-    .toBeNull();
-  await card.getByRole("button", { name: "完成", exact: true }).click();
-  await expect
-    .poll(async () => (await readHabit())?.entry?.status, { timeout: 60000 })
-    .toBe("done");
-  checks.push(
-    "Habit rule and same-day check synchronize; desktop same-day update does not duplicate; mobile undo and re-complete retain identity",
-  );
   await nav("重复任务");
   await mobile.getByLabel("重复任务标题", { exact: true }).fill(tag + " 重复");
   await mobile.getByRole("button", { name: "创建", exact: true }).click();

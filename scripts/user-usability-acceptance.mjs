@@ -35,8 +35,6 @@ const goInbox = () =>
   sidebar()
     .getByRole("button", { name: /^收件箱/ })
     .click();
-const goSearch = () =>
-  sidebar().getByRole("button", { name: "搜索", exact: true }).click();
 const dialog = () => p.getByRole("dialog", { name: "任务属性", exact: true });
 const closeEditor = () =>
   dialog().getByRole("button", { name: "关闭任务编辑", exact: true }).click();
@@ -50,7 +48,7 @@ try {
       });
       p = browser.contexts()[0].pages()[0];
       await sidebar()
-        .getByRole("button", { name: "搜索", exact: true })
+        .getByRole("button", { name: /^收件箱/ })
         .waitFor({ timeout: 1000 });
       break;
     } catch {
@@ -71,14 +69,12 @@ try {
     .toISOString()
     .slice(0, 10);
 
-  await goSearch();
-  await expect(p.getByLabel("搜索文字", { exact: true })).toBeVisible();
   await expect(
     p.getByRole("button", { name: "预览时区影响", exact: true }),
   ).toHaveCount(0);
   expect((await snapshot()).settings).toHaveLength(1);
   checks.push(
-    "fresh workspace opens search directly with device timezone, no setup gate",
+    "fresh workspace starts with device timezone, no setup gate",
   );
 
   await goToday();
@@ -203,40 +199,6 @@ try {
   await closePanel();
   checks.push(
     "advanced editor cancel and save preserve Inbox and reload the original side panel",
-  );
-
-  await goSearch();
-  await p.getByLabel("搜索文字", { exact: true }).fill("周报");
-  await p.getByLabel("搜索文字", { exact: true }).press("Enter");
-  const result = p
-    .locator(".search-results")
-    .getByRole("button", { name: "准备周报验收", exact: true });
-  await expect(result).toBeVisible();
-  const rect = await result.boundingBox();
-  expect(rect.y + rect.height).toBeLessThan(800);
-  await expect(p.locator(".search-scope select").first()).toBeHidden();
-  await shot("04-search-first-screen");
-  await result.click();
-  await expect(dialog()).toBeVisible();
-  await closeEditor();
-  await expect(p.getByLabel("搜索文字", { exact: true })).toHaveValue("周报");
-  await expect(result).toBeVisible();
-  await result.click();
-  await dialog()
-    .getByLabel("任务标题", { exact: true })
-    .fill("准备周报验收已更新");
-  await dialog().getByRole("button", { name: "保存修改", exact: true }).click();
-  await expect(p.getByLabel("搜索文字", { exact: true })).toHaveValue("周报");
-  await expect(
-    p
-      .locator(".search-results")
-      .getByRole("button", { name: "准备周报验收已更新", exact: true }),
-  ).toBeVisible();
-  await expect(result).toHaveCount(0);
-  await p.locator(".search-advanced > summary").click();
-  await expect(p.locator(".search-scope select").first()).toBeVisible();
-  checks.push(
-    "fixed Search opens results in the first screen, filters expand on demand, closing a result preserves query and results",
   );
 
   await p.getByRole("button", { name: "新建项目", exact: true }).click();

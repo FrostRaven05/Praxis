@@ -6,26 +6,22 @@ import "./feedback.css";
 import { AccountButton, AccountPage, type SettingsSection } from "./AccountPanel";
 import { PersonalAgentPanel } from "./PersonalAgentPanel";
 import { PersonalTodoHome } from "./PersonalTodoHome";
+import { PraxisIcon, type PraxisIconName } from "./PersonalTaskComposer";
 import { LanSyncStatus } from "./LanSyncStatus";
 import { useLanRefresh } from "./useLanRefresh";
 import { ProductivityView, type TodayContent } from "./ProductivityView";
 import { dayTimeline } from "./day-timeline";
-import { DailyHabitTask, readDailyHabits, useDailyHabitTasks } from "./DailyHabitTasks";
 import { createDayPlanRequest, DayPlanSaveError, saveDayPlan, type DayPlanIntent, type DayPlanRequest } from "./day-planning";
-import { HabitDetailPanel } from "./HabitDetailPanel";
-import type { Row as HabitRow } from "./HabitsView";
-import { TaskDeadlinePicker } from "./DatePicker";
 import { DateStrip } from "./DateStrip";
 import { ProjectNavigation } from "./ProjectNavigation";
-import { projectStates, taskStates } from "@praxis/application";
+import { listedPersonalTaskQuery, projectStates, taskStates } from "@praxis/application";
 import { TaskDetailPanel } from "./TaskDetailPanel";
-import { TaskPanelIcon } from "./TaskPanelIcon";
 import { TaskCompletionButton } from "./TaskCompletionButton";
 import { TaskCompletionTitle } from "./TaskCompletionTitle";
 import { animateTaskCompletion } from "./task-completion-motion";
 import { PomodoroDock } from "./PomodoroDock";
 import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
-import { personalTasks } from "./personal-task-storage";
+import { personalTasks, personalTodoTasks } from "./personal-task-storage";
 import { noteSubtitle } from "./task-note";
 import { currentSubtask } from "./current-subtask";
 import { computeNextStepHandoff, parentToAutoComplete, type NextStepHandoff } from "./next-step-handoff";
@@ -66,6 +62,7 @@ import {
   taskPeriod,
   type DayPeriod,
   type PlanChange,
+  type WorkProject,
   type WorkTask,
   type WorkSnapshot,
   timeDay,
@@ -98,6 +95,31 @@ const periodTitles: Record<(typeof dayPeriods)[number], string> = {
   afternoon: "中午",
   evening: "晚上",
 };
+function periodIconName(period: DayPeriod): PraxisIconName {
+  if (period === "morning") return "dawn";
+  if (period === "evening") return "moon";
+  return "sun";
+}
+function formatDayTitle(dateStr: string, todayStr: string) {
+  if (dateStr === todayStr) return "今天";
+  const parsed = new Date(`${dateStr}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  const wk = ["日", "一", "二", "三", "四", "五", "六"][parsed.getUTCDay()] ?? "";
+  return `${parsed.getUTCMonth() + 1}月${parsed.getUTCDate()}日 周${wk}`;
+}
+const projectSwatchVars = [
+  "var(--proj-1, var(--accent))",
+  "var(--proj-2, var(--success))",
+  "var(--proj-3, var(--dawn))",
+];
+function projectSwatchColor(projectId: string | null | undefined) {
+  if (!projectId) return projectSwatchVars[0];
+  let hash = 0;
+  for (let i = 0; i < projectId.length; i += 1) {
+    hash = (hash * 31 + projectId.charCodeAt(i)) >>> 0;
+  }
+  return projectSwatchVars[hash % projectSwatchVars.length]!;
+}
 function localDay(timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const instant = new Date();
   return { instant, timeZone, date: calendarDate(instant, timeZone) };
@@ -112,11 +134,10 @@ function message(error: unknown): string {
 
 export function App() {
   const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next";projectId?:string|undefined;initialInput?:string|undefined}|null>(null);
-  useEffect(()=>{if(personalAgent)setInboxBusy(true);return()=>{if(personalAgent)setInboxBusy(false);};},[personalAgent]);
   const [workTaskId, setWorkTaskId] = useState<string | null>(null);
   const [workProjectId, setWorkProjectId] = useState<string | null>(null);
-  const [workSearchRevision, setWorkSearchRevision] = useState(0);
-  const [workStartTab, setWorkStartTab] = useState<"today" | "search" | "trash">("today");
+  const [workTabRevision, setWorkTabRevision] = useState(0);
+  const [workStartTab, setWorkStartTab] = useState<"today" | "trash" | "repeat">("today");
   const [timelineTab, setTimelineTab] = useState("today");
   const [workReviewId, setWorkReviewId] = useState<string | null>(null);
   useEffect(() => {
@@ -124,6 +145,7 @@ export function App() {
       setWorkReviewId((e as CustomEvent<string>).detail);
       setWorkTaskId(null);
       setWorkProjectId(null);
+      setPersonalAgent(null);
       setView("day");
     };
     window.addEventListener("praxis-work-review", open);
@@ -133,6 +155,7 @@ export function App() {
     const open = (e: Event) => {
       setWorkProjectId(null);
       setWorkReviewId(null);
+      setPersonalAgent(null);
       setWorkTaskId((e as CustomEvent<string>).detail);
     };
     window.addEventListener("praxis-work-task", open);
@@ -181,12 +204,44 @@ export function App() {
   const [editorRevision, setEditorRevision] = useState(0);
   const [editBaseline, setEditBaseline] = useState<DailyTask | null>(null);
   const [items, setItems] = useState<DailyTask[]>([]);
-  const [title, setTitle] = useState("");
+  const [draftsByDate, setDraftsByDate] = useState<Record<string, string>>({});
+  const title = draftsByDate[displayedDate] ?? "";
+  const setTitleForDate = useCallback((targetDate: string, value: string) => {
+    setDraftsByDate((prev) => {
+      if (!value) {
+        if (!(targetDate in prev)) return prev;
+        const { [targetDate]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [targetDate]: value };
+    });
+  }, []);
+  const [capturePeriodOverride, setCapturePeriodOverride] = useState<DayPeriod | null>(null);
+  const [periodPopoverOpen, setPeriodPopoverOpen] = useState(false);
+  const periodPopoverRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!periodPopoverOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (periodPopoverRef.current?.contains(event.target as Node)) return;
+      setPeriodPopoverOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setPeriodPopoverOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [periodPopoverOpen]);
   const [changingId, setChangingId] = useState<string | null>(null);
   const [changeError, setChangeError] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
-  const [deadlineDate, setDeadlineDate] = useState("");
-  const pendingDate = todayTasks.pendingDateFor(title, day.timeZone, deadlineDate || undefined);
+  const pendingDate = todayTasks.pendingDateFor(title, day.timeZone, undefined);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
   const [inspireTaskId, setInspireTaskId] = useState<string | null>(null);
   const completedItems = items.filter((item) => item.status === "completed");
@@ -195,6 +250,8 @@ export function App() {
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [todosActiveCount, setTodosActiveCount] = useState(0);
+  const [todayCachedCount, setTodayCachedCount] = useState(0);
   const [taskMenu, setTaskMenu] = useState<{
     id: string;
     title: string;
@@ -222,15 +279,15 @@ export function App() {
       window.removeEventListener("keydown", escape);
     };
   }, [taskMenu]);
-  const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
-  useEffect(() => {
-    setSelectedHabitId(null);
-  }, [view, displayedDate, timelineTab]);
-  useEffect(() => {
-    if (inboxBusy) setSelectedHabitId(null);
-  }, [inboxBusy]);
   const handleTimelineTab = useCallback((tab: string) => {
     setTimelineTab(tab);
+    if (
+      tab === "today" ||
+      tab === "trash" ||
+      tab === "repeat"
+    ) {
+      setWorkStartTab(tab);
+    }
     if (tab !== "today") setSelectedId(null);
   }, []);
   const queryVersion = useRef(0);
@@ -238,21 +295,38 @@ export function App() {
   const selected = items.find((item) => item.taskId === selectedId);
   const [pendingPlan, setPendingPlan] = useState<DayPlanRequest | null>(null);
   const draggingPlan = useRef<string | null>(null);
-  const dailyHabits = useDailyHabitTasks(
-    displayedDate,
-    desktopAvailable && view === "day",
-    planningBusy || inboxBusy,
-  );
-  const completedHabits = dailyHabits.rows.filter(
-    (row) => row.entry?.status === "done",
-  );
-  const visibleCompleted = [
-    ...completedItems.map((task) => ({ type: "task" as const, task })),
-    ...completedHabits.map((row) => ({ type: "habit" as const, row })),
-  ].slice(0, 3);
-  const selectedHabit = dailyHabits.rows.find(
-    (row) => row.habit.id === selectedHabitId,
-  );
+  useEffect(() => {
+    if (displayedDate !== day.date || loading || loadError) return;
+    const activeDayTasks = items.filter(
+      (item) => item.status !== "completed" && item.status !== "cancelled",
+    ).length;
+    setTodayCachedCount(activeDayTasks);
+  }, [displayedDate, day.date, items, loading, loadError]);
+  useEffect(() => {
+    if (!desktopAvailable) return;
+    let active = true;
+    const loadCounts = () => {
+      void personalTodoTasks
+        .read()
+        .then((res) => {
+          if (!active) return;
+          const { groups } = listedPersonalTaskQuery(res.work, null, new Date(), res.fallbackZone);
+          const count = Object.values(groups).reduce((sum, tasks) => sum + tasks.length, 0);
+          setTodosActiveCount(count);
+        })
+        .catch(() => {});
+    };
+    loadCounts();
+    window.addEventListener("focus", loadCounts);
+    window.addEventListener("praxis-lan-sync", loadCounts);
+    window.addEventListener("praxis-task-editor-closed", loadCounts);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", loadCounts);
+      window.removeEventListener("praxis-lan-sync", loadCounts);
+      window.removeEventListener("praxis-task-editor-closed", loadCounts);
+    };
+  }, [projectRevision, view]);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     period: DayPeriod;
@@ -260,7 +334,6 @@ export function App() {
     position: "before" | "after";
   } | null>(null);
   const planWriteBusy =
-    dailyHabits.busy ||
     planningBusy ||
     changingId !== null ||
     saving ||
@@ -348,6 +421,7 @@ export function App() {
       (view === "day" && planLocked)
     )
       return;
+    setPersonalAgent(null);
     setSelectedId(null);
     setWorkTaskId(null);
     setView("todos");
@@ -368,6 +442,7 @@ export function App() {
         (view === "day" && planLocked)
       )
         return;
+      setPersonalAgent(null);
       setProjectForm(null);
       setProjectNavigation((n) => n + 1);
       setSelectedId(null);
@@ -393,6 +468,7 @@ export function App() {
   useEffect(() => {
     const manage = (event: Event) => {
       if (projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)) return;
+      setPersonalAgent(null);
       setProjectForm(null);
       setWorkTaskId(null);
       setWorkReviewId(null);
@@ -409,6 +485,7 @@ export function App() {
   }
   function openTodos() {
     if(projectBusy || planningBusy || inboxBusy || (view==="day" && planLocked)) return;
+    setPersonalAgent(null);
     setSelectedId(null);setWorkTaskId(null);setWorkProjectId(null);setWorkReviewId(null);setView("todos");
   }
   useEffect(() => {
@@ -467,16 +544,12 @@ export function App() {
     setChangeError("");
     try {
       const result = await saveDayPlan(request, {
-        write: (date, changes, habitChanges) => planning.update(date, changes, habitChanges),
-        read: async (date) => {
-          const [tasks, snapshot] = await Promise.all([listedDay(date), readDailyHabits(date)]);
-          return { tasks, habits: snapshot.habits };
-        },
+        write: (date, changes) => planning.update(date, changes),
+        read: async (date) => ({ tasks: await listedDay(date) }),
       });
       setPendingPlan(null);
       if (result === "changed") setChangeError("任务已更新，已显示最新安排。");
       // A failed read after an acknowledged save must not create another pending write.
-      await dailyHabits.refresh().catch(() => {});
       const rows = await refresh(displayedDate);
       const current = rows?.find((task) => task.taskId === selectedId);
       if (current) {
@@ -497,7 +570,7 @@ export function App() {
   }
   function arrangeDay(intent: DayPlanIntent) {
     if (planLocked || planningSaving.current) return;
-    const request = createDayPlanRequest(displayedDate, intent, { tasks: items, habits: dailyHabits.rows });
+    const request = createDayPlanRequest(displayedDate, intent, { tasks: items });
     if (request) return updatePlanning(request);
   }
   async function autoArrangeDay(content?: TodayContent) {
@@ -523,7 +596,6 @@ export function App() {
     };
     const request = createDayPlanRequest(displayedDate, intent, {
       tasks: items,
-      habits: dailyHabits.rows,
     });
     if (!request || !request.changes.length) {
       setChangeError("当前早中晚安排已符合时间顺序。");
@@ -535,11 +607,9 @@ export function App() {
     await arrangeDay({ type: "focus", taskId: change.taskId, planId: change.planId, isFocus: change.isFocus });
   }
   function dailyArrangementRows(): (DayArrangementItem & {
-    task?: DailyTask;
-    habit?: HabitRow;
+    task: DailyTask;
   })[] {
-    return [
-      ...items
+    return items
         .filter((task) =>
           ["todo", "in_progress", "blocked"].includes(task.status),
         )
@@ -549,17 +619,7 @@ export function App() {
           dayRank: task.dayRank ?? 0,
           createdAt: task.createdAt,
           task,
-        })),
-      ...dailyHabits.rows
-        .filter((habit) => habit.entry?.status !== "done")
-        .map((habit) => ({
-          key: `habit:${habit.habit.id}`,
-          dayPeriod: habit.placement.dayPeriod,
-          dayRank: habit.placement.dayRank,
-          createdAt: habit.habit.createdAt,
-          habit,
-        })),
-    ];
+        }));
   }
   function moveDayTask(
     planId: string,
@@ -617,39 +677,40 @@ export function App() {
   async function capture(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving || planningBusy) return;
+    const submittedTitle = title;
     setSaving(true);
     setSaveError("");
     try {
       const current = localDay(day.timeZone);
       setDay(current);
-      const task = await todayTasks.add(title, current.timeZone, displayedDate, deadlineDate || undefined);
-      const preferredPeriod = defaultPeriodForDate(
-        task.executionDate,
-        current.date,
-        new Date(),
-        current.timeZone,
-        task.title,
-      );
+      const task = await todayTasks.add(submittedTitle, current.timeZone, displayedDate, undefined);
+      const preferredPeriod =
+        capturePeriodOverride ??
+        defaultPeriodForDate(
+          task.executionDate,
+          current.date,
+          new Date(),
+          current.timeZone,
+          task.title,
+        );
       if (preferredPeriod !== taskPeriod(task)) {
         const snapshot = await todayTasks.list(task.executionDate);
         const moveRequest = createDayPlanRequest(
           task.executionDate,
           { type: "move", key: task.planId, period: preferredPeriod, position: "after" },
-          { tasks: snapshot, habits: [] },
+          { tasks: snapshot },
         );
         if (moveRequest && moveRequest.changes.length) {
           await saveDayPlan(moveRequest, {
-            write: (date, changes, habitChanges) =>
-              planning.update(date, changes, habitChanges),
+            write: (date, changes) =>
+              planning.update(date, changes),
             read: async (date) => ({
               tasks: await todayTasks.list(date),
-              habits: [],
             }),
           }).catch(() => undefined);
         }
       }
-      setTitle("");
-      setDeadlineDate("");
+      setTitleForDate(displayedDate, "");
       // A refresh failure must not imply that the successful save failed.
       setRecoveryDate(
         task.executionDate !== current.date ? task.executionDate : null,
@@ -657,7 +718,7 @@ export function App() {
       await refresh(task.executionDate);
       inputRef.current?.focus();
     } catch (error) {
-      const pending = todayTasks.pendingDateFor(title, day.timeZone, deadlineDate || undefined);
+      const pending = todayTasks.pendingDateFor(submittedTitle, day.timeZone, undefined);
       if (pending) setRecoveryDate(pending);
       setSaveError(message(error));
     } finally {
@@ -704,15 +765,14 @@ export function App() {
           const moveRequest = createDayPlanRequest(
             targetDate,
             { type: "move", key: accepted.planId, period: preferredPeriod, position: "after" },
-            { tasks: snapshot, habits: [] },
+            { tasks: snapshot },
           );
           if (moveRequest && moveRequest.changes.length) {
             await saveDayPlan(moveRequest, {
-              write: (date, changes, habitChanges) =>
-                planning.update(date, changes, habitChanges),
+              write: (date, changes) =>
+                planning.update(date, changes),
               read: async (date) => ({
                 tasks: await todayTasks.list(date),
-                habits: [],
               }),
             }).catch(() => undefined);
           }
@@ -832,12 +892,13 @@ export function App() {
     if (projectBusy || planningBusy || inboxBusy)
       return;
     if (!validCalendarDate(date)) return;
+    setPersonalAgent(null);
     setSelectedId(null);
     setWorkTaskId(null);
     setWorkProjectId(null);
     setWorkReviewId(null);
     setWorkStartTab("today");
-    setWorkSearchRevision((n) => n + 1);
+    setWorkTabRevision((n) => n + 1);
     setView("day");
     setRecoveryDate(date === localDay(day.timeZone).date ? null : date);
   }
@@ -885,49 +946,34 @@ export function App() {
       },
     };
   }
-  function dragClass(key: string) {
-    return `${draggingId === key ? " is-dragging" : ""}${dropTarget?.planId === key ? " drop-" + dropTarget.position : ""}`;
-  }
-  function habitTaskRow(row: HabitRow) {
-    const key = `habit:${row.habit.id}`;
-    return (
-      <DailyHabitTask
-        key={key}
-        row={row}
-        disabled={planLocked || dailyHabits.future}
-        selected={selectedHabitId === row.habit.id}
-        detailsDisabled={planningBusy || inboxBusy}
-        onDetails={() => {
-          setSelectedId(null);
-          setSelectedHabitId(
-            selectedHabitId === row.habit.id ? null : row.habit.id,
-          );
-        }}
-        dragProps={rowDragProps(key)}
-        dragClass={dragClass(key)}
-        onMoveKeyDown={(event) => moveWithKeyboard(event, key)}
-        onToggle={() => {
-          void dailyHabits.toggle(row);
-        }}
-      />
-    );
-  }
-  function taskRow(item: DailyTask, reasons: string[] = [], allTasks: WorkTask[] = []) {
+  function taskRow(
+    item: DailyTask,
+    reasons: string[] = [],
+    allTasks: WorkTask[] = [],
+    projects: WorkProject[] = [],
+  ) {
     const subtitle = noteSubtitle(item.notes ?? "").trim();
     const objective =
       item.status === "completed" || !allTasks.length
         ? null
         : currentSubtask(allTasks, item.taskId);
+    const project = item.projectId
+      ? projects.find((p) => p.id === item.projectId)
+      : undefined;
     const canArrange =
       desktopAvailable &&
       ["todo", "in_progress", "blocked"].includes(item.status);
     const targeted = dropTarget?.planId === item.planId;
+    const isCompleted = item.status === "completed";
+    const extraReasons = reasons.filter((reason) => reason !== "当日安排");
+    const deadlineClass =
+      item.deadlineDate && item.deadlineDate < day.date ? "meta-danger" : "meta-warn";
     return (
       <li
         key={item.planId}
         data-plan-id={item.planId}
         data-completion-row=""
-        className={`task-item${item.status === "completed" ? " completed" : ""}${draggingId === item.planId ? " is-dragging" : ""}${targeted ? " drop-" + dropTarget.position : ""}`}
+        className={`task-item${isCompleted ? " completed is-done" : ""}${draggingId === item.planId ? " is-dragging" : ""}${targeted ? " drop-" + dropTarget.position : ""}`}
         onContextMenu={(event) => {
           if (!desktopAvailable || changingId || planningBusy)
             return;
@@ -957,7 +1003,7 @@ export function App() {
         )}
         {desktopAvailable && (
           <TaskCompletionButton
-            completed={item.status === "completed"}
+            completed={isCompleted}
             busy={changingId === item.taskId}
             title={item.title}
             disabled={
@@ -976,7 +1022,7 @@ export function App() {
             selectedId === item.taskId ? "task-row selected" : "task-row"
           }
           onClick={() => {
-            setSelectedHabitId(null);
+            setPersonalAgent(null);
             setEditBaseline(item);
             setSelectedId(selectedId === item.taskId ? null : item.taskId);
           }}
@@ -986,55 +1032,94 @@ export function App() {
             <span className="task-circle" aria-hidden="true" />
           )}
           <span className="task-text">
-            <span className="task-title">
-              {item.important && (
-                <span className="task-important" aria-label="重要任务">
-                  重要
-                </span>
-              )}
-              <TaskCompletionTitle taskId={item.taskId}>{item.title}</TaskCompletionTitle>
-              {objective && (
-                <span className="task-next-subtask" title={objective.title}>
-                  当前 · {objective.title}
-                </span>
-              )}
+            <span className="task-title-line">
+              <span className="task-title">
+                {item.important && (
+                  <span className="tag-pill iris task-important" aria-label="重要任务">
+                    重要
+                  </span>
+                )}
+                <TaskCompletionTitle taskId={item.taskId}>{item.title}</TaskCompletionTitle>
+              </span>
             </span>
-            {subtitle && <span className="task-card-note">{subtitle}</span>}
-            <span className="task-meta">
-              {item.deadlineDate && <span>截止 {item.deadlineDate}</span>}
-              {reasons
-                .filter((reason) => reason !== "当日安排")
-                .map((reason) => (
+            {objective ? (
+              <span className="task-meta-inline">
+                <span className="meta-accent" title={objective.title}>
+                  下一步 {objective.title}
+                </span>
+              </span>
+            ) : (subtitle ||
+              extraReasons.length > 0 ||
+              (item.status !== "todo" && !isCompleted) ||
+              (item.projectStatus && item.projectStatus !== "active") ||
+              item.executionDate !== displayedDate) ? (
+              <span className="task-meta">
+                {subtitle && <span className="task-card-note">{subtitle}</span>}
+                {extraReasons.map((reason) => (
                   <span className="timeline-reason" key={reason}>
                     {reason}
                   </span>
                 ))}
-              {item.status !== "todo" && item.status !== "completed" && (
-                <>
-                  {taskStates[item.status]}
-                  {item.statusReason ? "：" + item.statusReason : ""} ·{" "}
-                </>
+                {item.status !== "todo" && !isCompleted && (
+                  <span>
+                    {taskStates[item.status]}
+                    {item.statusReason ? `：${item.statusReason}` : ""}
+                  </span>
+                )}
+                {item.projectStatus && item.projectStatus !== "active" && (
+                  <span>项目{projectStates[item.projectStatus]}</span>
+                )}
+                {item.executionDate !== displayedDate && (
+                  <span>安排于 {item.executionDate}</span>
+                )}
+              </span>
+            ) : null}
+          </span>
+          {(project || item.deadlineDate) && (
+            <span className="task-trail">
+              {project && (
+                <span className="task-trail-proj">
+                  <span
+                    className="proj-swatch"
+                    style={{ background: projectSwatchColor(project.id) }}
+                    aria-hidden="true"
+                  />
+                  <span>{project.name}</span>
+                </span>
               )}
-              {item.projectStatus && item.projectStatus !== "active" && (
-                <>项目{projectStates[item.projectStatus]} · </>
-              )}
-              {item.executionDate !== displayedDate && (
-                <>安排于 {item.executionDate}</>
+              {item.deadlineDate && (
+                <span className={deadlineClass}>截止 {item.deadlineDate}</span>
               )}
             </span>
-          </span>
-          <span className="task-arrow" aria-hidden="true">
-            ↗
-          </span>
+          )}
         </button>
-        {desktopAvailable && item.status !== "completed" && (
-          <PlanControls
-            key={item.planId + ":" + item.version}
-            task={item}
-            busy={planLocked}
-            onReturn={() => void returnFromDay(item)}
-            onChange={savePlan}
-          />
+        {desktopAvailable && !isCompleted && (
+          <div className="row-actions">
+            <button
+              type="button"
+              className="focus-whisper-btn"
+              title="专注此任务"
+              aria-label={`专注此任务：${item.title}`}
+              onClick={() =>
+                writePomodoroState(
+                  assignPomodoroTask(
+                    readPomodoroState(),
+                    { id: item.taskId, title: item.title },
+                    Date.now(),
+                  ),
+                )
+              }
+            >
+              <PraxisIcon name="play" size={13} />
+            </button>
+            <PlanControls
+              key={item.planId + ":" + item.version}
+              task={item}
+              busy={planLocked}
+              onReturn={() => void returnFromDay(item)}
+              onChange={savePlan}
+            />
+          </div>
         )}
       </li>
     );
@@ -1050,62 +1135,172 @@ export function App() {
           content.zone,
         )
       : null;
+    const currentTimePeriod = periodForTime(new Date(), day.timeZone);
+    const effectiveCapturePeriod: DayPeriod =
+      capturePeriodOverride ?? (displayedDate === day.date ? currentTimePeriod : "morning");
+    const hasCaptureDraft = Boolean(title);
+    const doneDayCount = completedItems.length;
+    const activeDayTaskCount = items.filter(
+      (item) => item.status !== "completed" && item.status !== "cancelled",
+    ).length;
+    const totalDayCount = doneDayCount + activeDayTaskCount;
+    const canAutoArrange = items.some(
+      (task) =>
+        task.executionDate === displayedDate &&
+        ["todo", "in_progress", "blocked"].includes(task.status),
+    );
+
     return (
-      <div className="today-content">
-        <header className={content ? "sr-only" : "day-toolbar"}>
-          <h1 id="today-title" className="sr-only">
-            {recoveryDate ? "日程安排" : "今日"}
-          </h1>
-          {!content && (
-            <DateStrip
-              date={displayedDate}
-              today={day.date}
-              onSelect={selectDate}
-              disabled={planLocked}
-            />
+      <div className="today-content focus-measure">
+        <header className="page-header">
+          <div className="title-wrap">
+            <h1 id="today-title" className="page-title">
+              {formatDayTitle(displayedDate, day.date)}
+            </h1>
+            {!loading && !loadError && (
+              <span className="ring-meta num">
+                {doneDayCount}/{totalDayCount}
+              </span>
+            )}
+          </div>
+          {desktopAvailable && (
+            <div className="page-header-actions">
+              <button
+                type="button"
+                className="chip-btn"
+                title="按时间安排早中晚"
+                disabled={planLocked || !canAutoArrange}
+                onClick={() => void autoArrangeDay(content)}
+              >
+                <PraxisIcon name="clock" size={13} />
+                <span>智能排时段</span>
+              </button>
+              <button
+                type="button"
+                className={`chip-btn${personalAgent?.mode === "next" ? " active" : ""}`}
+                disabled={planLocked}
+                title="接下来做什么"
+                aria-pressed={personalAgent?.mode === "next"}
+                onClick={() => {
+                  setSelectedId(null);
+                  setPersonalAgent((current) =>
+                    current?.mode === "next" ? null : { mode: "next" },
+                  );
+                }}
+              >
+                <PraxisIcon name="spark" size={13} />
+                <span>助手</span>
+              </button>
+            </div>
           )}
         </header>
-        <form
-          className="capture-form"
-          onSubmit={(event) => {
-            void capture(event);
-          }}
-          aria-label={`添加 ${displayedDate} 的任务`}
-        >
-          <label className="sr-only" htmlFor="task-title">
-            任务标题
-          </label>
-          <input
-            ref={inputRef}
-            id="task-title"
-            value={title}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setSaveError("");
+
+        <DateStrip
+          date={displayedDate}
+          today={day.date}
+          onSelect={selectDate}
+          disabled={planLocked}
+        />
+
+        <div className="capture-wrap">
+          <form
+            className="capture-bar capture-form"
+            onSubmit={(event) => {
+              void capture(event);
             }}
-            placeholder={`添加${displayedDate === day.date ? "今日" : displayedDate}任务`}
-            autoComplete="off"
-            disabled={
-              saving ||
-              planningBusy ||
-              inboxBusy ||
-              !nativeAvailable
-            }
-            aria-invalid={Boolean(saveError)}
-            aria-describedby={saveError ? "save-error" : undefined}
-          />
-          <TaskDeadlinePicker value={deadlineDate} onChange={setDeadlineDate}
-            disabled={saving || planningBusy || inboxBusy || !nativeAvailable} />
-          {title.trim() && (
-            <button type="submit" className="capture-add"
-              disabled={saving || planningBusy || inboxBusy || !nativeAvailable}>添加</button>
-          )}
+            aria-label={`添加 ${displayedDate} 的任务`}
+          >
+            <span className="capture-plus" aria-hidden="true">
+              <PraxisIcon name="plus" size={16} />
+            </span>
+            <label className="sr-only" htmlFor="task-title">
+              任务标题
+            </label>
+            <input
+              ref={inputRef}
+              id="task-title"
+              value={title}
+              onChange={(event) => {
+                setTitleForDate(displayedDate, event.target.value);
+                setSaveError("");
+              }}
+              placeholder={`记下一件${displayedDate === day.date ? "今日" : formatDayTitle(displayedDate, day.date)}事，回车即存…`}
+              autoComplete="off"
+              disabled={saving || planningBusy || !nativeAvailable}
+              aria-invalid={Boolean(saveError)}
+              aria-describedby={saveError ? "save-error" : undefined}
+            />
+            <div className="period-mark-wrap" ref={periodPopoverRef}>
+              <button
+                type="button"
+                className="period-mark-btn"
+                data-period={effectiveCapturePeriod}
+                aria-haspopup="menu"
+                aria-expanded={periodPopoverOpen}
+                disabled={saving || planningBusy || !nativeAvailable}
+                title={`当前排入：${periodTitles[effectiveCapturePeriod]}（点击切换时段）`}
+                aria-label={`切换时段：${periodTitles[effectiveCapturePeriod]}`}
+                onClick={() => setPeriodPopoverOpen((open) => !open)}
+              >
+                <PraxisIcon name={periodIconName(effectiveCapturePeriod)} size={16} />
+              </button>
+              {periodPopoverOpen && (
+                <div className="period-popover" role="menu" aria-label="选择时段">
+                  {dayPeriods.map((period) => (
+                    <button
+                      key={period}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={effectiveCapturePeriod === period}
+                      className={`period-opt${effectiveCapturePeriod === period ? " active" : ""}`}
+                      onClick={() => {
+                        setCapturePeriodOverride(period);
+                        setPeriodPopoverOpen(false);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <PraxisIcon name={periodIconName(period)} size={15} />
+                      <span>{periodTitles[period]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {hasCaptureDraft && (
+              <div className="capture-actions is-visible">
+                <button
+                  type="button"
+                  className="capture-clear-btn"
+                  title="清空草稿"
+                  aria-label="清空草稿"
+                  disabled={saving}
+                  onClick={() => {
+                    setTitleForDate(displayedDate, "");
+                    setSaveError("");
+                    inputRef.current?.focus();
+                  }}
+                >
+                  <PraxisIcon name="close" size={14} />
+                </button>
+                {title.trim() && (
+                  <button
+                    type="submit"
+                    className="btn-primary capture-add"
+                    disabled={saving || planningBusy || !nativeAvailable}
+                  >
+                    {saving ? "保存中…" : "添加"}
+                  </button>
+                )}
+              </div>
+            )}
+          </form>
           {(saving || pendingDate) && (
             <span className="capture-status" role="status">
               {saving ? "保存中…" : "按回车重试"}
             </span>
           )}
-        </form>
+        </div>
+
         {dayHandoff && (
           <NextStepBanner
             handoff={dayHandoff}
@@ -1128,14 +1323,6 @@ export function App() {
             }}
             onDismiss={() => setDayHandoff(null)}
           />
-        )}
-        {desktopAvailable && (
-          <div className="today-next-action">
-            <button type="button" className="ai-planner-launch" disabled={planLocked}
-              onClick={() => setPersonalAgent({ mode: "next" })}>
-              ✦ 接下来做什么
-            </button>
-          </div>
         )}
         {saveError && (
           <p className="error" id="save-error" role="alert">
@@ -1163,40 +1350,20 @@ export function App() {
             正在读取本机任务…
           </p>
         ) : (
-          <>
-            <div className="day-periods-bar">
-              <span className="day-periods-now">
-                {displayedDate === day.date
-                  ? `当前时段 · ${periodTitles[periodForTime(new Date(), day.timeZone)]}`
-                  : `${displayedDate} · 早中晚安排`}
-              </span>
-              <button
-                type="button"
-                className="day-auto-arrange"
-                disabled={
-                  planLocked ||
-                  !items.some(
-                    (task) =>
-                      task.executionDate === displayedDate &&
-                      ["todo", "in_progress", "blocked"].includes(task.status),
-                  )
-                }
-                onClick={() => void autoArrangeDay(content)}
-              >
-                ⏱ 按时间安排早中晚
-              </button>
-            </div>
-            <div className="day-periods" aria-busy={planningBusy}>
+          <div className="day-periods" aria-busy={planningBusy}>
             {dayPeriods.map((period) => {
               const arrangements = orderedDayItems(
                 dailyArrangementRows(),
                 period,
               );
               const independent = timeline?.periods[period] ?? [];
+              const periodCount = arrangements.length + independent.length;
+              const isCurrentPeriod =
+                displayedDate === day.date && currentTimePeriod === period;
               return (
                 <section
                   key={period}
-                  className={`day-period${dropTarget?.period === period && !dropTarget.planId ? " is-drop-target" : ""}`}
+                  className={`period-group day-period${isCurrentPeriod ? " is-current" : ""}${dropTarget?.period === period && !dropTarget.planId ? " is-drop-target" : ""}`}
                   aria-label={dayPeriodLabels[period]}
                   data-period={period}
                   onDragOver={(event) => {
@@ -1215,38 +1382,53 @@ export function App() {
                   }}
                   onDrop={(event) => dropTask(event, period)}
                 >
-                  <div className="list-heading">
+                  <div className="period-head list-heading">
+                    <span className="period-head-icon">
+                      <PraxisIcon name={periodIconName(period)} size={14} />
+                    </span>
                     <h2>
                       {periodTitles[period]}{" "}
-                      <span>{arrangements.length + independent.length}</span>
+                      <span className="num">{periodCount}</span>
                     </h2>
+                    {isCurrentPeriod && <span className="period-whisper">当下</span>}
                   </div>
-                  <ul className="task-list">
-                    {arrangements.map((row) =>
-                      row.task
-                        ? taskRow(
-                            row.task,
-                            timeline?.reasons.get(row.task.taskId),
-                            content?.data.tasks,
-                          )
-                        : habitTaskRow(row.habit!),
-                    )}
-                    {independent.map((row) => (
-                      <li key={row.task.id} className="timeline-independent">
-                        {content!.renderTask(row.task, row.reasons)}
-                      </li>
-                    ))}
-                  </ul>
-                  {arrangements.length + independent.length === 0 && (
-                    <p className="period-empty">
-                      {draggingId ? "拖到这里安排" : "此时段暂无任务"}
-                    </p>
+                  {periodCount > 0 ? (
+                    <ul className="task-list">
+                      {arrangements.map((row) =>
+                        taskRow(
+                              row.task,
+                              timeline?.reasons.get(row.task.taskId),
+                              content?.data.tasks,
+                              content?.data.projects,
+                        ),
+                      )}
+                      {independent.map((row) => (
+                        <li key={row.task.id} className="timeline-independent">
+                          {content!.renderTask(row.task, row.reasons)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <button
+                      type="button"
+                      className="empty-period-whisper"
+                      disabled={saving || planningBusy || !nativeAvailable}
+                      onClick={() => {
+                        setCapturePeriodOverride(period);
+                        setPeriodPopoverOpen(false);
+                        inputRef.current?.focus();
+                      }}
+                    >
+                      <PraxisIcon name="plus" size={14} />
+                      <span>
+                        {draggingId ? "拖到这里安排" : `留给${periodTitles[period]}的事`}
+                      </span>
+                    </button>
                   )}
                 </section>
               );
             })}
           </div>
-          </>
         )}
 
         {changeError && (
@@ -1268,10 +1450,7 @@ export function App() {
               onClick={() => {
                 if (planningSaving.current) return;
                 setPlanningBusy(true);
-                void Promise.all([
-                  refresh(displayedDate),
-                  dailyHabits.refresh(),
-                ]).then(([rows]) => {
+                void refresh(displayedDate).then((rows) => {
                   if (rows) {
                     setChangeError("");
                     setPendingPlan(null);
@@ -1282,52 +1461,34 @@ export function App() {
             >
               刷新
             </button>
-            {!pendingPlan && <button aria-label="收起提示" onClick={() => setChangeError("")}>×</button>}
+            {!pendingPlan && (
+              <button aria-label="收起提示" onClick={() => setChangeError("")}>
+                <PraxisIcon name="close" size={13} />
+              </button>
+            )}
           </div>
-        )}
-        {dailyHabits.error && (
-          <p className="error" role="alert">
-            {feedbackMessage(dailyHabits.error)}
-          </p>
         )}
         {!loading &&
           !loadError &&
-          completedItems.length + completedHabits.length > 0 && (
-            <section className="completed-section" aria-label="已完成任务">
+          completedItems.length > 0 && (
+            <section className="completed-section period-group" aria-label="已完成任务">
               <button
-                className="completed-heading"
+                type="button"
+                className="completed-toggle completed-heading"
                 aria-expanded={showCompleted}
                 onClick={() => setShowCompleted(!showCompleted)}
               >
-                {showCompleted ? "⌄" : "›"} 已完成 ·{" "}
-                {completedItems.length + completedHabits.length}
+                <span>
+                  已完成{" "}
+                  <span className="num">
+                    {completedItems.length}
+                  </span>
+                </span>
+                <PraxisIcon name="chevDown" size={13} />
               </button>
               {showCompleted && (
                 <ul className="task-list">
-                  {visibleCompleted.map((item) =>
-                    item.type === "task" ? (
-                      taskRow(item.task)
-                    ) : (
-                      <DailyHabitTask
-                        key={item.row.habit.id}
-                        row={item.row}
-                        disabled={planLocked || dailyHabits.future}
-                        selected={selectedHabitId === item.row.habit.id}
-                        detailsDisabled={planningBusy || inboxBusy}
-                        onDetails={() => {
-                          setSelectedId(null);
-                          setSelectedHabitId(
-                            selectedHabitId === item.row.habit.id
-                              ? null
-                              : item.row.habit.id,
-                          );
-                        }}
-                        onToggle={() => {
-                          void dailyHabits.toggle(item.row);
-                        }}
-                      />
-                    ),
-                  )}
+                  {completedItems.map((task) => taskRow(task, [], content?.data.tasks, content?.data.projects))}
                 </ul>
               )}
             </section>
@@ -1336,22 +1497,83 @@ export function App() {
     );
   }
 
+  const todayBadgeCount =
+    displayedDate === day.date && !loading && !loadError
+      ? items.filter((t) => t.status !== "completed" && t.status !== "cancelled").length
+      : todayCachedCount;
+
   return (
     <main
       className="workspace reference-workspace todoist-workspace modern-workspace"
       ref={workspaceRef}
     >
       <aside className="sidebar">
-        <a className="brand" href="#today" aria-label="Praxis 首页" onClick={event=>{event.preventDefault();selectDate(localDay(day.timeZone).date);}}>
-          <img className="brand-mark" src={praxisMark} alt="" />Praxis
-          <span className="brand-dot">.</span>
-        </a>
-        <nav aria-label="主导航">
-          {desktopAvailable && <button type="button" className={view==="day" ? "nav-item active" : "nav-item"} aria-current={view==="day" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy} onClick={()=>selectDate(localDay(day.timeZone).date)}><TaskPanelIcon name="sun" />今日</button>}
-          <button type="button" className={view==="todos" ? "nav-item active" : "nav-item"} aria-current={view==="todos" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy || (view==="day" && planLocked)} onClick={openTodos}><TaskPanelIcon name="check" />杂事</button>
-          {desktopAvailable && <button type="button" className={view === "review" ? "nav-item active" : "nav-item"}
-            aria-current={view === "review" ? "page" : undefined} disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
-            onClick={() => {setSelectedId(null); setWorkTaskId(null); setView("review");}}><TaskPanelIcon name="criteria" />复盘</button>}
+        <div className="brand-row">
+          <a
+            className="brand brand-lockup"
+            href="#today"
+            aria-label="Praxis 首页"
+            onClick={(event) => {
+              event.preventDefault();
+              selectDate(localDay(day.timeZone).date);
+            }}
+          >
+            <img className="brand-mark" src={praxisMark} alt="" />
+            <span className="brand-wordmark">Praxis</span>
+          </a>
+        </div>
+        <nav className="nav-list" aria-label="主导航">
+          {desktopAvailable && (
+            <button
+              type="button"
+              className={view === "day" && workStartTab === "today" ? "nav-item active" : "nav-item"}
+              aria-current={view === "day" && workStartTab === "today" ? "page" : undefined}
+              disabled={projectBusy || planningBusy || inboxBusy}
+              onClick={() => selectDate(localDay(day.timeZone).date)}
+            >
+              <span className="nav-left">
+                <PraxisIcon name="sun" size={16} />
+                <span>今日</span>
+              </span>
+              {todayBadgeCount > 0 && (
+                <span className="nav-count num">{todayBadgeCount}</span>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            className={view === "todos" ? "nav-item active" : "nav-item"}
+            aria-current={view === "todos" ? "page" : undefined}
+            disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
+            onClick={openTodos}
+          >
+            <span className="nav-left">
+              <PraxisIcon name="inbox" size={16} />
+              <span>杂事</span>
+            </span>
+            {todosActiveCount > 0 && (
+              <span className="nav-count num">{todosActiveCount}</span>
+            )}
+          </button>
+          {desktopAvailable && (
+            <button
+              type="button"
+              className={view === "review" ? "nav-item active" : "nav-item"}
+              aria-current={view === "review" ? "page" : undefined}
+              disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
+              onClick={() => {
+                setPersonalAgent(null);
+                setSelectedId(null);
+                setWorkTaskId(null);
+                setView("review");
+              }}
+            >
+              <span className="nav-left">
+                <PraxisIcon name="chart" size={16} />
+                <span>复盘</span>
+              </span>
+            </button>
+          )}
         </nav>
         {desktopAvailable && (
           <ProjectNavigation
@@ -1370,6 +1592,7 @@ export function App() {
             onCreate={() => {
               if (projectBusy || planningBusy || inboxBusy)
                 return;
+              setPersonalAgent(null);
               beforeProjectForm.current = view;
               setProjectForm("new");
               setProjectNavigation((n) => n + 1);
@@ -1384,34 +1607,40 @@ export function App() {
             <LanSyncStatus onRefresh={synced} />
             <button
               type="button"
-              className="sidebar-more"
+              className="sidebar-more icon-btn"
               aria-label="设置"
               title="设置"
               disabled={projectBusy || planningBusy || inboxBusy}
               onClick={openSettings}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.3.6.9 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
-              </svg>
+              <PraxisIcon name="settings" size={16} />
             </button>
           </div>
         )}
       </aside>
       {view === "todos" ? (
-        <PersonalTodoHome revision={projectRevision} externalBusy={personalAgent!==null} onBusyChange={setInboxBusy} onOpenProject={openProject} focusRevision={captureFocusRevision} onChanged={projectsChanged} />
+        <PersonalTodoHome
+          revision={projectRevision}
+          onBusyChange={setInboxBusy}
+          onOpenProject={openProject}
+          focusRevision={captureFocusRevision}
+          onChanged={projectsChanged}
+          agentActive={personalAgent?.mode === "next"}
+          {...(desktopAvailable
+            ? {
+                onOpenAgent: () => {
+                  setSelectedId(null);
+                  setPersonalAgent((current) =>
+                    current?.mode === "next" ? null : { mode: "next" },
+                  );
+                },
+              }
+            : {})}
+        />
       ) : view === "day" && desktopAvailable ? (
         <ProductivityView
           onSnapshot={setDayWorkspace}
           renderToday={renderDailyView}
-          dailyNavigation={
-            <DateStrip
-              date={displayedDate}
-              today={day.date}
-              onSelect={selectDate}
-              disabled={planLocked}
-            />
-          }
           dailyDate={displayedDate}
           dailyRevision={loadedDate.current ? items
             .map((task) =>
@@ -1428,7 +1657,7 @@ export function App() {
           initialTab={workStartTab}
           initialProjectId={workProjectId}
           initialReviewId={workReviewId}
-          searchRevision={workSearchRevision}
+          tabRevision={workTabRevision}
           onChanged={workChanged}
           onBusyChange={setInboxBusy}
         />
@@ -1436,7 +1665,10 @@ export function App() {
         <DesktopReview today={day.date} timeZone={day.timeZone} onBusyChange={setInboxBusy} />
       ) : view === "projects" ? (
         <ProjectsView
-          onOpenPersonalAgent={(mode,projectId,initialInput)=>setPersonalAgent({mode,projectId,initialInput})}
+          onOpenPersonalAgent={(mode, projectId, initialInput) => {
+            setSelectedId(null);
+            setPersonalAgent({ mode, projectId, initialInput });
+          }}
           onCancelForm={() => {
             setProjectForm(null);
             if (projectForm === "new") setView(beforeProjectForm.current);
@@ -1512,17 +1744,36 @@ export function App() {
             onDirtyChange={setDetailDirty}
           />
         )}
-      {selectedHabit &&
-        view === "day" &&
-        timelineTab === "today" &&
-        desktopAvailable && (
-          <HabitDetailPanel
-            row={selectedHabit}
-            date={displayedDate}
-            onClose={() => setSelectedHabitId(null)}
-          />
-        )}
-      {personalAgent && <PersonalAgentPanel {...personalAgent} onClose={()=>setPersonalAgent(null)} onApplied={()=>{projectsChanged();void refresh(displayedDate);window.dispatchEvent(new Event("praxis-lan-sync"));}} onOpenTask={id=>{setPersonalAgent(null);setWorkTaskId(id);}} onOpenProject={id=>{setPersonalAgent(null);setProjectForm(null);setProjectNavigation(n=>n+1);setSelectedId(null);setWorkTaskId(null);setWorkReviewId(null);setWorkProjectId(null);setProjectId(id);setView("projects");}} onStartPomodoro={task=>{writePomodoroState(assignPomodoroTask(readPomodoroState(),task,Date.now()));}} onScheduleToday={scheduleTaskForDay} />}
+      {personalAgent && (
+        <PersonalAgentPanel
+          {...personalAgent}
+          onClose={() => setPersonalAgent(null)}
+          onApplied={() => {
+            projectsChanged();
+            void refresh(displayedDate);
+            window.dispatchEvent(new Event("praxis-lan-sync"));
+          }}
+          onOpenTask={(id) => {
+            setPersonalAgent(null);
+            setWorkTaskId(id);
+          }}
+          onOpenProject={(id) => {
+            setPersonalAgent(null);
+            setProjectForm(null);
+            setProjectNavigation((n) => n + 1);
+            setSelectedId(null);
+            setWorkTaskId(null);
+            setWorkReviewId(null);
+            setWorkProjectId(null);
+            setProjectId(id);
+            setView("projects");
+          }}
+          onStartPomodoro={(task) => {
+            writePomodoroState(assignPomodoroTask(readPomodoroState(), task, Date.now()));
+          }}
+          onScheduleToday={scheduleTaskForDay}
+        />
+      )}
       {workTaskId && (
         <ProductivityView
           key={workTaskId}
@@ -1593,7 +1844,7 @@ export function App() {
                   setInspireTaskId(targetId);
                 }}
               >
-                ✦ 帮我起个头 / 拆子任务
+                帮我起个头 / 拆子任务
               </button>
             )}
             <button
@@ -1631,4 +1882,3 @@ export function App() {
     </main>
   );
 }
-import "./personal-shell.css";

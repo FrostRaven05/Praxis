@@ -20,8 +20,6 @@ import "./content.css";
 import "./modern.css";
 import "./polish.css";
 import "./redesign.css";
-import "./game.css";
-import "./xiuxian.css";
 import "./pomodoro.css";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { initializeTheme } from "./theme-preferences";

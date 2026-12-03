@@ -46,20 +46,6 @@ try {
     .getByRole("button", { name: "今日与近期", exact: true })
     .waitFor();
   await mobile.getByRole("button", { name: "打开菜单", exact: true }).waitFor();
-  await nav("搜索与筛选");
-  await mobile.getByLabel(/^搜索标题或正文/).fill(stamp);
-  await mobile.getByLabel(/^类型/).selectOption("task");
-  await mobile.getByLabel(/^项目/).selectOption(project.id);
-  await expect(
-    mobile.locator("article").filter({ hasText: task.data.title }),
-  ).toHaveCount(1);
-  await expect(mobile.getByLabel("视图名称", { exact: true })).toHaveCount(0);
-  await expect(
-    mobile.getByRole("button", { name: "保存视图", exact: true }),
-  ).toHaveCount(0);
-  checks.push(
-    "Android temporary task filters find synchronized tasks without saved-view controls",
-  );
   await nav("回顾");
   await mobile.getByRole("button", { name: "新建回顾", exact: true }).click();
   await mobile.getByLabel("标题", { exact: true }).fill(tag + " 周回顾");

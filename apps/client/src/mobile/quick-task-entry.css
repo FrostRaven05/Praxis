@@ -7,15 +7,15 @@
   max-height: calc(100dvh - 20px);
   padding: 0;
   border: 0;
-  border-radius: 24px 24px 0 0;
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 -12px 40px rgb(0 0 0 / 16%);
+  border-radius: 20px 20px 0 0;
+  background: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
+  color: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
+  box-shadow: var(--shadow-pop, 0 12px 32px oklch(21% 0.012 275 / 0.1));
   overflow-y: auto;
 }
 
 .pm-task-entry::backdrop {
-  background: var(--backdrop, rgb(0 0 0 / 36%));
+  background: var(--backdrop, oklch(20% 0.012 275 / 0.34));
 }
 
 .pm-task-entry form {
@@ -25,12 +25,11 @@
 }
 
 .pm-entry-handle {
-  width: 38px;
+  width: 36px;
   height: 4px;
-  margin: 0 auto 12px;
+  margin: 0 auto 10px;
   border-radius: 999px;
-  background: var(--line);
-  opacity: 0.7;
+  background: var(--rule-strong, oklch(21% 0.012 275 / 0.14));
 }
 
 .pm-entry-header {
@@ -38,7 +37,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .pm-entry-top-pills {
@@ -56,8 +55,8 @@
   padding: 4px 12px;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  background: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -65,27 +64,27 @@
 }
 
 .pm-task-entry button.pm-entry-chip[aria-pressed="true"] {
-  background: var(--selected);
-  color: var(--primary-text);
-  font-weight: 650;
+  background: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  color: var(--accent, var(--primary-text, #5e4ae3));
+  font-weight: 600;
 }
 
 .pm-entry-header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pm-task-entry button.pm-entry-save-text {
   min-height: 34px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
-  color: var(--primary-text);
+  color: var(--accent, var(--primary-text, #5e4ae3));
   font: inherit;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -103,14 +102,9 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  background: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   cursor: pointer;
-}
-
-.pm-task-entry button.pm-entry-close svg {
-  width: 16px;
-  height: 16px;
 }
 
 .pm-entry-error {
@@ -120,8 +114,8 @@
   gap: 8px;
   margin-bottom: 10px;
   padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--danger-surface, rgb(239 68 68 / 10%));
+  border-radius: 8px;
+  background: var(--danger-tint, var(--danger-surface, oklch(95.2% 0.028 25)));
   color: var(--danger-text, #b42318);
   font-size: 13px;
 }
@@ -142,41 +136,26 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--text-primary);
+  color: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
   font: 650 19px/1.35 var(--font-ui);
   outline: none;
   box-shadow: none;
 }
 
-.pm-task-entry textarea.pm-entry-notes {
-  width: 100%;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text-secondary);
-  font: 14px/1.55 var(--font-ui);
-  resize: none;
-  outline: none;
-  box-shadow: none;
+.pm-task-entry input.pm-entry-title::placeholder {
+  color: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
 }
 
-.pm-task-entry input.pm-entry-title::placeholder,
-.pm-task-entry textarea.pm-entry-notes::placeholder {
-  color: var(--text-tertiary);
-}
-
-/* Segmented Date Capsule (Reference Style) */
+/* Segmented Date Capsule */
 .pm-entry-date-capsule {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
   border-radius: 999px;
-  background: var(--surface-secondary);
+  background: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
 }
 
 .pm-entry-date-capsule button,
@@ -185,14 +164,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
-  padding: 4px 14px;
+  min-height: 30px;
+  padding: 4px 12px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
 }
@@ -208,8 +187,8 @@
 
 .pm-entry-date-capsule button[aria-pressed="true"],
 .pm-entry-date-capsule label.is-selected {
-  background: var(--primary-text);
-  color: #ffffff;
+  background: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  color: var(--accent, var(--primary-text, #5e4ae3));
   font-weight: 600;
 }
 
@@ -217,35 +196,34 @@
   width: 28px;
   min-width: 28px;
   padding: 0;
-  font-size: 16px;
-  color: var(--text-tertiary);
+  color: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
 }
 
-/* Priority Segmented Bar (Reference Workload Row Style) */
+/* Priority Segmented Bar */
 .pm-entry-priority-row {
   display: flex;
   align-items: center;
   gap: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline, var(--line));
+  border-top: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
 }
 
 .pm-entry-row-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   white-space: nowrap;
 }
 
 .pm-entry-row-label svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -258,41 +236,39 @@
 }
 
 .pm-entry-priority-seg button {
-  min-height: 34px;
+  min-height: 32px;
   padding: 4px 8px;
   border: 0;
   border-radius: 8px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  background: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .pm-entry-priority-seg button[data-tone="normal"][aria-checked="true"] {
-  background: var(--surface-tertiary);
-  color: var(--text-primary);
-  font-weight: 650;
+  background: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  color: var(--accent, var(--primary-text, #5e4ae3));
+  font-weight: 600;
 }
 
 .pm-entry-priority-seg button[data-tone="medium"] {
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+  background: var(--dawn-tint, var(--warning-surface, oklch(95.5% 0.035 74)));
 }
 
 .pm-entry-priority-seg button[data-tone="medium"][aria-checked="true"] {
-  background: color-mix(in srgb, var(--warning) 24%, var(--surface));
-  color: var(--warning-text);
+  color: var(--dawn-ink, var(--warning-text, oklch(42% 0.135 60)));
   font-weight: 650;
 }
 
 .pm-entry-priority-seg button[data-tone="high"] {
-  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+  background: var(--danger-tint, var(--danger-surface, oklch(95.2% 0.028 25)));
 }
 
 .pm-entry-priority-seg button[data-tone="high"][aria-checked="true"] {
-  background: color-mix(in srgb, var(--danger) 20%, var(--surface));
-  color: var(--danger-text);
+  color: var(--danger-text, #b42318);
   font-weight: 650;
 }
 
@@ -302,24 +278,27 @@
   justify-content: space-between;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px solid var(--hairline, var(--line));
+  border-top: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
 }
 
 .pm-task-entry button.pm-entry-tool-pill {
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
   padding: 4px 12px;
   border: 0;
   border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  background: var(--paper-well, var(--surface-secondary, oklch(95.4% 0.008 276)));
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
 .pm-entry-context {
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -327,13 +306,15 @@
 
 .pm-app .pm-entry-deadline {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 10px 0;
+  margin: 4px 0;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
 }
+
 .pm-app .pm-entry-deadline input {
   width: auto;
   max-width: 60%;

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { dayPeriods, type DayPeriod } from "@praxis/application";
+import { dayPeriods, defaultPeriodForDate, type DayPeriod } from "@praxis/application";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
 import { feedbackMessage } from "../feedback-message";
 import { TaskCompletionButton } from "../TaskCompletionButton";
 import { TaskDescription, TaskSubtitle } from "../TaskDescription";
 import { useImeSubmit } from "../useImeSubmit";
+import { MobileNavIcon } from "./MobileNavIcon";
 import "./quick-task-entry.css";
 
 const text = (entity: WorkspaceEntity, key: string) =>
@@ -58,7 +59,7 @@ export function MobileTaskSheet({
   busy: boolean;
   error: string;
   onRetry: (() => void) | undefined;
-  onSave: (data: Record<string, unknown>, deleted?: boolean) => void;
+  onSave: (data: Record<string, unknown>, deleted?: boolean) => Promise<boolean> | void;
   onClose: () => void;
   onToggleSubtask?: (subtask: WorkspaceEntity) => Promise<void> | void;
   onAddSubtask?: (parent: WorkspaceEntity, title: string) => Promise<void> | void;
@@ -73,9 +74,12 @@ export function MobileTaskSheet({
   const [subtaskTitle, setSubtaskTitle] = useState("");
   const [subtaskBusy, setSubtaskBusy] = useState(false);
   const [subtaskError, setSubtaskError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [localError, setLocalError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   const ime = useImeSubmit();
   const isExistingTask = entity.kind === "task" && entity.version > 0;
+  const isBusy = busy || subtaskBusy || actionBusy;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -94,14 +98,14 @@ export function MobileTaskSheet({
   }, [entity.id, entity.kind, entity.version]);
 
   function update(key: string, value: unknown) {
+    setLocalError("");
     setData((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
   }
 
   function close() {
     if (
-      !busy &&
-      !subtaskBusy &&
+      !isBusy &&
       (!dirty || window.confirm("放弃尚未保存的修改？"))
     )
       onClose();
@@ -144,9 +148,59 @@ export function MobileTaskSheet({
           })
       : [];
 
+  function buildTaskPayload(): Record<string, unknown> {
+    return {
+      ...data,
+      title: field("title").trim(),
+      tags: tagInput
+        .split(/[,，]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+  }
+
+  async function persistBeforeAction(): Promise<string | null> {
+    const trimmed = field("title").trim();
+    if (!trimmed) {
+      setLocalError("请先填写任务名称");
+      ref.current
+        ?.querySelector<HTMLInputElement>(".pm-sheet-title-input")
+        ?.focus();
+      return null;
+    }
+    if (!dirty && isExistingTask) return trimmed;
+    setActionBusy(true);
+    setLocalError("");
+    try {
+      const result = await Promise.resolve(onSave(buildTaskPayload(), false));
+      if (result === false) return null;
+      setDirty(false);
+      return trimmed;
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleStartPomodoro() {
+    if (!onStartPomodoro || isBusy) return;
+    const savedTitle = await persistBeforeAction();
+    if (!savedTitle) return;
+    onStartPomodoro({
+      id: entity.id,
+      title: savedTitle,
+    });
+  }
+
+  async function handleOpenInspiration() {
+    if (!onOpenInspiration || isBusy) return;
+    const savedTitle = await persistBeforeAction();
+    if (!savedTitle) return;
+    onOpenInspiration(entity.id);
+  }
+
   async function submitSubtask() {
     const trimmed = subtaskTitle.trim();
-    if (!trimmed || !onAddSubtask || subtaskBusy || busy) return;
+    if (!trimmed || !onAddSubtask || isBusy) return;
     setSubtaskBusy(true);
     setSubtaskError("");
     try {
@@ -179,9 +233,33 @@ export function MobileTaskSheet({
         `移入回收站？${descendants.size || entity.kind === "project" ? impact : ""}`,
       )
     ) {
-      onSave(data, true);
+      void onSave(data, true);
     }
   }
+
+  function toggleJoinToday(checked: boolean) {
+    if (checked) {
+      setLocalError("");
+      setData((prev) => ({
+        ...prev,
+        executionDate: today,
+        dayPeriod:
+          prev.dayPeriod === "afternoon" || prev.dayPeriod === "evening"
+            ? prev.dayPeriod
+            : defaultPeriodForDate(
+                today,
+                today,
+                new Date(),
+                Intl.DateTimeFormat().resolvedOptions().timeZone,
+              ),
+      }));
+      setDirty(true);
+    } else {
+      update("executionDate", null);
+    }
+  }
+
+  const displayedError = localError || error;
 
   return (
     <dialog
@@ -216,17 +294,8 @@ export function MobileTaskSheet({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          onSave(
-            entity.kind === "task"
-              ? {
-                  ...data,
-                  title: field("title").trim(),
-                  tags: tagInput
-                    .split(/[,，]/)
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                }
-              : data,
+          void onSave(
+            entity.kind === "task" ? buildTaskPayload() : data,
           );
         }}
       >
@@ -242,50 +311,41 @@ export function MobileTaskSheet({
                       type="button"
                       className="pm-entry-chip"
                       aria-pressed={currentPeriod === period}
-                      disabled={busy || subtaskBusy}
+                      disabled={isBusy}
                       onClick={() => update("dayPeriod", period)}
                     >
                       {periodLabels[period]}
                     </button>
                   ))
                 ) : (
-                  <span className="pm-entry-chip is-static">待办</span>
+                  <span className="pm-entry-chip is-static">不排期</span>
                 )}
               </div>
               <div className="pm-entry-header-right">
                 <button
                   type="submit"
                   className="pm-entry-save-text"
-                  disabled={busy || subtaskBusy || !field("title").trim()}
+                  disabled={isBusy || !field("title").trim()}
                 >
-                  {busy ? "保存中…" : "保存"}
+                  {busy || actionBusy ? "保存中…" : "保存"}
                 </button>
                 <button
                   type="button"
                   className="pm-entry-close"
                   onClick={close}
-                  disabled={busy || subtaskBusy}
+                  disabled={isBusy}
                   aria-label="关闭编辑"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m7 7 10 10M17 7 7 17" />
-                  </svg>
+                  <MobileNavIcon name="close" size={16} />
                 </button>
               </div>
             </header>
 
-            {error && (
+            {displayedError && (
               <p role="alert" className="pm-error">
-                {feedbackMessage(error)}
+                {feedbackMessage(displayedError)}
                 {onRetry && (
-                  <button type="button" disabled={busy} onClick={onRetry}>
+                  <button type="button" disabled={isBusy} onClick={onRetry}>
                     重试原操作
                   </button>
                 )}
@@ -303,7 +363,7 @@ export function MobileTaskSheet({
             />
             <TaskSubtitle
               value={field("notes")}
-              disabled={busy || subtaskBusy}
+              disabled={isBusy}
               onChange={(next) => update("notes", next)}
             />
 
@@ -330,7 +390,7 @@ export function MobileTaskSheet({
               </button>
               <label className={customExecutionDate ? "is-selected" : ""}>
                 <span>
-                  {customExecutionDate ? `${shortDate(executionDate)} ▾` : "选日期 ▾"}
+                  {customExecutionDate ? `${shortDate(executionDate)}` : "选日期"}
                 </span>
                 <input
                   type="date"
@@ -350,15 +410,34 @@ export function MobileTaskSheet({
                   aria-label="清除日期"
                   onClick={() => update("executionDate", null)}
                 >
-                  ×
+                  <MobileNavIcon name="close" size={14} />
                 </button>
               )}
             </div>
 
+            {(!isExistingTask || Boolean(data.projectId) || !executionDate) && (
+              <label className="pm-sheet-join-today">
+                <input
+                  type="checkbox"
+                  checked={executionDate === today}
+                  disabled={isBusy}
+                  onChange={(e) => toggleJoinToday(e.target.checked)}
+                />
+                <span>
+                  {!isExistingTask && Boolean(data.projectId)
+                    ? "同时加入今日安排（默认不排期）"
+                    : "同时加入今日安排"}
+                </span>
+              </label>
+            )}
+
             <label className="pm-entry-deadline">
               截止日期（可选）
-              <input type="date" value={field("dueDate")}
-                onChange={(e) => update("dueDate", e.target.value || null)} />
+              <input
+                type="date"
+                value={field("dueDate")}
+                onChange={(e) => update("dueDate", e.target.value || null)}
+              />
             </label>
 
             {isExistingTask && !data.parentId && (
@@ -381,7 +460,7 @@ export function MobileTaskSheet({
                             title={text(sub, "title")}
                             completed={done}
                             busy={subtaskBusy}
-                            disabled={busy || subtaskBusy || !onToggleSubtask}
+                            disabled={isBusy || !onToggleSubtask}
                             onToggle={() => {
                               if (!onToggleSubtask || subtaskBusy) return;
                               setSubtaskBusy(true);
@@ -417,7 +496,7 @@ export function MobileTaskSheet({
                       aria-label="添加子任务"
                       placeholder={`添加子任务 (${subtasks.length}/20)`}
                       value={subtaskTitle}
-                      disabled={busy || subtaskBusy}
+                      disabled={isBusy}
                       onChange={(e) => setSubtaskTitle(e.target.value)}
                       onCompositionStart={ime.onCompositionStart}
                       onCompositionEnd={ime.onCompositionEnd}
@@ -437,7 +516,7 @@ export function MobileTaskSheet({
                       <button
                         type="button"
                         className="pm-sheet-subtask-add-btn"
-                        disabled={busy || subtaskBusy}
+                        disabled={isBusy}
                         onClick={() => void submitSubtask()}
                       >
                         {subtaskBusy ? "…" : "添加"}
@@ -450,7 +529,7 @@ export function MobileTaskSheet({
 
             <TaskDescription
               value={field("notes")}
-              disabled={busy || subtaskBusy}
+              disabled={isBusy}
               onChange={(next) => update("notes", next)}
             />
 
@@ -611,55 +690,40 @@ export function MobileTaskSheet({
 
             <div className="pm-sheet-action-bar">
               <div className="pm-sheet-action-left">
-                {isExistingTask && !isCompleted && onStartPomodoro && (
+                {!isCompleted && onStartPomodoro && (
                   <button
                     type="button"
-                    className="pm-sheet-circle-btn"
-                    aria-label="开始专注"
-                    title="开始专注"
-                    disabled={busy}
-                    onClick={() =>
-                      onStartPomodoro({
-                        id: entity.id,
-                        title: field("title") || "未命名任务",
-                      })
-                    }
+                    className="pm-sheet-action-pill is-focus"
+                    disabled={isBusy || !field("title").trim()}
+                    onClick={() => void handleStartPomodoro()}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <circle cx="12" cy="13" r="7" />
-                      <path d="M12 9v4l2.5 1.5M9.5 3h5" />
-                    </svg>
+                    <MobileNavIcon name="clock" size={15} />
+                    <span>{actionBusy ? "保存中…" : "开始专注"}</span>
+                  </button>
+                )}
+                {!isCompleted && !data.parentId && onOpenInspiration && (
+                  <button
+                    type="button"
+                    className="pm-sheet-action-pill is-ai"
+                    disabled={isBusy || !field("title").trim()}
+                    onClick={() => void handleOpenInspiration()}
+                  >
+                    <MobileNavIcon name="sparkle" size={15} />
+                    <span>帮我起个头</span>
                   </button>
                 )}
               </div>
               <div className="pm-sheet-action-right">
-                {isExistingTask && !isCompleted && !data.parentId && onOpenInspiration && (
-                  <button
-                    type="button"
-                    className="pm-sheet-circle-btn is-ai"
-                    aria-label="AI 灵感拆解"
-                    title="AI 灵感拆解"
-                    disabled={busy}
-                    onClick={() => onOpenInspiration(entity.id)}
-                  >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M9 18h6M10 21h4" />
-                      <path d="M8.2 14.2A6 6 0 1 1 15.8 14c-.6.7-1.1 1.5-1.3 2.4H9.5c-.2-.9-.7-1.7-1.3-2.2Z" />
-                    </svg>
-                  </button>
-                )}
                 {entity.version > 0 && (
                   <button
                     type="button"
                     className="pm-sheet-circle-btn is-danger"
                     aria-label="移入回收站"
                     title="移入回收站"
-                    disabled={busy || subtaskBusy}
+                    disabled={isBusy}
                     onClick={confirmDelete}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" />
-                    </svg>
+                    <MobileNavIcon name="trash" size={17} />
                   </button>
                 )}
               </div>
@@ -673,17 +737,17 @@ export function MobileTaskSheet({
                 type="button"
                 className="pm-sheet-close"
                 onClick={close}
-                disabled={busy || subtaskBusy}
+                disabled={isBusy}
                 aria-label="关闭编辑"
               >
-                ×
+                <MobileNavIcon name="close" size={18} />
               </button>
             </div>
-            {error && (
+            {displayedError && (
               <p role="alert" className="pm-error">
-                {feedbackMessage(error)}
+                {feedbackMessage(displayedError)}
                 {onRetry && (
-                  <button type="button" disabled={busy} onClick={onRetry}>
+                  <button type="button" disabled={isBusy} onClick={onRetry}>
                     重试原操作
                   </button>
                 )}
@@ -756,7 +820,7 @@ export function MobileTaskSheet({
               />
             </label>
             <label>
-              恢复卡 · 下次从哪里继续
+              恢复卡：下次从哪里继续
               <textarea
                 rows={4}
                 value={field("recoveryNote")}
@@ -790,12 +854,12 @@ export function MobileTaskSheet({
         {entity.kind !== "task" && (
           <>
             <div className="pm-dialog-actions">
-              <button type="button" disabled={busy || subtaskBusy} onClick={close}>
+              <button type="button" disabled={isBusy} onClick={close}>
                 取消
               </button>
               <button
                 className="pm-primary"
-                disabled={busy || subtaskBusy || !field("title").trim()}
+                disabled={isBusy || !field("title").trim()}
               >
                 {busy ? "保存中…" : "保存"}
               </button>
@@ -804,7 +868,7 @@ export function MobileTaskSheet({
               <button
                 className="pm-delete"
                 type="button"
-                disabled={busy || subtaskBusy}
+                disabled={isBusy}
                 onClick={confirmDelete}
               >
                 移到回收站
@@ -882,7 +946,7 @@ export function MobileTaskActionSheet({
             disabled={busy}
             onClick={onClose}
           >
-            ×
+            <MobileNavIcon name="close" size={16} />
           </button>
         </header>
         {scheduledOnDate && !completed && (
@@ -907,7 +971,8 @@ export function MobileTaskActionSheet({
           {!completed && (
             <>
               <button type="button" disabled={busy} onClick={onStartPomodoro}>
-                ▶ 用番茄钟执行
+                <MobileNavIcon name="play" size={15} />
+                <span>用番茄钟执行</span>
               </button>
               {!task.data.parentId && (
                 <button
@@ -915,21 +980,25 @@ export function MobileTaskActionSheet({
                   disabled={busy}
                   onClick={onOpenInspiration}
                 >
-                  ✦ 帮我起个头 / 拆子任务
+                  <MobileNavIcon name="sparkle" size={15} />
+                  <span>帮我起个头 / 拆子任务</span>
                 </button>
               )}
               <button type="button" disabled={busy} onClick={onAddSubtask}>
-                ＋ 添加子任务
+                <MobileNavIcon name="plus" size={15} />
+                <span>添加子任务</span>
               </button>
             </>
           )}
           {scheduledOnDate && (
             <button type="button" disabled={busy} onClick={onUnschedule}>
-              {task.data.projectId ? "退回项目" : "退回杂事"}
+              <MobileNavIcon name="back" size={15} />
+              <span>{task.data.projectId ? "退回项目" : "退回杂事"}</span>
             </button>
           )}
           <button type="button" disabled={busy} onClick={onEdit}>
-            编辑详情
+            <MobileNavIcon name="sliders" size={15} />
+            <span>编辑详情</span>
           </button>
           <button
             type="button"
@@ -937,7 +1006,8 @@ export function MobileTaskActionSheet({
             disabled={busy}
             onClick={onDelete}
           >
-            移到回收站
+            <MobileNavIcon name="trash" size={15} />
+            <span>移到回收站</span>
           </button>
         </div>
       </div>

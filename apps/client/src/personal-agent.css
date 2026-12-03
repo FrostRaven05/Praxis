@@ -1,240 +1,603 @@
+/* Calm Alabaster & Deep Iris right companion drawer (.personal-agent.right-pane) */
+.personal-agent,
 .personal-agent-dialog {
   position: fixed;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: auto;
   box-sizing: border-box;
-  margin: auto;
-  width: min(720px, calc(100vw - 32px));
-  max-width: none;
-  max-height: min(820px, calc(100dvh - 40px));
+  margin: 0;
+  width: var(--inspector-width, 340px);
+  max-width: 100vw;
+  height: auto;
+  max-height: none;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-dialog, 22px);
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  border-left: 1px solid var(--rule, var(--line));
+  border-radius: 0;
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  box-shadow: none;
   overflow: hidden;
+  z-index: 25;
   font: 14px/1.55 var(--font-ui);
 }
-.personal-agent-dialog::backdrop {
-  background: var(--backdrop, rgb(0 0 0 / 35%));
+.desktop-shell .personal-agent,
+.desktop-shell .personal-agent-dialog {
+  top: 32px;
+  bottom: 0;
+  height: auto;
 }
+.personal-agent-dialog::backdrop {
+  background: transparent;
+}
+.personal-agent .pa-shell,
 .personal-agent-dialog .pa-shell {
   display: flex;
   flex-direction: column;
-  max-height: inherit;
+  height: 100%;
+  min-height: 0;
 }
 
 /* Header */
+.personal-agent .pa-header,
 .personal-agent-dialog .pa-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 22px 14px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--rule, var(--line));
   flex: 0 0 auto;
 }
+.personal-agent .pa-header-title,
 .personal-agent-dialog .pa-header-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
-.personal-agent-dialog .pa-header h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.personal-agent-dialog .pa-project-pill {
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
-}
-.personal-agent-dialog .pa-shell button.pa-close {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
+.personal-agent .pa-header-mark {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-header-mark svg,
+.personal-agent .pa-header-title svg {
+  width: 15px;
+  height: 15px;
+}
+.personal-agent .pa-header h2,
+.personal-agent-dialog .pa-header h2 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink, var(--text-primary));
+}
+.personal-agent.pa-decompose-drawer .pa-header h2 {
+  color: var(--accent, var(--primary-text));
+  font-weight: 700;
+}
+.personal-agent .pa-project-pill,
+.personal-agent-dialog .pa-project-pill {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-2, var(--text-secondary));
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.personal-agent .pa-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
 }
+.personal-agent .pa-shell button.pa-close,
+.personal-agent-dialog .pa-shell button.pa-close {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.personal-agent .pa-shell button.pa-close svg,
+.personal-agent-dialog .pa-shell button.pa-close svg {
+  width: 15px;
+  height: 15px;
+}
+.personal-agent .pa-shell button.pa-close:hover,
 .personal-agent-dialog .pa-shell button.pa-close:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  background: var(--paper-well, var(--surface-hover));
+  color: var(--ink, var(--text-primary));
 }
 
-/* Scrollable body */
+/* Scrollable Body */
+.personal-agent .pa-body,
 .personal-agent-dialog .pa-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 22px 20px;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-/* Unified Buttons (0,3,1 specificity beats components.css .workspace button:where(...)) */
+/* Quiet AI Well */
+.personal-agent .ai-well {
+  background: var(--paper-well, var(--surface-secondary));
+  border-radius: var(--radius-card, 12px);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.personal-agent .ai-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .ai-head-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.personal-agent .ai-head-label svg {
+  width: 14px;
+  height: 14px;
+}
+.personal-agent .pa-shell button.mini-toggle {
+  border: 0;
+  min-height: 24px;
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill, 999px);
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.mini-toggle:hover:not(:disabled) {
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .ai-task-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink, var(--text-primary));
+  margin: 0 0 4px;
+  line-height: 1.4;
+}
+.personal-agent .ai-reason {
+  font-size: 13px;
+  color: var(--ink-2, var(--text-secondary));
+  margin: 0;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.personal-agent .pa-deadline-note {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--ink-3, var(--text-tertiary));
+}
+
+/* Inline Chat / Cold-Start Row */
+.personal-agent .ai-chat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper-raised, var(--surface));
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  padding: 4px 6px 4px 12px;
+  transition: border-color var(--dur-micro, 120ms) var(--ease-out);
+}
+.personal-agent .ai-chat-row:focus-within {
+  border-color: var(--accent-line, var(--primary));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
+}
+.personal-agent .pa-shell .ai-chat-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  font-size: 13px;
+  background: transparent;
+  color: var(--ink, var(--text-primary));
+  padding: 0;
+}
+.personal-agent .pa-shell .ai-chat-row input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.personal-agent .pa-shell .ai-chat-row input::placeholder {
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-agent .pa-shell button.pa-chat-submit {
+  border: 0;
+  background: transparent;
+  color: var(--accent, var(--primary-text));
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 8px;
+  min-height: 28px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.pa-chat-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Cold-Start Stack */
+.personal-agent .pa-cold-start {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.personal-agent .pa-shell button.pa-cold-submit {
+  min-height: 28px;
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.personal-agent .pa-shell button.pa-cold-decompose {
+  width: 100%;
+  font-size: 12.5px;
+  background: var(--paper-raised, var(--surface));
+  border-color: var(--rule-strong, var(--line));
+  color: var(--ink-2, var(--text-secondary));
+}
+
+/* Unified Buttons */
+.personal-agent .pa-shell button.pa-btn,
 .personal-agent-dialog .pa-shell button.pa-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 7px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface-secondary);
-  color: var(--text-primary);
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), border-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
 }
+.personal-agent .pa-shell button.pa-btn svg {
+  width: 11px;
+  height: 11px;
+}
+.personal-agent .pa-shell button.pa-btn:hover:not(:disabled),
 .personal-agent-dialog .pa-shell button.pa-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background: var(--paper-well, var(--surface-hover));
+  color: var(--ink, var(--text-primary));
 }
+.personal-agent .pa-shell button.pa-btn:disabled,
 .personal-agent-dialog .pa-shell button.pa-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }
+.personal-agent .pa-shell button.pa-btn-primary,
 .personal-agent-dialog .pa-shell button.pa-btn-primary {
-  background: var(--primary);
+  background: var(--accent, var(--primary));
   border-color: transparent;
-  color: var(--on-primary);
+  color: var(--accent-ink, var(--on-primary));
   font-weight: 600;
 }
+.personal-agent .pa-shell button.pa-btn-primary:hover:not(:disabled),
 .personal-agent-dialog .pa-shell button.pa-btn-primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--accent-hover, var(--primary-hover));
+  color: var(--accent-ink, var(--on-primary));
 }
+.personal-agent .pa-shell button.pa-btn-ghost,
 .personal-agent-dialog .pa-shell button.pa-btn-ghost {
   background: transparent;
   border-color: transparent;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
 }
+.personal-agent .pa-shell button.pa-btn-ghost:hover:not(:disabled),
 .personal-agent-dialog .pa-shell button.pa-btn-ghost:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  background: var(--paper-well, var(--surface-hover));
+  color: var(--ink, var(--text-primary));
 }
+.personal-agent .pa-shell button.pa-icon-btn,
 .personal-agent-dialog .pa-shell button.pa-icon-btn {
-  min-height: 28px;
+  min-height: 26px;
   border: 0;
   background: transparent;
-  color: var(--text-secondary);
-  padding: 4px 8px;
-  border-radius: 7px;
+  color: var(--ink-2, var(--text-secondary));
+  padding: 3px 8px;
+  border-radius: 6px;
   font: inherit;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
 }
+.personal-agent .pa-shell button.pa-icon-btn:hover:not(:disabled),
 .personal-agent-dialog .pa-shell button.pa-icon-btn:hover:not(:disabled) {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  background: var(--paper-well, var(--surface-hover));
+  color: var(--ink, var(--text-primary));
 }
+.personal-agent .pa-shell button.pa-icon-btn.is-active,
 .personal-agent-dialog .pa-shell button.pa-icon-btn.is-active {
-  color: var(--primary-text);
-  background: var(--selected);
-}
-.personal-agent-dialog .pa-shell button.pa-icon-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
+  color: var(--accent, var(--primary-text));
+  background: var(--accent-tint, var(--selected));
 }
 
 /* Messages */
-.personal-agent-dialog .pa-status,
-.personal-agent-dialog .pa-muted-hint {
-  color: var(--text-secondary);
-  font-size: 13px;
+.personal-agent .pa-status,
+.personal-agent .pa-muted-hint {
+  color: var(--ink-3, var(--text-secondary));
+  font-size: 12.5px;
   margin: 0;
 }
-.personal-agent-dialog .pa-notice {
-  margin: 0 0 12px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--selected);
-  color: var(--primary-text);
-  font-size: 13px;
+.personal-agent .pa-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent-tint, var(--selected));
+  color: var(--accent, var(--primary-text));
+  font-size: 12.5px;
 }
+.personal-agent .pa-shell .pa-error,
 .personal-agent-dialog .pa-shell .pa-error {
-  margin: 0 0 12px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--danger-surface, #ef44441a);
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--danger-tint, var(--danger-surface));
   color: var(--danger-text);
-  font-size: 13px;
+  font-size: 12.5px;
 }
+.personal-agent .pa-shell .pa-warn,
 .personal-agent-dialog .pa-shell .pa-warn {
-  margin: 0 0 12px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: var(--warning-surface, #f59e0b1a);
-  color: var(--warning-text);
-  font-size: 13px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--dawn-tint, var(--warning-surface));
+  color: var(--dawn-ink, var(--warning-text));
+  font-size: 12.5px;
 }
-.personal-agent-dialog .pa-empty {
-  margin: 12px 0;
-  color: var(--text-secondary);
-  text-align: center;
-  padding: 20px 0;
+.personal-agent .pa-empty {
+  margin: 0;
+  text-align: left;
+  padding: 0;
 }
 
-/* Goal input */
-.personal-agent-dialog .pa-goal-editor {
-  display: grid;
-  gap: 12px;
+/* Next-Step View & Candidate List */
+.personal-agent .pa-next-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
 }
-.personal-agent-dialog .pa-shell .pa-goal-editor textarea {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  color: var(--text-primary);
-  font: 15px/1.6 var(--font-ui);
-  resize: vertical;
-  min-height: 84px;
+.personal-agent .pa-user-message {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 12px;
+  margin: 0;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-well, var(--surface-secondary));
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
-.personal-agent-dialog .pa-shell .pa-goal-editor textarea:focus {
-  outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  background: var(--surface);
+.personal-agent .pa-ai-pick-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.personal-agent-dialog .pa-goal-actions {
+.personal-agent .pa-next-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
+  margin-top: 4px;
 }
-.personal-agent-dialog .pa-goal-bar {
+.personal-agent .pa-next-actions .pa-btn-primary {
+  flex: 1;
+}
+.personal-agent .pa-running-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--ink-2, var(--text-secondary));
+}
+.personal-agent .section-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-3, var(--text-tertiary));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 6px 10px 6px 12px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  background: var(--surface-secondary);
+  margin-bottom: 6px;
 }
-.personal-agent-dialog .pa-goal-preview {
-  font-size: 13px;
-  color: var(--text-secondary);
+.personal-agent .pa-candidate-list {
+  display: flex;
+  flex-direction: column;
+}
+.personal-agent .backlog-item {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule, var(--line));
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.personal-agent .backlog-item:last-child {
+  border-bottom: 0;
+}
+.personal-agent .pa-shell button.pa-candidate-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink, var(--text-primary));
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.pa-candidate-title:hover {
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-candidate-title-text {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--ink, var(--text-primary));
+}
+.personal-agent .pa-candidate-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.personal-agent .pa-candidate-source {
+  font-size: 12px;
+  color: var(--ink-3, var(--text-tertiary));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.personal-agent .proj-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.personal-agent .backlog-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.personal-agent .pa-shell button.chip-btn {
+  border: 1px solid var(--rule, var(--line));
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: var(--radius-ctl, 8px);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.chip-btn:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.personal-agent .pa-shell button.chip-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.personal-agent .pa-shell button.focus-whisper-btn {
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  display: grid;
+  place-items: center;
+  opacity: 0.85;
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.focus-whisper-btn:hover:not(:disabled) {
+  opacity: 1;
+  background: var(--accent-tint, var(--selected));
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-shell button.focus-whisper-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Decompose View */
+.personal-agent .pa-decompose-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.personal-agent .pa-goal-editor {
+  padding: 12px;
+  gap: 10px;
+}
+.personal-agent .pa-goal-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-agent .pa-shell .pa-goal-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  font: 13px/1.55 var(--font-ui);
+  resize: vertical;
+  min-height: 76px;
+}
+.personal-agent .pa-shell .pa-goal-editor textarea:focus {
+  outline: none;
+  border-color: var(--accent, var(--primary));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
+}
+.personal-agent .pa-goal-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.personal-agent .pa-goal-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+.personal-agent .pa-goal-preview {
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -242,430 +605,325 @@
 }
 
 /* Clarification */
-.personal-agent-dialog .pa-clarify-card {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  border: 1px solid var(--line);
+.personal-agent .pa-clarify-card {
+  padding: 12px;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-well, var(--surface-secondary));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.personal-agent-dialog .pa-clarify-q {
-  margin: 0 0 10px;
-  font-size: 15px;
+.personal-agent .pa-clarify-q {
+  margin: 0;
+  font-size: 13.5px;
   font-weight: 500;
 }
-.personal-agent-dialog .pa-clarify-row {
-  display: flex;
-  gap: 8px;
-}
-.personal-agent-dialog .pa-shell .pa-clarify-row input {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control, 10px);
-  background: var(--surface);
-  color: var(--text-primary);
-  font: inherit;
-}
 
-/* New Project Hero */
-.personal-agent-dialog .pa-project-hero {
+/* New Project Hero inside Decompose */
+.personal-agent .pa-project-hero {
   display: grid;
-  gap: 2px;
+  gap: 4px;
   padding: 10px 12px;
   margin-bottom: 10px;
-  border-radius: 12px;
-  background: var(--surface-secondary);
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-well, var(--surface-secondary));
 }
-.personal-agent-dialog .pa-shell input.pa-project-name {
+.personal-agent .pa-shell input.pa-project-name {
   width: 100%;
-  min-height: 0;
-  box-sizing: border-box;
   border: 0;
   border-radius: 6px;
-  padding: 4px 8px;
+  padding: 4px 6px;
   background: transparent;
-  color: var(--text-primary);
-  font: 650 18px/1.35 var(--font-ui);
+  color: var(--ink, var(--text-primary));
+  font: 600 15px/1.35 var(--font-ui);
 }
-.personal-agent-dialog .pa-shell input.pa-project-name:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-.personal-agent-dialog .pa-shell input.pa-project-name:focus {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--focus-ring);
-}
-.personal-agent-dialog .pa-shell input.pa-project-outcome {
+.personal-agent .pa-shell input.pa-project-outcome {
   width: 100%;
-  min-height: 0;
-  box-sizing: border-box;
   border: 0;
   border-radius: 6px;
-  padding: 3px 8px;
+  padding: 2px 6px;
   background: transparent;
-  color: var(--text-secondary);
-  font: 13px/1.5 var(--font-ui);
+  color: var(--ink-2, var(--text-secondary));
+  font: 12.5px/1.45 var(--font-ui);
 }
-.personal-agent-dialog .pa-shell input.pa-project-outcome:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-.personal-agent-dialog .pa-shell input.pa-project-outcome:focus {
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 0 0 2px var(--focus-ring);
-}
-.personal-agent-dialog .pa-summary {
+.personal-agent .pa-summary {
   margin: 0 0 10px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
 }
-.personal-agent-dialog .pa-reuse-bar {
+.personal-agent .pa-reuse-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 10px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
 }
 
-/* Two-level Outline Tree */
-.personal-agent-dialog .pa-tree {
-  display: grid;
+/* Step-Draft Cards */
+.personal-agent .pa-tree {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
-.personal-agent-dialog .pa-item {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 7px 10px;
+.personal-agent .pa-item.step-draft {
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-card, 12px);
+  padding: 10px 12px;
   margin: 0;
   min-width: 0;
-  background: var(--surface);
+  background: var(--paper, var(--surface-canvas));
 }
-.personal-agent-dialog .pa-item.is-phase {
-  border-left: 3px solid var(--primary-text);
+.personal-agent .pa-item.step-draft.is-phase {
+  border-left: 2.5px solid var(--accent, var(--primary));
 }
-.personal-agent-dialog .pa-item.is-child {
+.personal-agent .pa-item.step-draft.is-child {
   border: 0;
-  border-radius: 8px;
-  padding: 4px 6px;
-  background: var(--surface-secondary);
+  border-radius: var(--radius-ctl, 8px);
+  padding: 5px 8px;
+  background: var(--paper-well, var(--surface-secondary));
 }
-.personal-agent-dialog .pa-item.is-muted {
-  opacity: 0.52;
+.personal-agent .pa-item.step-draft.is-muted {
+  opacity: 0.5;
 }
-.personal-agent-dialog .pa-item-main {
+.personal-agent .pa-item-main {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
-.personal-agent-dialog .pa-check {
-  width: 16px;
-  height: 16px;
-  margin: 0 2px 0 0;
+.personal-agent .pa-check {
+  width: 15px;
+  height: 15px;
+  margin: 0;
   flex-shrink: 0;
-  accent-color: var(--primary-text);
+  accent-color: var(--accent, var(--primary-text));
   cursor: pointer;
 }
-.personal-agent-dialog .pa-step-badge {
+.personal-agent .pa-step-badge {
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-tertiary);
-  min-width: 20px;
+  color: var(--ink-3, var(--text-tertiary));
+  min-width: 18px;
   flex-shrink: 0;
 }
-.personal-agent-dialog .pa-shell input.pa-title-input {
+.personal-agent .pa-shell input.pa-title-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 30px;
+  min-height: 28px;
   border: 0;
   border-radius: 6px;
-  padding: 3px 8px;
+  padding: 2px 6px;
   background: transparent;
-  color: var(--text-primary);
-  font: 500 14px/1.4 var(--font-ui);
+  color: var(--ink, var(--text-primary));
+  font: 500 13.5px/1.4 var(--font-ui);
 }
-.personal-agent-dialog .pa-shell .pa-item.is-phase > .pa-item-main input.pa-title-input {
-  font-weight: 650;
+.personal-agent .pa-shell .pa-item.is-phase > .pa-item-main input.pa-title-input {
+  font-weight: 600;
 }
-.personal-agent-dialog .pa-shell input.pa-title-input:hover:not(:disabled) {
-  background: var(--surface-hover);
+.personal-agent .pa-shell input.pa-title-input:focus {
+  outline: none;
+  background: var(--paper-raised, var(--surface));
+  box-shadow: 0 0 0 2px var(--accent-ring, var(--focus-ring));
 }
-.personal-agent-dialog .pa-shell input.pa-title-input:focus {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--focus-ring);
-}
-.personal-agent-dialog .pa-item-tools {
+.personal-agent .pa-item-tools {
   display: flex;
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
 }
-.personal-agent-dialog .pa-tag {
+.personal-agent .tag-pill {
   font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill, 999px);
+  font-weight: 500;
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-2, var(--text-secondary));
   white-space: nowrap;
 }
-.personal-agent-dialog .pa-tag-phase {
-  background: var(--selected);
-  color: var(--primary-text);
+.personal-agent .tag-pill.iris {
+  background: var(--accent-tint, var(--selected));
+  color: var(--accent, var(--primary-text));
 }
-.personal-agent-dialog .pa-inline-deps {
+.personal-agent .pa-inline-deps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 4px 0 2px 46px;
+  gap: 4px;
+  padding: 4px 0 0 22px;
 }
-.personal-agent-dialog .pa-dep-chip {
+.personal-agent .pa-dep-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  background: var(--surface-tertiary, var(--surface-secondary));
-  color: var(--text-secondary);
+  padding: 2px 7px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 11.5px;
+  background: var(--accent-tint, var(--selected));
+  color: var(--accent, var(--primary-text));
 }
-.personal-agent-dialog .pa-shell .pa-dep-chip button {
+.personal-agent .pa-shell .pa-dep-chip button {
+  display: inline-grid;
+  place-items: center;
   min-height: 0;
   min-width: 0;
   border: 0;
-  border-radius: 999px;
   background: transparent;
   color: inherit;
   cursor: pointer;
-  padding: 0 3px;
-  font-size: 14px;
-  line-height: 1;
+  padding: 1px;
 }
-.personal-agent-dialog .pa-shell .pa-dep-chip button:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+.personal-agent .pa-shell .pa-dep-chip button svg {
+  width: 10px;
+  height: 10px;
 }
-.personal-agent-dialog .pa-item-detail {
+.personal-agent .pa-item-detail {
   margin-top: 8px;
-  padding: 8px 8px 4px 46px;
-  border-top: 1px solid var(--line);
+  padding: 8px 0 2px 22px;
+  border-top: 1px solid var(--rule, var(--line));
   display: grid;
   gap: 8px;
 }
-.personal-agent-dialog .pa-detail-row {
+.personal-agent .pa-detail-row {
   display: grid;
-  grid-template-columns: 1fr 150px;
-  gap: 8px;
-  align-items: start;
+  grid-template-columns: 1fr;
+  gap: 6px;
 }
-.personal-agent-dialog .pa-shell .pa-detail-row textarea,
-.personal-agent-dialog .pa-shell input.pa-date-input,
-.personal-agent-dialog .pa-shell select.pa-dep-select {
+.personal-agent .pa-shell .pa-detail-row textarea,
+.personal-agent .pa-shell input.pa-date-input,
+.personal-agent .pa-shell select.pa-dep-select {
   width: 100%;
-  min-height: 34px;
+  min-height: 32px;
   box-sizing: border-box;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-primary);
-  font: 13px/1.45 var(--font-ui);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  font: 12.5px/1.45 var(--font-ui);
 }
-.personal-agent-dialog .pa-detail-deps {
+.personal-agent .pa-detail-deps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.personal-agent-dialog .pa-shell select.pa-dep-select {
-  width: auto;
-  min-width: 165px;
-  padding: 4px 8px;
-}
-.personal-agent-dialog .pa-subtask-tree {
-  margin: 6px 0 2px 22px;
-  padding-left: 12px;
-  border-left: 2px solid var(--line);
+.personal-agent .pa-subtask-tree {
+  margin: 8px 0 0 18px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--rule-strong, var(--line));
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
-.personal-agent-dialog .pa-shell button.pa-add-root {
-  margin-top: 10px;
-  min-height: 36px;
-  border: 1px dashed var(--line);
-  border-radius: 10px;
+.personal-agent .pa-shell button.pa-add-root {
+  margin-top: 8px;
+  min-height: 34px;
+  border: 1px dashed var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   width: 100%;
   padding: 6px 12px;
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
 }
-.personal-agent-dialog .pa-shell button.pa-add-root:hover:not(:disabled) {
-  background: var(--surface-secondary);
-  color: var(--text-primary);
+.personal-agent .pa-shell button.pa-add-root:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
 }
 
-/* Sticky Footer */
-.personal-agent-dialog .pa-footer {
+/* Sticky Decompose Footer */
+.personal-agent .pa-footer {
   flex: 0 0 auto;
-  padding: 12px 22px 16px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-  display: grid;
-  gap: 10px;
-}
-.personal-agent-dialog .pa-today-row {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--rule, var(--line));
+  background: var(--paper-raised, var(--surface));
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 10px;
-  font-size: 13px;
 }
-.personal-agent-dialog .pa-today-toggle {
+.personal-agent .pa-today-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.personal-agent .pa-today-toggle {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   cursor: pointer;
   font-weight: 500;
 }
-.personal-agent-dialog .pa-today-toggle input {
-  width: 16px;
-  height: 16px;
+.personal-agent .pa-today-toggle input {
+  width: 15px;
+  height: 15px;
   margin: 0;
-  accent-color: var(--primary-text);
+  accent-color: var(--accent, var(--primary-text));
 }
-.personal-agent-dialog .pa-today-chip {
+.personal-agent .pa-today-chip {
   font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--surface-secondary);
-  color: var(--text-secondary);
+  padding: 3px 8px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-2, var(--text-secondary));
 }
-.personal-agent-dialog .pa-shell select.pa-today-select {
-  width: auto;
+.personal-agent .pa-shell select.pa-today-select {
+  width: 100%;
   min-height: 30px;
-  max-width: 280px;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-secondary);
-  color: var(--text-primary);
+  padding: 4px 10px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
   font: 12px/1.4 var(--font-ui);
 }
-.personal-agent-dialog .pa-footer-actions,
-.personal-agent-dialog .pa-receipt-bar {
+.personal-agent .pa-footer-actions,
+.personal-agent .pa-receipt-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
-.personal-agent-dialog .pa-footer-btns {
+.personal-agent .pa-footer-actions .pa-btn-primary {
+  flex: 1;
+}
+.personal-agent .pa-footer-btns {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.personal-agent-dialog .pa-receipt-ok {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--primary-text);
+.personal-agent .pa-receipt-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-receipt-ok svg {
+  width: 14px;
+  height: 14px;
 }
 
-/* Next-Step View */
-.personal-agent-dialog .pa-next-view {
-  display: grid;
-  gap: 16px;
-}
-.personal-agent-dialog.pa-next-dialog {
-  width: min(490px, calc(100vw - 24px));
-  height: auto;
-  border-radius: var(--radius-dialog, 18px);
-}
-.personal-agent-dialog.pa-next-dialog .pa-shell {
-  height: auto;
-}
-.personal-agent-dialog .pa-user-message {
-  justify-self: end;
-  max-width: 85%;
-  padding: 7px 12px;
-  margin: 0;
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  overflow-wrap: anywhere;
-}
-.personal-agent-dialog .pa-next-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.personal-agent-dialog .pa-running-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.personal-agent-dialog .pa-ai-pick-card {
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--selected);
-  border: 1px solid var(--line);
-  display: grid;
-  gap: 8px;
-}
-.personal-agent-dialog .pa-ai-pick-task {
-  margin: 2px 0 0;
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.4;
-  color: var(--text-primary);
-}
-.personal-agent-dialog .pa-ai-pick-summary {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--text-secondary);
-}
-@media (max-width: 600px) {
+@media (max-width: 720px) {
+  .personal-agent,
   .personal-agent-dialog {
+    inset: 0;
     width: 100vw;
     height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-    border: 0;
+    border-left: 0;
+    z-index: 60;
   }
-  .personal-agent-dialog .pa-shell {
-    height: 100dvh;
-  }
-  .personal-agent-dialog .pa-header,
-  .personal-agent-dialog .pa-body,
-  .personal-agent-dialog .pa-footer {
+  .personal-agent .pa-header,
+  .personal-agent .pa-body,
+  .personal-agent .pa-footer {
     padding-left: 16px;
     padding-right: 16px;
   }
-  .personal-agent-dialog .pa-detail-row {
-    grid-template-columns: 1fr;
-  }
-  .personal-agent-dialog .pa-item-detail,
-  .personal-agent-dialog .pa-inline-deps {
-    padding-left: 26px;
-  }
-  .personal-agent-dialog .pa-clarify-row {
-    flex-direction: column;
-  }
-  .personal-agent-dialog .pa-item-main {
-    flex-wrap: wrap;
-  }
-  .personal-agent-dialog .pa-shell input.pa-title-input {
-    flex: 1 1 180px;
-  }
-  .personal-agent-dialog .pa-item-tools {
-    margin-left: auto;
+  .personal-agent .pa-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
   }
 }

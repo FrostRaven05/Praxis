@@ -5,12 +5,9 @@ import {
   planChange,
   taskPeriod,
   type DailyTask,
-  type DayArrangementItem,
   type DayPeriod,
-  type HabitPlanChange,
   type PlanChange,
 } from "@praxis/application";
-import type { Row as HabitRow } from "./HabitsView";
 
 export type DayPlanIntent =
   | { type: "focus"; taskId: string; planId: string; isFocus: boolean }
@@ -31,14 +28,12 @@ export type DayPlanIntent =
 
 export interface DayPlanSnapshot {
   tasks: DailyTask[];
-  habits: HabitRow[];
 }
 
 export interface DayPlanRequest {
   date: string;
   intent: DayPlanIntent;
   changes: PlanChange[];
-  habitChanges: HabitPlanChange[];
 }
 
 const active = (task: DailyTask) =>
@@ -65,7 +60,6 @@ export function createDayPlanRequest(
         !!task.isFocus === intent.isFocus
           ? []
           : [{ ...planChange(task), isFocus: intent.isFocus }],
-      habitChanges: [],
     };
   }
   if (intent.type === "auto") {
@@ -99,39 +93,21 @@ export function createDayPlanRequest(
         dayRank: movement.dayRank,
       });
     }
-    return { date, intent, changes, habitChanges: [] };
+    return { date, intent, changes };
   }
-  const habits = snapshot.habits.filter(
-    (row) =>
-      row.applicable &&
-      !row.collapsed &&
-      row.entry?.status !== "done" &&
-      row.entry?.status !== "skipped",
-  );
-  const rows: (DayArrangementItem & { task?: DailyTask; habit?: HabitRow })[] =
-    [
-      ...tasks.map((task) => ({
-        key: task.planId,
-        dayPeriod: taskPeriod(task),
-        dayRank: task.dayRank ?? 0,
-        createdAt: task.createdAt,
-        task,
-      })),
-      ...habits.map((habit) => ({
-        key: `habit:${habit.habit.id}`,
-        dayPeriod: habit.placement.dayPeriod,
-        dayRank: habit.placement.dayRank,
-        createdAt: habit.habit.createdAt,
-        habit,
-      })),
-    ];
+  const rows = tasks.map((task) => ({
+    key: task.planId,
+    dayPeriod: taskPeriod(task),
+    dayRank: task.dayRank ?? 0,
+    createdAt: task.createdAt,
+    task,
+  }));
   if (
     !rows.some((row) => row.key === intent.key) ||
     (intent.anchorId && !rows.some((row) => row.key === intent.anchorId))
   )
     return null;
   const changes: PlanChange[] = [];
-  const habitChanges: HabitPlanChange[] = [];
   for (const movement of moveDayItems(
     rows,
     intent.key,
@@ -140,21 +116,13 @@ export function createDayPlanRequest(
     intent.position,
   )) {
     const row = rows.find((row) => row.key === movement.key)!;
-    if (row.task)
-      changes.push({
-        ...planChange(row.task),
-        dayPeriod: movement.dayPeriod,
-        dayRank: movement.dayRank,
-      });
-    if (row.habit)
-      habitChanges.push({
-        habitId: row.habit.habit.id,
-        expectedVersion: row.habit.placement.version,
-        dayPeriod: movement.dayPeriod,
-        dayRank: movement.dayRank,
-      });
+    changes.push({
+      ...planChange(row.task),
+      dayPeriod: movement.dayPeriod,
+      dayRank: movement.dayRank,
+    });
   }
-  return { date, intent, changes, habitChanges };
+  return { date, intent, changes };
 }
 
 export class DayPlanSaveError extends Error {
@@ -176,7 +144,6 @@ export async function saveDayPlan(
     write: (
       date: string,
       changes: PlanChange[],
-      habitChanges: HabitPlanChange[],
     ) => Promise<void>;
     read: (date: string) => Promise<DayPlanSnapshot>;
   },
@@ -185,9 +152,9 @@ export async function saveDayPlan(
   let conflicts = 0;
   let acknowledgementRetried = false;
   while (conflicts < 3) {
-    if (!pending.changes.length && !pending.habitChanges.length) return "saved";
+    if (!pending.changes.length) return "saved";
     try {
-      await port.write(pending.date, pending.changes, pending.habitChanges);
+      await port.write(pending.date, pending.changes);
       return "saved";
     } catch (error) {
       // An uncertain acknowledgement must replay the exact original command.
@@ -213,7 +180,7 @@ export async function saveDayPlan(
       );
       if (!rebased) return "changed";
       pending = rebased;
-      if (!pending.changes.length && !pending.habitChanges.length)
+      if (!pending.changes.length)
         return "saved";
     }
   }

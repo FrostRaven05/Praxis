@@ -1,86 +1,77 @@
 .personal-todo-home {
-  width: min(100%, 920px);
+  width: 100%;
+  max-width: 720px;
   min-width: 0;
-  padding: 42px clamp(20px, 4vw, 56px) 80px;
+  padding: 32px 32px 96px;
   margin: 0 auto;
-  color: var(--text-primary);
+  color: var(--ink, var(--text-primary));
+  box-sizing: border-box;
 }
 .workspace.modern-workspace > .personal-todo-home {
-  margin-left: var(--sidebar-width, 238px);
+  margin-left: var(--sidebar-width, 208px);
   margin-right: 0;
-  width: calc(100% - var(--sidebar-width, 238px));
+  width: calc(100% - var(--sidebar-width, 208px));
+  max-width: none;
   flex: 1;
-  padding: 42px
-    max(32px, calc((100vw - var(--sidebar-width, 238px) - 920px) / 2)) 80px;
+  padding: 32px max(32px, calc((100% - var(--sidebar-width, 208px) - 720px) / 2)) 96px;
+}
+@media (min-width: 1100px) {
+  .workspace.modern-workspace:has(.task-detail, .personal-agent, .ai-planner-panel, .right-pane) > .personal-todo-home {
+    width: calc(100% - var(--sidebar-width, 208px) - var(--inspector-width, 340px));
+    margin-right: var(--inspector-width, 340px);
+    padding-inline: max(28px, calc((100% - var(--sidebar-width, 208px) - var(--inspector-width, 340px) - 720px) / 2));
+  }
 }
 .personal-todo-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 30px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 .personal-todo-header h1 {
-  margin: 0 0 8px;
-  font-size: 28px;
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
   line-height: 1.3;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 .personal-todo-header p {
-  margin: 0;
-  color: var(--text-secondary);
+  margin: 4px 0 0;
+  color: var(--ink-3, var(--text-secondary));
   font-size: 13px;
-}
-.personal-todo-tools {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-.personal-todo-home .personal-todo-tools button,
-.personal-todo-home .personal-todo-error button {
-  min-height: 36px;
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--text-primary);
-  font-size: 13px;
-}
-.personal-todo-home .personal-todo-tools button:first-child {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
 }
 .personal-todo-home button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: default;
 }
 .personal-todo-home button:focus-visible,
 .personal-todo-home summary:focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent, var(--primary-text));
+  outline-offset: 2px;
 }
 .personal-todo-group {
-  margin: 26px 0 0;
+  margin: 0 0 24px;
 }
-.personal-todo-group h2,
-.personal-todo-completed summary {
+.personal-todo-group .period-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0;
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--line);
+  gap: 8px;
+  padding: 0 12px 8px;
 }
-.personal-todo-group h2 span,
-.personal-todo-completed summary span {
-  color: var(--text-secondary);
+.personal-todo-group h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3, var(--text-tertiary));
+  margin: 0;
+}
+.personal-todo-group h2 span {
+  color: var(--ink-3, var(--text-tertiary));
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 500;
 }
 .personal-todo-group[data-group="overdue"] h2 {
   color: var(--danger-text);
@@ -92,188 +83,184 @@
 }
 .personal-todo-row {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
-}
-.personal-todo-home .personal-todo-row.uses-daily-actions {
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
-  min-height: 52px;
-  padding: 6px 4px;
-  border-radius: var(--radius-control);
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card, 12px);
+  border: 1px solid transparent;
+  transition: background-color 120ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.personal-todo-row.uses-daily-actions.selected {
-  background: var(--selected);
+.personal-todo-row:hover {
+  background: var(--paper-raised, var(--surface));
+  border-color: var(--rule, var(--line));
 }
-.personal-todo-row.uses-daily-actions > .completion-toggle,
-.personal-todo-row.uses-daily-actions > .task-action-trigger {
+.personal-todo-row.selected {
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary));
+}
+.personal-todo-row.uses-daily-actions > .completion-toggle {
   flex-shrink: 0;
-}
-.personal-todo-row.uses-daily-actions .personal-todo-title {
-  min-height: 36px;
-  padding: 6px 4px;
-  font-size: 15px;
-}
-.personal-todo-row.uses-daily-actions .personal-todo-meta:empty {
-  display: none;
-}
-@media (min-width: 1100px) {
-  .workspace.modern-workspace > .personal-todo-home:has(.task-detail) {
-    width: calc(100% - var(--sidebar-width) - var(--inspector-width));
-    margin-right: var(--inspector-width);
-    padding-inline: 24px;
-  }
-}
-.personal-todo-home .personal-todo-check {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  margin-top: 1px;
-  width: 22px;
-  height: 22px;
-  min-height: 22px;
-  padding: 0;
-  border: 1.5px solid var(--text-tertiary);
-  border-radius: 50%;
-  color: var(--primary-text);
-  background: var(--surface);
-}
-@media (max-width: 700px) {
-  .workspace.modern-workspace > .personal-todo-home {
-    margin-left: 0;
-    width: 100%;
-    padding: 24px 20px 90px;
-  }
-}
-.personal-todo-home .personal-todo-check[aria-pressed="true"] {
-  border-color: var(--primary-text);
-  background: var(--selected);
 }
 .personal-todo-content {
   min-width: 0;
   flex: 1;
 }
+.workspace.modern-workspace .personal-todo-home button.personal-todo-title,
 .personal-todo-home .personal-todo-title {
   display: block;
   width: 100%;
+  min-height: 0;
   padding: 0;
   border: 0;
   text-align: left;
   font: inherit;
-  line-height: 1.55;
-  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink, var(--text-primary));
   background: transparent;
   overflow-wrap: anywhere;
-}
-.personal-todo-home .personal-todo-row:has(.personal-todo-objective) {
-  align-items: flex-start;
-}
-.personal-todo-home .personal-todo-row:has(.personal-todo-objective) > .completion-toggle,
-.personal-todo-home .personal-todo-row:has(.personal-todo-objective) > .personal-todo-check {
-  margin-top: 6px;
-}
-.personal-todo-objective {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  margin-top: 2px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 1.45;
-}
-.personal-todo-objective-kicker {
-  flex-shrink: 0;
-  color: var(--primary-text);
-  font-weight: 600;
-}
-.personal-todo-objective-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.personal-todo-today {
-  flex-shrink: 0;
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--primary-text);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.personal-todo-today:disabled {
-  opacity: 0.5;
-}
-.personal-todo-meta {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.personal-todo-home .personal-todo-project {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--primary-text);
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.personal-todo-status[data-state="blocked"] {
-  color: var(--warning-text);
-}
-.personal-todo-status[data-state="in_progress"] {
-  color: var(--primary-text);
-}
-.personal-todo-completed {
-  margin-top: 32px;
-  color: var(--text-secondary);
-}
-.personal-todo-completed summary {
-  display: list-item;
   cursor: pointer;
 }
+.workspace.modern-workspace .personal-todo-home button.personal-todo-title:hover:not(:disabled) {
+  background: transparent;
+}
+.personal-todo-row .task-meta-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-todo-row .meta-accent {
+  color: var(--accent, var(--primary-text));
+  font-weight: 500;
+}
+.personal-todo-row .meta-warn {
+  color: var(--dawn-ink, var(--dawn));
+}
+.personal-todo-row .meta-danger {
+  color: var(--danger-text);
+}
+.personal-todo-row .task-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-3, var(--text-tertiary));
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.workspace.modern-workspace .personal-todo-home button.personal-todo-project,
+.personal-todo-home .personal-todo-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3, var(--text-secondary));
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.workspace.modern-workspace .personal-todo-home button.personal-todo-project:hover:not(:disabled),
+.personal-todo-home .personal-todo-project:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent, var(--primary-text));
+}
+.personal-todo-row .row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.workspace.modern-workspace .personal-todo-row button.personal-todo-more {
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  display: grid;
+  place-items: center;
+}
+.workspace.modern-workspace .personal-todo-row button.personal-todo-more:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .personal-todo-row:hover .focus-whisper-btn,
+.workspace.modern-workspace .personal-todo-row:focus-within .focus-whisper-btn {
+  opacity: 1;
+}
+.workspace.modern-workspace .personal-todo-row button.focus-whisper-btn:hover:not(:disabled) {
+  opacity: 1;
+  background: var(--accent-tint, var(--selected));
+  color: var(--accent, var(--primary-text));
+}
+.personal-todo-row .row-join-today {
+  opacity: 0;
+  transition: opacity 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.personal-todo-row:hover .row-join-today,
+.personal-todo-row:focus-within .row-join-today {
+  opacity: 1;
+}
+.personal-todo-completed {
+  margin-top: 20px;
+  color: var(--ink-3, var(--text-secondary));
+}
+.personal-todo-completed summary {
+  list-style: none;
+  cursor: pointer;
+}
+.personal-todo-completed summary::-webkit-details-marker {
+  display: none;
+}
+.personal-todo-completed[open] .completed-toggle .svg-icon {
+  transform: rotate(180deg);
+}
+.workspace.modern-workspace .personal-todo-home .personal-todo-completed button.personal-todo-title,
 .personal-todo-completed .personal-todo-title {
-  color: var(--text-secondary);
+  color: var(--ink-3, var(--text-tertiary));
   text-decoration: line-through;
 }
 .personal-todo-notice {
   font-size: 13px;
   color: var(--success-text);
+  margin: 8px 0 16px;
 }
 .personal-todo-error {
-  padding: 14px 16px;
-  border-radius: var(--radius-control);
-  background: var(--danger-surface);
-  color: var(--text-primary);
+  padding: 12px 16px;
+  border-radius: var(--radius-card, 12px);
+  background: var(--danger-tint, var(--danger-surface));
+  color: var(--danger-text);
   font-size: 13px;
+  margin-bottom: 16px;
 }
 .personal-todo-error p {
   margin: 0 0 8px;
 }
 .personal-todo-empty {
-  padding: 38px 0;
-  color: var(--text-secondary);
+  padding: 28px 12px;
+  color: var(--ink-3, var(--text-secondary));
   font-size: 14px;
 }
 .personal-todo-empty h2 {
   font-size: 16px;
-  color: var(--text-primary);
-  margin: 0 0 10px;
+  color: var(--ink, var(--text-primary));
+  margin: 0 0 8px;
 }
 .personal-todo-home.is-embedded {
-  padding: 4px 20px 24px;
+  padding: 4px 0 24px;
+}
+.personal-todo-home.is-embedded .personal-todo-header {
+  margin-bottom: 12px;
 }
 .pm-app .personal-todo-check {
   position: relative;
@@ -283,11 +270,6 @@
   border: 1.5px solid var(--text-tertiary);
   background: var(--surface);
   color: var(--primary-text);
-}
-.pm-app .personal-todo-check::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
 }
 .pm-app .personal-todo-check[aria-pressed="true"] {
   border-color: var(--primary-text);
@@ -302,44 +284,14 @@
   color: var(--primary-text);
   text-align: left;
 }
-.pm-app .personal-todo-tools button,
-.pm-app .personal-todo-error button {
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: var(--radius-control);
-  padding: 7px 12px;
-}
-.pm-app .personal-todo-tools button:first-child {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
-}
-.is-embedded .personal-todo-header {
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-@media (max-width: 600px) {
-  .personal-todo-home {
-    padding: 24px 20px 90px;
-  }
-  .personal-todo-header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 14px;
+@media (max-width: 700px) {
+  .workspace.modern-workspace > .personal-todo-home {
+    margin-left: 0;
+    width: 100%;
+    padding: 24px 16px 96px;
   }
   .personal-todo-row {
     gap: 10px;
-    padding: 15px 0;
-  }
-  .personal-todo-check {
-    width: 26px;
-    height: 26px;
-  }
-  .personal-todo-title {
-    min-height: 26px;
-  }
-  .personal-todo-project {
-    min-height: 24px;
+    padding: 12px 8px;
   }
 }

@@ -1,73 +1,108 @@
-/* DESIGN.md is the source of truth. Theme values live only here. */
+/* .stitch/DESIGN.md is the source of truth. Theme values live only here. */
 :root {
   color-scheme: light;
-  --font-ui: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
-  --font-data: "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", sans-serif;
-  --primary-light: #c8bde8;
-  --primary: var(--primary-light);
-  --primary-light-hover: #b2a8ce;
-  --primary-hover: var(--primary-light-hover);
-  --primary-dark: #c8bde8;
-  --primary-dark-hover: #cfc5eb;
-  --primary-text: var(--primary-light-text);
-  --primary-light-text: #7b60ae;
-  --primary-dark-text: #c8bde8;
-  --on-primary: var(--on-primary-light);
-  --on-primary-light: #111111;
-  --on-primary-inverse: #111111;
-  --surface: #ffffff;
-  --surface-secondary: #f9f9f9;
-  --surface-tertiary: #f0f0f0;
-  --surface-hover: #ececec;
-  --surface-card: #ffffff;
-  --surface-canvas: #f6f7f9;
-  --text-primary: #0d0d0d;
-  --text-secondary: #4b4b5a;
-  --text-tertiary: #5a5a6a;
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-  --info: #3b82f6;
-  --sidebar-surface: #fbfbfc;
-  --line: color-mix(in srgb, var(--text-secondary) 24%, var(--surface));
-  --selected: color-mix(in srgb, var(--primary) 12%, var(--surface));
-  --focus-ring: color-mix(in srgb, var(--primary) 25%, transparent);
-  --warning-surface: color-mix(in srgb, var(--warning) 12%, var(--surface));
-  --danger-surface: color-mix(in srgb, var(--danger) 10%, var(--surface));
-  --success-text: color-mix(in srgb, var(--success) 52%, var(--text-primary));
-  --warning-text: color-mix(in srgb, var(--warning) 45%, var(--text-primary));
-  --danger-text: color-mix(in srgb, var(--danger) 70%, var(--text-primary));
-  --shadow-color: color-mix(in srgb, var(--text-primary) 5%, transparent);
-  --shadow-card:
-    0 2px 8px var(--shadow-color),
-    0 12px 32px color-mix(in srgb, var(--text-primary) 2%, transparent);
-  --backdrop: color-mix(in srgb, var(--text-primary) 35%, transparent);
-  --radius-control: 10px;
-  --radius-card: 18px;
-  --radius-dialog: 22px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --primary: var(--primary-dark);
-    --primary-hover: var(--primary-dark-hover);
-    --primary-text: var(--primary-dark-text);
-    --on-primary: var(--on-primary-inverse);
-    --surface: #212121;
-    --surface-secondary: #2f2f2f;
-    --surface-tertiary: #383838;
-    --surface-hover: #383838;
-    --surface-card: #2f2f2f;
-    --surface-canvas: #242426;
-    --sidebar-surface: #171717;
-    --text-primary: #ececec;
-    --text-secondary: #b4b4b4;
-    --text-tertiary: #a6a6a6;
-    --shadow-color: rgb(0 0 0 / 12%);
-    --shadow-card: 0 2px 8px var(--shadow-color);
-  }
-}
+  --font-ui:
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", Inter,
+    sans-serif;
+  --font-data:
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", Inter,
+    sans-serif;
+  --font-title: var(--font-ui);
 
-:root {
+  /* Alabaster & Deep Iris — Primary Accent */
+  --primary-light: #5e4ae3;
+  --primary: oklch(51% 0.175 276);
+  --primary-light-hover: #4e3ad2;
+  --primary-hover: #4e3ad2;
+  --primary-dark: #5e4ae3;
+  --primary-dark-hover: #4e3ad2;
+  --primary-light-text: #5e4ae3;
+  --primary-dark-text: #5e4ae3;
+  --primary-text: var(--primary-light-text);
+  --on-primary-light: #fdfcff;
+  --on-primary: var(--on-primary-light);
+  --on-primary-inverse: #fdfcff;
+
+  /* Surfaces (Iris-tinted Porcelain, Light Mode Only) */
+  --bg-stage: oklch(94.8% 0.007 276);
+  --surface-canvas: oklch(98.2% 0.003 276);
+  --sidebar-surface: oklch(96.8% 0.005 276);
+  --surface: oklch(99.7% 0.001 276);
+  --surface-card: oklch(99.7% 0.001 276);
+  --surface-secondary: oklch(95.4% 0.008 276);
+  --surface-tertiary: oklch(94.4% 0.008 276);
+  --surface-hover: oklch(94.2% 0.009 276);
+
+  /* Ink & Hairline Rules */
+  --text-primary: oklch(21% 0.012 275);
+  --text-secondary: oklch(44% 0.012 275);
+  --text-tertiary: oklch(53% 0.010 275);
+  --line: oklch(21% 0.012 275 / 0.08);
+  --selected: oklch(95.2% 0.022 276);
+  --focus-ring: oklch(51% 0.175 276 / 0.18);
+
+  /* Semantic Status */
+  --success: oklch(51% 0.140 152);
+  --success-text: oklch(45% 0.140 152);
+  --success-tint: oklch(94.5% 0.032 152);
+  --dawn: oklch(62% 0.155 68);
+  --dawn-ink: oklch(42% 0.135 60);
+  --dawn-tint: oklch(95.5% 0.035 74);
+  --warning: oklch(62% 0.155 68);
+  --warning-text: oklch(42% 0.135 60);
+  --warning-surface: oklch(95.5% 0.035 74);
+  --danger: oklch(54% 0.195 25);
+  --danger-text: oklch(48% 0.195 25);
+  --danger-tint: oklch(95.2% 0.028 25);
+  --danger-surface: oklch(95.2% 0.028 25);
+  --info: oklch(51% 0.175 276);
+
+  /* Project Palette */
+  --proj-1: oklch(51% 0.175 276);
+  --proj-2: oklch(45% 0.140 152);
+  --proj-3: oklch(60% 0.155 68);
+
+  /* Shadows & Elevation */
+  --shadow-color: oklch(21% 0.012 275 / 0.06);
+  --shadow-sm: 0 1px 2px oklch(21% 0.012 275 / 0.05);
+  --shadow-pop:
+    0 12px 32px oklch(21% 0.012 275 / 0.10),
+    0 2px 6px oklch(21% 0.012 275 / 0.04);
+  --shadow-card: var(--shadow-sm);
+  --shadow-window: 0 22px 56px oklch(21% 0.012 275 / 0.12);
+  --backdrop: oklch(20% 0.012 275 / 0.34);
+  --toast-bg: oklch(22% 0.014 275);
+  --toast-ink: oklch(98.5% 0.002 276);
+
+  /* Radii & Motion */
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --radius-control: 8px;
+  --radius-dialog: 16px;
+  --radius-pill: 999px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-micro: 120ms;
+
+  /* Layout Measures */
+  --sidebar-width: 208px;
+  --inspector-width: 340px;
+
+  /* Clean Aliases */
+  --paper: var(--surface-canvas);
+  --paper-raised: var(--surface);
+  --paper-sidebar: var(--sidebar-surface);
+  --paper-well: var(--surface-secondary);
+  --paper-nav: var(--surface);
+  --accent: var(--primary);
+  --accent-hover: var(--primary-hover);
+  --accent-ink: var(--on-primary-light);
+  --accent-tint: var(--selected);
+  --accent-line: oklch(51% 0.175 276 / 0.24);
+  --accent-ring: var(--focus-ring);
+  --ink: var(--text-primary);
+  --ink-2: var(--text-secondary);
+  --ink-3: var(--text-tertiary);
+  --rule: var(--line);
+  --rule-strong: oklch(21% 0.012 275 / 0.14);
   --date-accent: var(--primary);
 }

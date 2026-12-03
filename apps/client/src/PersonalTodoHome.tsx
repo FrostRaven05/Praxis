@@ -2,8 +2,7 @@ import { feedbackMessage } from "./feedback-message";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  listedPersonalTasks,
-  personalTaskQuery,
+  listedPersonalTaskQuery,
   PersonalTaskRejectedError,
   timeLabel,
   type PersonalTaskChange,
@@ -11,7 +10,7 @@ import {
   type PersonalDueGroup,
 } from "@praxis/application";
 import { personalTodoTasks } from "./personal-task-storage";
-import { PersonalTaskComposer } from "./PersonalTaskComposer";
+import { PersonalTaskComposer, PraxisIcon } from "./PersonalTaskComposer";
 import { PersonalTaskInlineEditor } from "./PersonalTaskInlineEditor";
 import { TaskCompletionButton } from "./TaskCompletionButton";
 import { TaskCompletionTitle } from "./TaskCompletionTitle";
@@ -58,13 +57,16 @@ const labels: Record<PersonalDueGroup, string> = {
   later: "之后",
   undated: "无日期",
 };
-const icons: Record<PersonalDueGroup, string> = {
-  overdue: "",
-  today: "",
-  later: "",
-  undated: "",
-};
 const order: PersonalDueGroup[] = ["overdue", "today", "later", "undated"];
+const swatchVars = ["var(--proj-1, var(--accent))", "var(--proj-2, var(--success))", "var(--proj-3, var(--dawn))"];
+function projectSwatchColor(projectId: string | null | undefined) {
+  if (!projectId) return swatchVars[0];
+  let hash = 0;
+  for (let i = 0; i < projectId.length; i += 1) {
+    hash = (hash * 31 + projectId.charCodeAt(i)) >>> 0;
+  }
+  return swatchVars[hash % swatchVars.length]!;
+}
 const message = (error: unknown) => {
   const text =
     error instanceof Error
@@ -94,6 +96,8 @@ export function PersonalTodoHome({
   onPomodoroStarted,
   onOpenTaskEditor,
   focusRevision,
+  onOpenAgent,
+  agentActive = false,
 }: {
   port?: PersonalTodoPort;
   projectId?: string;
@@ -110,11 +114,14 @@ export function PersonalTodoHome({
   onPomodoroStarted?: () => void;
   onOpenTaskEditor?: (task: WorkTask) => void;
   focusRevision?: number;
+  onOpenAgent?: (() => void) | undefined;
+  agentActive?: boolean;
 }) {
   const [editing, setEditing] = useState<{
     base: PersonalTaskRead;
     task: WorkTask;
   } | null>(null);
+  const [composerDirty, setComposerDirty] = useState(false);
   const [composerLocked, setComposerLocked] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [rowMenu, setRowMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -161,7 +168,7 @@ export function PersonalTodoHome({
     onBusyChange,
     onChanged,
     externalBusy,
-    draft: editing !== null || composerLocked || panelLocked,
+    draft: editing !== null || composerDirty || composerLocked || panelLocked,
   };
   const refresh = useCallback(async () => {
     if (
@@ -295,9 +302,9 @@ export function PersonalTodoHome({
     return () => cancelAnimationFrame(frame);
   }, [focusRevision, loading]);
   useEffect(() => {
-    if (!externalBusy && !editing && !composerLocked && !panelLocked && needsRead.current)
+    if (!externalBusy && !editing && !composerDirty && !composerLocked && !panelLocked && needsRead.current)
       void refresh();
-  }, [externalBusy, editing, composerLocked, panelLocked, refresh]);
+  }, [externalBusy, editing, composerDirty, composerLocked, panelLocked, refresh]);
   useEffect(() => {
     onBusyChange?.(
       busy || pending !== null || editing !== null || composerLocked || panelLocked,
@@ -306,12 +313,12 @@ export function PersonalTodoHome({
   }, [busy, pending, editing, composerLocked, panelLocked, onBusyChange]);
   useEffect(() => {
     const prevent = (event: BeforeUnloadEvent) => {
-      if (saving.current || attempt.current || callbacks.current.draft)
+      if (saving.current || attempt.current || editing !== null || composerLocked || panelLocked)
         event.preventDefault();
     };
     window.addEventListener("beforeunload", prevent);
     return () => window.removeEventListener("beforeunload", prevent);
-  }, []);
+  }, [editing, composerLocked, panelLocked]);
 
   async function perform(next: Attempt) {
     if (saving.current || callbacks.current.externalBusy) return;
@@ -415,19 +422,7 @@ export function PersonalTodoHome({
     }
   }
   const query = base
-    ? personalTaskQuery(
-        {
-          ...base.work,
-          tasks: listedPersonalTasks(
-            base.work,
-            projectId ?? null,
-            now,
-            base.fallbackZone,
-          ),
-        },
-        now,
-        base.fallbackZone,
-      )
+    ? listedPersonalTaskQuery(base.work, projectId ?? null, now, base.fallbackZone)
     : null;
   const total = query
     ? order.reduce((n, key) => n + query.groups[key].length, 0)
@@ -496,6 +491,15 @@ export function PersonalTodoHome({
   function rooted<T extends { id: string; parentId: string | null }>(tasks: readonly T[]) {
     return tasks.filter((task) => !task.parentId);
   }
+  function startFocusForTask(task: { id: string; title: string }) {
+    if (onStartPomodoro) {
+      onStartPomodoro(task);
+    } else {
+      writePomodoroState(
+        assignPomodoroTask(readPomodoroState(), task, Date.now()),
+      );
+    }
+  }
   function openDetails(task: WorkTask) {
     if (useDailyActions) setSelectedId(selectedId === task.id ? null : task.id);
     else if (onOpenTaskEditor) onOpenTaskEditor(task);
@@ -506,9 +510,26 @@ export function PersonalTodoHome({
     const subtitle = noteSubtitle(task.notes).trim();
     const objective =
       task.status === "completed" ? null : currentSubtask(query!.tasks, task.id);
+    const isCompleted = task.status === "completed";
+    const isOverdue = Boolean(
+      query?.groups.overdue.some((item) => item.id === task.id),
+    );
+    const showDesktopFocus = !isCompleted && (useDailyActions || !embedded);
+    const zone =
+      base?.query.timeZone ??
+      base?.fallbackZone ??
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const todayDay = calendarDate(now, zone);
+    const isScheduledToday =
+      Boolean(
+        base?.work.legacyPlans.some(
+          (plan) => plan.taskId === task.id && plan.date === todayDay,
+        ),
+      ) ||
+      (task.plan?.kind === "date" && task.plan.date === todayDay);
     return (
       <li
-        className={`personal-todo-row${useDailyActions ? " uses-daily-actions" : ""}${task.status === "completed" ? " completed" : ""}${selectedId === task.id ? " selected" : ""}`}
+        className={`personal-todo-row${useDailyActions ? " uses-daily-actions" : ""}${isCompleted ? " completed is-done" : ""}${selectedId === task.id ? " selected" : ""}`}
         key={task.id}
         data-task-id={task.id}
         data-completion-row=""
@@ -526,7 +547,7 @@ export function PersonalTodoHome({
       >
         <TaskCompletionButton
           title={task.title}
-          completed={task.status === "completed"}
+          completed={isCompleted}
           busy={busy && pending?.taskId === task.id}
           disabled={locked}
           onToggle={() =>
@@ -537,7 +558,7 @@ export function PersonalTodoHome({
               title: task.title,
               change: {
                 type: "status",
-                status: task.status === "completed" ? "todo" : "completed",
+                status: isCompleted ? "todo" : "completed",
               },
             })
           }
@@ -551,24 +572,43 @@ export function PersonalTodoHome({
             onClick={() => openDetails(task)}
           >
             <TaskCompletionTitle taskId={task.id}>{task.title}</TaskCompletionTitle>
-            {objective && (
-              <span className="personal-todo-objective">
-                <span className="personal-todo-objective-kicker">当前</span>
-                <span className="personal-todo-objective-title" title={objective.title}>
-                  {objective.title}
-                </span>
-              </span>
-            )}
           </button>
-          {subtitle && <span className="task-card-note">{subtitle}</span>}
-          <div className="personal-todo-meta">
-            {task.status !== "todo" && (
-              <span className="personal-todo-status" data-state={task.status}>
+          {objective ? (
+            <div className="task-meta-inline">
+              <span className="meta-accent" title={objective.title}>
+                下一步 {objective.title}
+              </span>
+            </div>
+          ) : subtitle ? (
+            <span className="task-card-note">{subtitle}</span>
+          ) : null}
+        </div>
+        {(task.status !== "todo" && task.status !== "completed") ||
+        task.deadline ||
+        (task.projectId && !projectId) ? (
+          <div className="task-trail">
+            {task.status !== "todo" && task.status !== "completed" && (
+              <span className="personal-todo-status tag-pill" data-state={task.status}>
                 {task.label}
               </span>
             )}
+            {task.projectId && !projectId ? (
+              <button
+                type="button"
+                disabled={locked}
+                className="personal-todo-project task-trail-proj"
+                onClick={() => onOpenProject(task.projectId!)}
+              >
+                <span
+                  className="proj-swatch"
+                  style={{ background: projectSwatchColor(task.projectId) }}
+                  aria-hidden="true"
+                />
+                <span>{project?.name ?? "原项目"}</span>
+              </button>
+            ) : null}
             {task.deadline && (
-              <span>
+              <span className={isOverdue ? "meta-danger" : "meta-warn"}>
                 截止{" "}
                 {timeLabel(
                   task.deadline,
@@ -578,37 +618,73 @@ export function PersonalTodoHome({
                 )}
               </span>
             )}
-            {task.projectId && !projectId ? (
+          </div>
+        ) : null}
+        {(showDesktopFocus || !useDailyActions) && (
+          <div className="row-actions">
+            {showDesktopFocus && (
               <button
                 type="button"
+                className="focus-whisper-btn"
                 disabled={locked}
-                className="personal-todo-project"
-                onClick={() => onOpenProject(task.projectId!)}
+                title="专注此任务"
+                aria-label={`专注此任务：${task.title}`}
+                onClick={() => startFocusForTask({ id: task.id, title: task.title })}
               >
-                {project?.name ?? "原项目"}
+                <PraxisIcon name="play" size={13} />
               </button>
-            ) : null}
+            )}
+            {useDailyActions && !isCompleted && !isScheduledToday && base && (
+              <button
+                type="button"
+                className="chip-btn row-join-today"
+                disabled={locked}
+                onClick={() => {
+                  const target = task;
+                  const work = onScheduleToday
+                    ? Promise.resolve(onScheduleToday(target))
+                    : planning.acceptSuggestion(
+                        {
+                          taskId: target.id,
+                          title: target.title,
+                          version: target.version,
+                          createdAt: target.createdAt,
+                        },
+                        todayDay,
+                        zone,
+                      );
+                  void work
+                    .then(() => refresh())
+                    .then(() => callbacks.current.onChanged?.())
+                    .catch((caught) => {
+                      if (alive.current) setError(message(caught));
+                    });
+                }}
+              >
+                + 今日
+              </button>
+            )}
+            {!useDailyActions && (
+              <button
+                type="button"
+                className="personal-todo-more"
+                aria-label={`更多操作：${task.title}`}
+                aria-haspopup="menu"
+                aria-expanded={rowMenu?.id === task.id}
+                disabled={locked}
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  setRowMenu(
+                    rowMenu?.id === task.id
+                      ? null
+                      : { id: task.id, x: rect.right, y: rect.bottom + 4 },
+                  );
+                }}
+              >
+                <PraxisIcon name="more" size={14} />
+              </button>
+            )}
           </div>
-        </div>
-        {useDailyActions ? null : (
-          <button
-            type="button"
-            className="personal-todo-more"
-            aria-label={`更多操作：${task.title}`}
-            aria-haspopup="menu"
-            aria-expanded={rowMenu?.id === task.id}
-            disabled={locked}
-            onClick={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              setRowMenu(
-                rowMenu?.id === task.id
-                  ? null
-                  : { id: task.id, x: rect.right, y: rect.bottom + 4 },
-              );
-            }}
-          >
-            ···
-          </button>
         )}
         {editing?.task.id === task.id && (
           <PersonalTaskInlineEditor
@@ -646,20 +722,25 @@ export function PersonalTodoHome({
   return (
     <section
       ref={region}
-      className={`personal-todo-home${embedded ? " is-embedded" : ""}${projectId ? " is-project-tasks" : ""}`}
+      className={`personal-todo-home${embedded ? " is-embedded" : " focus-measure"}${projectId ? " is-project-tasks" : ""}`}
       aria-label={projectId ? "项目任务" : "杂事"}
       aria-busy={loading || refreshing || busy}
     >
-      <header className="personal-todo-header">
-        <div>
+      <header className={embedded ? "personal-todo-header" : "personal-todo-header page-header"}>
+        <div className="title-wrap">
           {embedded ? (
             <h2 ref={heading} tabIndex={-1} className="sr-only">
               {projectId ? "项目任务" : "杂事"}
             </h2>
           ) : (
-            <h1 ref={heading} tabIndex={-1}>
-              杂事
-            </h1>
+            <>
+              <h1 ref={heading} tabIndex={-1} className="page-title">
+                杂事
+              </h1>
+              {query && !loading && (
+                <span className="ring-meta num">{total} 项</span>
+              )}
+            </>
           )}
           {loading ? (
             <p>正在读取个人任务…</p>
@@ -667,6 +748,17 @@ export function PersonalTodoHome({
             <p>尚未读取个人任务</p>
           ) : null}
         </div>
+        {!embedded && onOpenAgent && (
+          <button
+            type="button"
+            className={`chip-btn${agentActive ? " active" : ""}`}
+            aria-pressed={agentActive}
+            onClick={onOpenAgent}
+          >
+            <PraxisIcon name="spark" size={13} />
+            <span>助手</span>
+          </button>
+        )}
       </header>
       {!hideComposer && base && port.create && (
         <PersonalTaskComposer
@@ -682,7 +774,8 @@ export function PersonalTodoHome({
             refreshing ||
             editing !== null
           }
-          onDraftChange={setComposerLocked}
+          onDraftChange={setComposerDirty}
+          onLockChange={setComposerLocked}
           onCreated={(next) => {
             rejection.current = null;
             setBase(next);
@@ -712,17 +805,7 @@ export function PersonalTodoHome({
           handoff={handoff}
           disabled={locked}
           onStartPomodoro={(task) => {
-            if (onStartPomodoro) {
-              onStartPomodoro({ id: task.id, title: task.title });
-            } else {
-              writePomodoroState(
-                assignPomodoroTask(
-                  readPomodoroState(),
-                  { id: task.id, title: task.title },
-                  Date.now(),
-                ),
-              );
-            }
+            startFocusForTask({ id: task.id, title: task.title });
             setHandoff(null);
           }}
           {...(onScheduleToday
@@ -829,33 +912,37 @@ export function PersonalTodoHome({
             .filter((key) => rooted(query.groups[key]).length > 0)
             .map((key) => (
               <section
-                className="personal-todo-group"
+                className="personal-todo-group period-group"
                 data-group={key}
                 key={key}
                 aria-labelledby={`personal-group-${key}`}
               >
-                <h2 id={`personal-group-${key}`}>
-                  <i aria-hidden="true">{icons[key]}</i>
-                  {labels[key]} <span>{rooted(query.groups[key]).length}</span>
-                </h2>
+                <div className="period-head">
+                  <h2 id={`personal-group-${key}`}>
+                    {labels[key]} <span className="num">{rooted(query.groups[key]).length}</span>
+                  </h2>
+                </div>
                 <ul>{rooted(query.groups[key]).map(row)}</ul>
               </section>
             ))}
           {!hideHistory && rooted(query.completed).length > 0 && (
-            <details className="personal-todo-completed">
-              <summary>
-                已完成 <span>{rooted(query.completed).length}</span>
+            <details className="personal-todo-completed period-group">
+              <summary className="completed-toggle">
+                <span>
+                  已完成 <span className="num">{rooted(query.completed).length}</span>
+                </span>
+                <PraxisIcon name="chevDown" size={13} />
               </summary>
               <ul>{rooted(query.completed).map(row)}</ul>
             </details>
           )}
           {!hideHistory && scopedTrash.length > 0 ? (
-            <details className="personal-todo-completed">
-              <summary>
-                已删除任务{" "}
+            <details className="personal-todo-completed period-group">
+              <summary className="completed-toggle">
                 <span>
-                  {scopedTrash.length}
+                  已删除任务 <span className="num">{scopedTrash.length}</span>
                 </span>
+                <PraxisIcon name="chevDown" size={13} />
               </summary>
               <ul>
                 {scopedTrash
@@ -866,6 +953,7 @@ export function PersonalTodoHome({
                       </span>
                       <button
                         type="button"
+                        className="chip-btn"
                         disabled={locked || !task.canRestore}
                         aria-label={`恢复：${task.title}`}
                         onClick={() =>
@@ -931,17 +1019,7 @@ export function PersonalTodoHome({
                   onClick={() => {
                     const target = { id: menuTask.id, title: menuTask.title };
                     setRowMenu(null);
-                    if (onStartPomodoro) {
-                      onStartPomodoro(target);
-                    } else {
-                      writePomodoroState(
-                        assignPomodoroTask(
-                          readPomodoroState(),
-                          target,
-                          Date.now(),
-                        ),
-                      );
-                    }
+                    startFocusForTask(target);
                   }}
                 >
                   用番茄钟执行
@@ -973,7 +1051,7 @@ export function PersonalTodoHome({
                       setInspireTaskId(targetId);
                     }}
                   >
-                    ✦ 帮我起个头 / 拆子任务
+                    帮我起个头 / 拆子任务
                   </button>
                 )}
                 {!useDailyActions && (

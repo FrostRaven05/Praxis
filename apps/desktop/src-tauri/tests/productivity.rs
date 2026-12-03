@@ -83,7 +83,6 @@ async fn automatic_postponement_keeps_arrangement_identity_and_merges_date_colli
         captures.push(c);
     }
     s.update_plan(&PlanCommand {
-        habit_changes: vec![],
         operation_id: id(),
         date: "2026-10-06".into(),
         occurred_at: "2026-10-06T03:01:00Z".into(),

@@ -4,10 +4,8 @@ import { prepareDailyTasks } from "./daily-preparation";
 import { SyncedNotes } from "./SyncedNotes";
 import { SubtaskComposer } from "./SubtaskComposer";
 import { TrashView } from "./TrashView";
-import { SearchViews } from "./SearchViews";
 import { ReviewView } from "./ReviewView";
 import { RepeatView } from "./RepeatView";
-import { HabitsView } from "./HabitsView";
 import {
   useCallback,
   useEffect,
@@ -36,6 +34,8 @@ import {
 } from "@praxis/application";
 import { RetriableCommands } from "../../../packages/application/src/retriable-commands";
 import { RelatedRecords } from "./RelatedRecords";
+import { PraxisIcon } from "./PersonalTaskComposer";
+import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import "./productivity.css";
 import "./task-editor.css";
 type Action = Record<string, unknown> & { type: string };
@@ -123,7 +123,7 @@ export function ProductivityView({
   initialTaskId,
   initialProjectId,
   initialReviewId,
-  searchRevision,
+  tabRevision,
   onChanged,
   onBusyChange,
   renderToday,
@@ -139,11 +139,11 @@ export function ProductivityView({
   onEditorClosed,
   onTaskCreated,
 }: {
-  initialTab?: "today" | "search" | "trash";
+  initialTab?: "today" | "trash" | "repeat";
   initialTaskId?: string | null;
   initialProjectId?: string | null;
   initialReviewId?: string | null;
-  searchRevision?: number;
+  tabRevision?: number;
   onChanged: () => void;
   onBusyChange: (v: boolean) => void;
   onSnapshot?: (snapshot: WorkSnapshot) => void;
@@ -213,7 +213,7 @@ export function ProductivityView({
       setTab(initialTab);
   }, [
     initialTab,
-    searchRevision,
+    tabRevision,
     initialTaskId,
     initialProjectId,
     initialReviewId,
@@ -346,14 +346,15 @@ export function ProductivityView({
   }
   function row(t: WorkTask, reasons: string[] = []) {
     const p = data?.projects.find((p) => p.id === t.projectId);
+    const done = terminal(t);
     return (
-      <article className="work-row" key={t.id}>
+      <article className={`work-row${done ? " is-done" : ""}`} key={t.id}>
         {renderToday && (
           <span className="work-row-icon">
             <TaskPanelIcon name={t.plan ? "clock" : "work"} />
           </span>
         )}
-        <div>
+        <div className="work-row-main">
           <button
             className="work-title"
             disabled={locked}
@@ -364,11 +365,10 @@ export function ProductivityView({
           <div className="work-badges">
             <span>P{t.priority}</span>
             <span>{statuses[t.status]}</span>
-            {t.important === 1 && <span>旧重要标记</span>}
-            {p && (
-              <span>
-                {p.name} · {projectStatuses[p.status]}
-              </span>
+            {t.important === 1 && <span>重要</span>}
+            {p && <span>{p.name}</span>}
+            {p && p.status !== "active" && (
+              <span>{projectStatuses[p.status]}</span>
             )}
             {reasons.map((r) => (
               <span key={r}>{r}</span>
@@ -393,18 +393,39 @@ export function ProductivityView({
             </p>
           )}
         </div>
-        <select
-          disabled={locked}
-          aria-label={`${t.title} 状态`}
-          value={t.status}
-          onChange={(e) => changeStatus(t, e.target.value)}
-        >
-          {Object.entries(statuses).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v}
-            </option>
-          ))}
-        </select>
+        <div className="work-row-actions">
+          {!done && (
+            <button
+              type="button"
+              className="focus-whisper-btn"
+              title="专注此任务"
+              aria-label={`专注此任务：${t.title}`}
+              onClick={() =>
+                writePomodoroState(
+                  assignPomodoroTask(
+                    readPomodoroState(),
+                    { id: t.id, title: t.title },
+                    Date.now(),
+                  ),
+                )
+              }
+            >
+              <PraxisIcon name="play" size={13} />
+            </button>
+          )}
+          <select
+            disabled={locked}
+            aria-label={`${t.title} 状态`}
+            value={t.status}
+            onChange={(e) => changeStatus(t, e.target.value)}
+          >
+            {Object.entries(statuses).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </div>
       </article>
     );
   }
@@ -502,6 +523,11 @@ export function ProductivityView({
       </div>
     );
   const showingDailySchedule = tab === "today" && !!renderToday;
+  const subTabs: Array<{ key: "today" | "repeat" | "trash"; label: string }> = [
+    { key: "today", label: "今日" },
+    { key: "repeat", label: "重复" },
+    { key: "trash", label: "回收站" },
+  ];
   return (
     <section
       className={
@@ -511,29 +537,43 @@ export function ProductivityView({
       }
     >
       {!showingDailySchedule && (
-        <header className="page-heading">
-          <h1>
-            {{
-              all: "全部任务",
-              projects: "项目与分区",
-              settings: "时区与标签",
-              repeat: "重复任务",
-              habits: "习惯",
-              trash: "回收站",
-              search: "搜索与筛选",
-              review: "项目回顾",
-              notes: "策略与专注",
-            }[tab] ?? "日程"}
-          </h1>
-          {!renderToday && (
-            <p className="page-description">
-              聚焦重要的事，让每一步更清晰。
-              <span className="workspace-zone">
-                {data.settings[0]?.timeZone ?? "待确认"}
-              </span>
-            </p>
-          )}
-        </header>
+        <div className="focus-measure">
+          <header className="page-header page-heading">
+            <div className="title-wrap">
+              <h1 className="page-title">
+                {{
+                  all: "全部任务",
+                  projects: "项目与分区",
+                  settings: "时区与标签",
+                  repeat: "重复任务",
+                  trash: "回收站",
+                  review: "项目回顾",
+                  notes: "策略与专注",
+                }[tab] ?? "日程"}
+              </h1>
+              {!renderToday && (
+                <span className="ring-meta">
+                  {data.settings[0]?.timeZone ?? "待确认"}
+                </span>
+              )}
+            </div>
+            <div className="seg" role="tablist" aria-label="视图切换">
+              {subTabs.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  className={tab === item.key ? "active" : ""}
+                  aria-selected={tab === item.key}
+                  disabled={locked}
+                  onClick={() => setTab(item.key)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </header>
+        </div>
       )}
       {shownError && <p role="alert">{feedbackMessage(shownError)}</p>}
       {showingDailySchedule && dailyNavigation && (
@@ -541,8 +581,7 @@ export function ProductivityView({
           <div className="timeline-navigation">{dailyNavigation}</div>
         </fieldset>
       )}
-      {
-        <>
+      <div className={showingDailySchedule ? undefined : "focus-measure"}>
           {!renderToday && tab === "today" && (
             <label className="work-date-control">
               所选日期{" "}
@@ -606,8 +645,6 @@ export function ProductivityView({
               onBusyChange={setChildBusy}
             />
           )}
-          {tab === "search" && <SearchViews key={searchRevision} />}
-          {tab === "habits" && <HabitsView />}
           {tab === "trash" && (
             <TrashView
               onChanged={() => {
@@ -676,7 +713,7 @@ export function ProductivityView({
                 <summary>活动记录</summary>
                 {data.events.map((e) => (
                   <p key={e.id}>
-                    {e.occurredAt} · {e.payload.action.type} ·{" "}
+                    {e.occurredAt} {e.payload.action.type}{" "}
                     {data.tasks.find((t) => t.id === e.entityId)?.title ??
                       data.projects.find((p) => p.id === e.entityId)?.name ??
                       e.entityId}
@@ -685,8 +722,7 @@ export function ProductivityView({
               </details>
             </>
           )}
-        </>
-      }
+      </div>
       {overlays}
     </section>
   );
@@ -743,7 +779,7 @@ function TimeInput({
               onChange({ ...value, atUtc: deadlineFromLocal(local)! })
             }
           />
-          <small>本地时间输入 · {timeLabel(value, zone)}</small>
+          <small>本地时间输入 {timeLabel(value, zone)}</small>
         </>
       )}
     </fieldset>
@@ -1089,9 +1125,9 @@ function TaskEditor({
             <div className="work-preview">
               <h3>保存预览</h3>
               <p>
-                {title} · P{priority} ·{" "}
+                {title}（P{priority}，
                 {data.projects.find((p) => p.id === action.projectId)?.name ??
-                  "独立任务"}
+                  "独立任务"}）
               </p>
               <p>
                 计划 {timeLabel(plan, zone)}；截止 {timeLabel(deadline, zone)}
@@ -1112,7 +1148,7 @@ function TaskEditor({
                 ? "Ctrl + Enter 保存"
                 : plan
                   ? `保存到 ${timeLabel(plan, zone)}`
-                  : "保存到收件箱 · Enter 添加"}
+                  : "保存到收件箱，Enter 添加"}
             </span>
             <button type="submit" className="primary" disabled={!title.trim()}>
               {preview ? "确认保存" : task ? "保存修改" : "添加任务"}
@@ -1236,7 +1272,8 @@ function TaskEditor({
               .filter((e) => e.entityId === task.id)
               .map((e) => (
                 <p key={e.id}>
-                  {e.occurredAt} · {e.payload.action.type}
+                  <span>{e.occurredAt}</span>{" "}
+                  <span>{e.payload.action.type}</span>
                 </p>
               ))}
           </details>
@@ -1290,7 +1327,7 @@ function ZoneEditor({
     <section>
       <h2>工作空间时区</h2>
       <p>
-        日期文字与完成历史保持不变，设备时区变化不会修改此设置。确定时刻不变，显示日期可能改变。已有习惯记录保留原日期和时区；启用的重复模板未来规则随此次确认更新。
+        日期文字与完成历史保持不变，设备时区变化不会修改此设置。确定时刻不变，显示日期可能改变。启用的重复模板未来规则随此次确认更新。
       </p>
       <label>
         IANA 时区{" "}
@@ -1345,7 +1382,7 @@ function ZoneEditor({
               </summary>
               {futureTasks.map((task) => (
                 <p key={task.id}>
-                  {task.title} · 原定 {task.occurrenceKey}
+                  {task.title}（原定 {task.occurrenceKey}）
                 </p>
               ))}
             </details>
@@ -1355,7 +1392,7 @@ function ZoneEditor({
               .filter((k) => t[k]?.kind === "instant")
               .map((k) => (
                 <p key={t.id + k}>
-                  {t.title} · {k}：{timeLabel(t[k], old)} →{" "}
+                  {t.title}（{k}）：{timeLabel(t[k], old)} →{" "}
                   {timeLabel(t[k], zone)}
                 </p>
               )),

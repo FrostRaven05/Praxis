@@ -1,29 +1,665 @@
-/* Shared desktop editor controls use the existing theme and spacing tokens. */
+/* Shared desktop editor controls & calm Alabaster & Deep Iris right inspector styles. */
 .task-panel-scroll > .work-task-properties {
-  padding: 16px 24px;
+  padding: 16px 20px;
   margin: 0;
 }
 .task-panel-extra > summary {
-  padding-inline: 24px;
+  padding-inline: 20px;
 }
 .workspace.modern-workspace .desktop-quick-create {
   flex-shrink: 0;
-  background: var(--primary);
-  color: var(--on-primary);
+  background: var(--accent, var(--primary));
+  color: var(--accent-ink, var(--on-primary));
   border: 0;
-  border-radius: var(--radius-control);
-  padding: 10px 14px;
+  border-radius: var(--radius-ctl, 8px);
+  padding: 8px 14px;
   font-size: 13px;
 }
 .task-panel-extra {
   padding-block: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule, var(--line));
 }
 .task-panel-extra summary {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   cursor: pointer;
 }
+
+/* ---------- Porcelain Right Inspector Drawer ---------- */
+.workspace.modern-workspace .reference-task-panel.right-pane,
+.reference-task-panel.right-pane {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--inspector-width, 340px);
+  max-width: 100vw;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper-raised, var(--surface));
+  border-left: 1px solid var(--rule, var(--line));
+  box-shadow: none;
+  z-index: 25;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-toolbar,
+.reference-task-panel.right-pane .task-panel-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--rule, var(--line));
+  flex-shrink: 0;
+}
+.workspace.modern-workspace .reference-task-panel .task-panel-project label,
+.reference-task-panel .task-panel-project label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12px;
+}
+.workspace.modern-workspace .reference-task-panel .task-panel-toolbar .task-panel-project select,
+.workspace.modern-workspace .reference-task-panel .task-panel-toolbar .task-panel-project select:hover:not(:disabled),
+.workspace.modern-workspace .reference-task-panel .task-panel-toolbar .task-panel-project select:focus,
+.reference-task-panel .task-panel-toolbar .task-panel-project select,
+.reference-task-panel .task-panel-toolbar .task-panel-project select:hover:not(:disabled),
+.reference-task-panel .task-panel-toolbar .task-panel-project select:focus {
+  width: auto;
+  max-width: 156px;
+  min-height: 26px;
+  padding: 2px 18px 2px 2px;
+  border: 0;
+  border-radius: var(--radius-pill, 999px);
+  appearance: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236e6e80' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 2px center;
+  background-size: 12px 12px;
+  background-repeat: no-repeat;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink, var(--text-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-dismiss,
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-dismiss:hover:not(:disabled),
+.reference-task-panel.right-pane .task-panel-dismiss {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  box-shadow: none;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-dismiss:hover:not(:disabled),
+.reference-task-panel.right-pane .task-panel-dismiss:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-dismiss svg,
+.reference-task-panel.right-pane .task-panel-dismiss svg {
+  width: 15px;
+  height: 15px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-scroll,
+.reference-task-panel.right-pane .task-panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-intro,
+.reference-task-panel.right-pane .task-panel-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--rule, var(--line));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-title,
+.reference-task-panel.right-pane .task-panel-title {
+  width: 100%;
+  padding: 6px 8px;
+  margin: -6px -8px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  color: var(--ink, var(--text-primary));
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  resize: none;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-title:hover:not(:disabled),
+.reference-task-panel.right-pane .task-panel-title:hover:not(:disabled) {
+  background: var(--paper, var(--surface-canvas));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-title:focus,
+.reference-task-panel.right-pane .task-panel-title:focus {
+  outline: none;
+  border-color: var(--accent, var(--primary));
+  background: var(--paper-raised, var(--surface));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane input.task-panel-subtitle,
+.workspace.modern-workspace .reference-task-panel.right-pane input.task-panel-subtitle:hover:not(:disabled),
+.workspace.modern-workspace .reference-task-panel.right-pane input.task-panel-subtitle:focus,
+.reference-task-panel input.task-panel-subtitle,
+.reference-task-panel input.task-panel-subtitle:hover:not(:disabled),
+.reference-task-panel input.task-panel-subtitle:focus {
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 13px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane input.task-panel-subtitle::placeholder,
+.reference-task-panel input.task-panel-subtitle::placeholder {
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options,
+.reference-task-panel.right-pane .task-date-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options .date-picker,
+.reference-task-panel.right-pane .task-date-options .date-picker {
+  border-radius: var(--radius-ctl, 8px);
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options button,
+.reference-task-panel.right-pane .task-date-options button {
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), border-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options button:hover:not(:disabled),
+.reference-task-panel.right-pane .task-date-options button:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options button[aria-pressed="true"],
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options button.selected,
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options .selected button,
+.reference-task-panel.right-pane .task-date-options button[aria-pressed="true"],
+.reference-task-panel.right-pane .task-date-options .selected button {
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary-text));
+  color: var(--accent, var(--primary-text));
+  font-weight: 600;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field,
+.reference-task-panel.right-pane .task-panel-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 0;
+  border-bottom: 1px solid var(--rule, var(--line));
+  min-height: 0;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field.task-reminder,
+.reference-task-panel.right-pane .task-panel-field.task-reminder {
+  align-items: center;
+  padding-block: 10px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field > .task-panel-icon,
+.reference-task-panel.right-pane .task-panel-field > .task-panel-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field.task-reminder > .task-panel-icon {
+  margin-top: 0;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-reminder .date-picker,
+.reference-task-panel.right-pane .task-reminder .date-picker {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-reminder .date-picker-trigger,
+.reference-task-panel.right-pane .task-reminder .date-picker-trigger {
+  flex: 1;
+  justify-content: flex-start;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13px;
+  color: var(--ink-2, var(--text-secondary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-reminder .date-picker-trigger > svg:first-child,
+.reference-task-panel.right-pane .task-reminder .date-picker-trigger > svg:first-child {
+  display: none;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-reminder .date-picker-clear,
+.reference-task-panel.right-pane .task-reminder .date-picker-clear {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-reminder .date-picker-clear:hover:not(:disabled),
+.reference-task-panel.right-pane .task-reminder .date-picker-clear:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field-label,
+.reference-task-panel.right-pane .task-panel-field-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2, var(--text-secondary));
+}
+.workspace.modern-workspace .reference-task-panel .task-description-field,
+.reference-task-panel .task-description-field {
+  position: relative;
+  margin: 0;
+  padding: 14px 20px 20px;
+  min-height: 120px;
+}
+.workspace.modern-workspace .reference-task-panel .task-description,
+.reference-task-panel .task-description {
+  position: relative;
+  min-height: 96px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px 36px 4px 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink, var(--text-primary));
+  white-space: pre-wrap;
+  outline: none;
+  word-break: break-word;
+}
+.workspace.modern-workspace .reference-task-panel .task-description p,
+.reference-task-panel .task-description p {
+  margin: 0;
+}
+.workspace.modern-workspace .reference-task-panel .task-description img,
+.reference-task-panel .task-description img {
+  display: block;
+  max-width: 100%;
+  margin: 8px 0;
+  border-radius: var(--radius-ctl, 8px);
+}
+.workspace.modern-workspace .reference-task-panel .task-description[data-empty="true"]::before,
+.reference-task-panel .task-description[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 4px;
+  left: 0;
+  color: var(--ink-3, var(--text-tertiary));
+  pointer-events: none;
+}
+.workspace.modern-workspace .reference-task-panel button.task-description-image,
+.workspace.modern-workspace .reference-task-panel button.task-description-image:hover:not(:disabled),
+.reference-task-panel button.task-description-image {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel button.task-description-image:hover:not(:disabled),
+.reference-task-panel button.task-description-image:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel button.task-description-image svg,
+.reference-task-panel button.task-description-image svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.workspace.modern-workspace .reference-task-panel .task-description-error,
+.reference-task-panel .task-description-error {
+  margin: 6px 0 0;
+  color: var(--danger-text, var(--danger));
+  font-size: 12px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-feedback,
+.reference-task-panel.right-pane .task-panel-feedback {
+  margin: 10px 20px;
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
+}
+
+/* ---------- Subtasks List & Inline Explicit Add Row ---------- */
+.workspace.modern-workspace .reference-task-panel .task-subtasks .task-panel-field-body,
+.reference-task-panel .task-subtasks .task-panel-field-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-list,
+.reference-task-panel .task-subtask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-list li,
+.reference-task-panel .task-subtask-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper, var(--surface-canvas));
+  font-size: 13px;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-check,
+.workspace.modern-workspace .reference-task-panel .task-subtask-check:hover:not(:disabled),
+.reference-task-panel .task-subtask-check {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  min-height: 17px;
+  padding: 0;
+  border: 1.5px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-pill, 999px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--accent-ink, var(--on-primary));
+  flex-shrink: 0;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-check:hover:not(:disabled),
+.reference-task-panel .task-subtask-check:hover:not(:disabled) {
+  border-color: var(--accent, var(--primary));
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-check[aria-pressed="true"],
+.workspace.modern-workspace .reference-task-panel .task-subtask-check[aria-pressed="true"]:hover:not(:disabled),
+.reference-task-panel .task-subtask-check[aria-pressed="true"] {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--accent-ink, #fdfcff);
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-check svg,
+.reference-task-panel .task-subtask-check svg {
+  width: 11px;
+  height: 11px;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-title,
+.reference-task-panel .task-subtask-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink, var(--text-primary));
+  overflow-wrap: anywhere;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-title.completed,
+.reference-task-panel .task-subtask-title.completed {
+  color: var(--ink-3, var(--text-tertiary));
+  text-decoration: line-through;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-delete,
+.workspace.modern-workspace .reference-task-panel .task-subtask-delete:hover:not(:disabled),
+.reference-task-panel .task-subtask-delete {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3, var(--text-tertiary));
+  opacity: 0;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition: opacity var(--dur-micro, 120ms) var(--ease-out), background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-list li:hover .task-subtask-delete,
+.workspace.modern-workspace .reference-task-panel .task-subtask-list li:focus-within .task-subtask-delete,
+.reference-task-panel .task-subtask-list li:hover .task-subtask-delete,
+.reference-task-panel .task-subtask-list li:focus-within .task-subtask-delete {
+  opacity: 1;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-delete:hover:not(:disabled),
+.reference-task-panel .task-subtask-delete:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--danger-text, var(--danger));
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-delete svg,
+.reference-task-panel .task-subtask-delete svg {
+  width: 13px;
+  height: 13px;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-add-row,
+.reference-task-panel .task-subtask-add-row,
+.subtask-composer-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-input,
+.workspace.modern-workspace .reference-task-panel .task-subtask-input:hover:not(:disabled),
+.workspace.modern-workspace .reference-task-panel .task-subtask-input:focus,
+.reference-task-panel .task-subtask-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  font-size: 13px;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-input:focus,
+.reference-task-panel .task-subtask-input:focus {
+  outline: none;
+  border-color: var(--accent, var(--primary));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
+}
+.workspace.modern-workspace .reference-task-panel .task-subtask-input::placeholder,
+.reference-task-panel .task-subtask-input::placeholder {
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .reference-task-panel button.task-subtask-add-btn,
+.workspace.modern-workspace .reference-task-panel button.task-subtask-add-btn:hover:not(:disabled),
+button.task-subtask-add-btn {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent, var(--primary));
+  color: var(--accent-ink, var(--on-primary));
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.workspace.modern-workspace .reference-task-panel button.task-subtask-add-btn:hover:not(:disabled),
+button.task-subtask-add-btn:hover:not(:disabled) {
+  background: var(--accent-hover, var(--primary-hover));
+}
+
+/* ---------- Inspector Footer & Action Bar ---------- */
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-footer,
+.reference-task-panel.right-pane .task-panel-footer {
+  min-height: 34px;
+  padding: 6px 20px;
+  border-top: 1px solid var(--rule, var(--line));
+  background: var(--paper, var(--surface-canvas));
+  color: var(--ink-3, var(--text-tertiary));
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar,
+.reference-task-panel.right-pane .task-panel-bottom-bar {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--rule, var(--line));
+  background: var(--paper-raised, var(--surface));
+  flex-shrink: 0;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-focus-btn,
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-focus-btn:hover:not(:disabled),
+.reference-task-panel.right-pane button.task-panel-focus-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent, var(--primary));
+  color: var(--accent-ink, var(--on-primary));
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-focus-btn:hover:not(:disabled),
+.reference-task-panel.right-pane button.task-panel-focus-btn:hover:not(:disabled) {
+  background: var(--accent-hover, var(--primary-hover));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-focus-btn svg,
+.reference-task-panel.right-pane button.task-panel-focus-btn svg {
+  width: 11px;
+  height: 11px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-complete-btn,
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-complete-btn:hover:not(:disabled),
+.reference-task-panel.right-pane button.task-panel-complete-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-complete-btn:hover:not(:disabled),
+.reference-task-panel.right-pane button.task-panel-complete-btn:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions,
+.reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions button,
+.reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions button {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-ai {
+  color: var(--accent, var(--primary-text));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-ai:hover:not(:disabled) {
+  background: var(--accent-tint, var(--selected));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-delete {
+  color: var(--ink-3, var(--text-tertiary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-delete:hover:not(:disabled) {
+  background: var(--danger-tint, var(--danger-surface));
+  color: var(--danger-text, var(--danger));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions svg,
+.reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+}
+
+/* ---------- Legacy / Work Dialog & WorkTaskProperties ---------- */
 .work-dialog :is(input, select, textarea, button),
 .work-task-properties :is(input, select, button) {
   font: inherit;
@@ -31,8 +667,8 @@
   box-sizing: border-box;
 }
 .work-dialog {
-  border-radius: var(--radius-dialog);
-  box-shadow: var(--shadow-card);
+  border-radius: var(--radius-dialog, 16px);
+  box-shadow: var(--shadow-pop, var(--shadow-card));
 }
 .work-dialog fieldset,
 .work-task-properties fieldset {
@@ -47,18 +683,18 @@
   gap: 8px;
   margin: 0 0 16px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
 }
 .work-dialog
   :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea),
 .work-task-properties select {
   width: 100%;
   min-height: 40px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
   padding: 10px 12px;
-  background: var(--surface);
-  color: var(--text-primary);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
 }
 .work-dialog textarea {
   resize: vertical;
@@ -66,21 +702,21 @@
 }
 .work-dialog :is(input, select, textarea, button):focus-visible,
 .work-task-properties :is(input, select, button):focus-visible {
-  outline: 2px solid var(--primary-text);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent, var(--primary-text));
+  outline-offset: 2px;
 }
 .work-dialog button,
 .work-task-properties button {
   min-height: 36px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
   padding: 8px 12px;
-  background: var(--surface);
+  background: var(--paper-raised, var(--surface));
   cursor: pointer;
 }
 .work-dialog button:hover:not(:disabled),
 .work-task-properties button:hover:not(:disabled) {
-  background: var(--surface-hover);
+  background: var(--paper-well, var(--surface-hover));
 }
 .work-dialog button:disabled,
 .work-task-properties button:disabled {
@@ -89,13 +725,13 @@
 }
 .work-dialog legend {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   margin-bottom: 8px;
 }
 .work-dialog fieldset fieldset {
   padding: 16px;
-  border-radius: var(--radius-control);
-  background: var(--surface-secondary);
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-well, var(--surface-secondary));
   margin-bottom: 16px;
 }
 .work-dialog fieldset fieldset > label:has(input[type="checkbox"]) {
@@ -105,13 +741,13 @@
 }
 .work-dialog :is(input[type="checkbox"], input[type="radio"]),
 .work-task-properties input[type="checkbox"] {
-  accent-color: var(--primary-text);
+  accent-color: var(--accent, var(--primary-text));
   width: 16px;
   height: 16px;
   margin: 0;
 }
 .work-dialog details {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule, var(--line));
   margin-top: 20px;
   padding-top: 16px;
 }
@@ -138,7 +774,7 @@
 .task-properties-overlay .work-dialog {
   height: 100%;
   max-height: 100%;
-  border-radius: var(--radius-card) 0 0 var(--radius-card);
+  border-radius: var(--radius-card, 12px) 0 0 var(--radius-card, 12px);
   width: 100%;
   padding: 24px;
 }
@@ -167,7 +803,7 @@
   font-size: 20px;
   font-weight: 500;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule, var(--line));
   border-radius: 0;
   padding: 12px 0;
 }
@@ -195,42 +831,42 @@
 }
 .task-editor-fields fieldset small {
   width: 100%;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
 }
 .task-editor-actions {
   display: flex;
   gap: 8px;
   align-items: center;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule, var(--line));
   padding-top: 16px;
   margin-top: 24px;
 }
 .task-editor-actions > span {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   margin-right: auto;
 }
 .task-editor-actions .primary {
   min-height: 40px;
   padding: 0 18px;
-  border-radius: var(--radius-control);
-  background: var(--primary);
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent, var(--primary));
   border-color: transparent;
-  color: var(--on-primary);
+  color: var(--accent-ink, var(--on-primary));
   font-size: 14px;
   font-weight: 600;
 }
 .task-editor-actions > button:not(.primary) {
   min-height: 40px;
   padding: 0 14px;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-ctl, 8px);
 }
 .task-editor-actions .primary:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--accent-hover, var(--primary-hover));
 }
 .task-editor .quick-task-more {
   border: 0;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   padding-left: 0;
   margin-top: 12px;
 }
@@ -241,13 +877,13 @@
   margin: 20px 0 8px;
 }
 .quick-task-dates button[aria-pressed="true"] {
-  background: var(--selected);
-  border-color: var(--primary-text);
-  color: var(--primary-text);
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary-text));
+  color: var(--accent, var(--primary-text));
 }
 .work-task-properties {
   padding: 20px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule, var(--line));
   margin-top: 12px;
 }
 .work-task-properties > fieldset {
@@ -263,7 +899,7 @@
   gap: 8px;
   align-content: start;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
 }
 .property-labels {
   grid-column: 1/-1;
@@ -275,21 +911,21 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--surface-secondary);
-  border: 1px solid var(--line);
-  border-radius: 999px;
+  background: var(--paper-well, var(--surface-secondary));
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-pill, 999px);
   padding: 6px 10px;
   font-size: 13px;
 }
 .property-labels label:has(:checked) {
-  background: var(--selected);
-  border-color: var(--primary-text);
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary-text));
 }
 .work-task-properties .property-more {
   grid-column: 1/-1;
   justify-self: start;
   border: 0;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
   padding-left: 0;
 }
 .weekday-options {
@@ -303,34 +939,43 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
   padding: 8px 10px;
 }
 .weekday-options label:has(:checked) {
-  background: var(--selected);
-  border-color: var(--primary-text);
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary-text));
 }
 .work-view :is(input, select, textarea, button) {
   font: inherit;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-ctl, 8px);
 }
 .work-view :is(input, select) {
   min-height: 40px;
 }
 .work-view input[type="checkbox"] {
   min-height: 0;
-  accent-color: var(--primary-text);
+  accent-color: var(--accent, var(--primary-text));
 }
 .project-context-summary {
   cursor: pointer;
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary));
 }
 .project-context.project-context-collapsed {
   padding: 12px 16px;
   margin-block: 12px;
+}
+@media (max-width: 720px) {
+  .workspace.modern-workspace .reference-task-panel.right-pane,
+  .reference-task-panel.right-pane {
+    inset: 0;
+    width: 100%;
+    border-left: 0;
+    z-index: 60;
+  }
 }
 @media (max-width: 600px) {
   .task-editor-fields {

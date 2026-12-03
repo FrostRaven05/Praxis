@@ -40,7 +40,7 @@ export function SyncButton({
   }
   const label = ["同步并刷新", busy ? "正在同步" : status]
     .filter(Boolean)
-    .join(" · ");
+    .join(" ");
   return (
     <>
       <button

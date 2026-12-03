@@ -107,9 +107,10 @@ export function BackupPanel() {
             const confirming = selected?.name === b.name;
             return (
               <li key={b.name} title={b.path}>
-                <span className="backup-when">{info.when}</span>
+                <span className="backup-when num">{info.when}</span>
                 <span className="backup-meta">
-                  {[info.kind, size(b.bytes)].filter(Boolean).join(" · ")}
+                  {info.kind && <span>{info.kind}</span>}
+                  <span className="num">{size(b.bytes)}</span>
                 </span>
                 {confirming ? (
                   <span

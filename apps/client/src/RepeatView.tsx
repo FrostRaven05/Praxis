@@ -190,7 +190,7 @@ export function RepeatView() {
         <article key={t.id}>
           <h3>{t.title}</h3>
           <p>
-            {t.enabled ? "启用" : "已停止"} · {t.timeZone} · 从 {t.startDate}{" "}
+            {t.enabled ? "启用" : "已停止"} {t.timeZone} 从 {t.startDate}{" "}
             开始
           </p>
           <p>
@@ -425,7 +425,7 @@ function RuleEditor({
               <ul>
                 {effects.map((x) => (
                   <li key={x.id}>
-                    {x.occurrenceKey} · {x.title} →{" "}
+                    {x.occurrenceKey} {x.title} →{" "}
                     {x.effect === "preserveHistory"
                       ? "保留完成历史"
                       : x.effect === "preserveOverride"

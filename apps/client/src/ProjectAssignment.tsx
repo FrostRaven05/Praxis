@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Project } from "@praxis/application";
 import { projectStorage } from "./storage";
 import { projects } from "./ProjectsView";
+
 export function ProjectAssignment({
   task,
   onAssigned,
@@ -10,11 +11,12 @@ export function ProjectAssignment({
   task: { taskId: string; version?: number; projectId?: string | null };
   onAssigned: () => Promise<void>;
 }) {
-  const [items, setItems] = useState<Project[]>([]),
-    [id, setId] = useState(""),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [reload, setReload] = useState(0);
+  const [items, setItems] = useState<Project[]>([]);
+  const [id, setId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+
   useEffect(() => {
     let active = true;
     void projectStorage
@@ -32,13 +34,15 @@ export function ProjectAssignment({
       active = false;
     };
   }, [reload]);
-  if (task.projectId)
+
+  if (task.projectId) {
     return (
       <p className="task-meta">
-        所属项目：
-        {items.find((p) => p.id === task.projectId)?.name ?? "项目任务"}
+        所属项目：{items.find((p) => p.id === task.projectId)?.name ?? "项目任务"}
       </p>
     );
+  }
+
   return (
     <div className="project-assignment">
       <select
@@ -55,6 +59,8 @@ export function ProjectAssignment({
         ))}
       </select>
       <button
+        type="button"
+        className="chip-btn"
         disabled={busy || !id}
         onClick={() => {
           if (busy) return;
@@ -72,7 +78,9 @@ export function ProjectAssignment({
       {error && (
         <p role="alert" className="error">
           {feedbackMessage(error)}
-          <button onClick={() => setReload((n) => n + 1)}>重读项目列表</button>
+          <button type="button" onClick={() => setReload((n) => n + 1)}>
+            重读项目列表
+          </button>
         </p>
       )}
       {!items.length && !error && <small>先在左侧新建一个项目。</small>}

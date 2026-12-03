@@ -1,14 +1,14 @@
 .mobile-extras {
-  padding: 18px 18px 100px;
-  color: var(--text-primary);
+  padding: 16px 14px 100px;
+  color: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
 }
 .mobile-extras h2 {
-  font-size: 23px;
-  margin: 0 0 20px;
+  font-size: 20px;
+  margin: 0 0 16px;
 }
 .mobile-extras h3 {
-  font-size: 17px;
-  margin: 8px 0;
+  font-size: 15.5px;
+  margin: 10px 0 6px;
 }
 .mobile-extras fieldset {
   border: 0;
@@ -16,8 +16,8 @@
   min-width: 0;
 }
 .mobile-extras article {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
 }
 .mobile-extras input:not([type="checkbox"]),
 .mobile-extras textarea,
@@ -25,39 +25,42 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  min-height: 44px;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
+  border-radius: 8px;
+  background: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
   color: inherit;
   font: inherit;
   margin-top: 6px;
 }
 .mobile-extras label {
   display: block;
-  font-size: 14px;
+  font-size: 13.5px;
   margin: 10px 0;
 }
 .mobile-extras button {
-  min-height: 44px;
-  padding: 10px 15px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--selected);
-  color: var(--primary-text);
+  min-height: 38px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-line, oklch(51% 0.175 276 / 0.24));
+  background: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  color: var(--accent, var(--primary-text, #5e4ae3));
   font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
 .mobile-extras button:disabled {
   opacity: 0.5;
 }
 .mx-form {
-  background: var(--surface-card);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  padding: 16px;
-  margin-bottom: 20px;
+  background: var(--paper-raised, var(--surface, oklch(99.7% 0.001 276)));
+  border: 0;
+  box-shadow: var(--shadow-sm, 0 1px 2px oklch(21% 0.012 275 / 0.05));
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
 }
 .mx-actions {
   display: flex;
@@ -71,6 +74,12 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.mx-inline-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .mx-body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -78,14 +87,14 @@
 }
 .mx-muted {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
   line-height: 1.5;
 }
 .mx-error {
   padding: 12px;
   border-radius: 12px;
-  background: var(--danger-surface);
-  color: var(--danger-text);
+  background: var(--danger-tint, var(--danger-surface, oklch(95.2% 0.028 25)));
+  color: var(--danger-text, #b42318);
   margin-bottom: 12px;
 }
 .mx-metrics {
@@ -95,15 +104,15 @@
   font-size: 12px;
 }
 .mx-metrics > div {
-  background: var(--selected);
-  border-radius: 16px;
-  padding: 18px 10px;
+  background: var(--accent-tint, var(--selected, oklch(95.2% 0.022 276)));
+  border-radius: 12px;
+  padding: 16px 10px;
 }
 .mx-metrics strong {
   display: block;
-  font-size: 28px;
-  color: var(--primary-text);
-  margin-bottom: 7px;
+  font-size: 26px;
+  color: var(--accent, var(--primary-text, #5e4ae3));
+  margin-bottom: 6px;
 }
 .mx-bar {
   display: flex;
@@ -113,26 +122,26 @@
 }
 .mx-bar meter {
   flex: 1;
-  height: 20px;
+  height: 18px;
 }
 .mx-clock {
-  font-size: 64px;
+  font-size: 56px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  padding: 30px 0;
+  padding: 24px 0;
 }
 .mobile-extras summary {
   cursor: pointer;
-  min-height: 44px;
+  min-height: 40px;
   line-height: 1.5;
 }
 .mobile-extras small {
-  color: var(--text-secondary);
+  color: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
 }
 .mobile-extras input[type="checkbox"] {
-  accent-color: var(--primary-text);
-  width: 20px;
-  height: 20px;
+  accent-color: var(--accent, var(--primary-text, #5e4ae3));
+  width: 18px;
+  height: 18px;
   vertical-align: middle;
   margin-right: 7px;
 }

@@ -1,7 +1,7 @@
 use praxis_desktop_lib::store::{
     entities::{Batch, Command, Entity, Feed},
     lan::LanCapture,
-    CaptureCommand, ContentAction, ContentCommand, HabitCommand, Output, PlanChange, PlanCommand,
+    CaptureCommand, ContentAction, ContentCommand, Output, PlanChange, PlanCommand,
     ProductivityCommand, ScheduleCommand, Store, TaskDetailsCommand,
 };
 use serde_json::{json, Value};
@@ -694,7 +694,6 @@ async fn native_daily_plan_collision_preserves_existing_arrangement_and_accepts_
     .await
     .unwrap();
     s.update_plan(&PlanCommand {
-        habit_changes: vec![],
         operation_id: id(),
         date: "2026-10-11".into(),
         occurred_at: AT.into(),
@@ -834,17 +833,17 @@ async fn acknowledged_entity_created_at_remains_immutable_during_local_editor_ch
 }
 #[tokio::test]
 async fn same_habit_day_remote_identity_does_not_export_duplicate_live_checks() {
-    let (_d, s) = setup().await;
+    // Seed an existing workspace from before habit tracking was retired.
+    use sqlx::{Connection, SqliteConnection};
+    let (dir, s) = setup().await;
+    let mut db = SqliteConnection::connect(&format!("sqlite:{}", dir.path().join("identity.db").display())).await.unwrap();
     let habit = id();
-    save(
-        &s,
-        json!({"type":"zone","timeZone":"Asia/Hong_Kong","expectedVersion":null}),
-    )
-    .await;
-    let c:HabitCommand=serde_json::from_value(json!({"operationId":id(),"occurredAt":AT,"action":{"type":"create","id":habit,"name":"reading","startDate":"2026-10-01","frequency":"daily","weekdays":[],"weeklyTarget":1,"triggerContext":"","normalVersion":"","minimumVersion":"","notes":"","projectId":null}})).unwrap();
-    s.habit_command(&c).await.unwrap();
-    let c:HabitCommand=serde_json::from_value(json!({"operationId":id(),"occurredAt":AT,"action":{"type":"entry","id":habit,"date":"2026-10-11","status":"done","note":"original","timeZone":"Asia/Hong_Kong","expectedVersion":null}})).unwrap();
-    s.habit_command(&c).await.unwrap();
+    sqlx::query("INSERT INTO habits(id,owner_id,name,start_date,created_at) SELECT ?,owner_id,'reading','2026-10-01',? FROM local_profile")
+        .bind(&habit).bind(AT).execute(&mut db).await.unwrap();
+    sqlx::query("INSERT INTO habit_schedules(habit_id,version,effective_from,frequency,weekdays,weekly_target) VALUES(?,1,'2026-10-01','daily','[]',1)")
+        .bind(&habit).execute(&mut db).await.unwrap();
+    sqlx::query("INSERT INTO habit_entries(habit_id,local_date,status,note,timezone,occurred_at,schedule_version) VALUES(?,'2026-10-11','done','original','Asia/Hong_Kong',?,1)")
+        .bind(&habit).bind(AT).execute(&mut db).await.unwrap();
     acknowledge_all(&s).await;
     let mut remote = snapshot(&s)
         .await

@@ -51,7 +51,7 @@ export function PlanningPanel({
     >
       <div>
         <strong>已安排预计 {load.estimatedMinutes} 分钟</strong>
-        <span> · {load.unknownCount} 项待估时</span>
+        <span> {load.unknownCount} 项待估时</span>
         {over && (
           <p role="status">
             已超出可用时长 {load.estimatedMinutes - (load.capacityMinutes ?? 0)}{" "}
@@ -59,14 +59,14 @@ export function PlanningPanel({
           </p>
         )}
         {load.unknownCount > 0 && (
-          <span title="当前估时未包含待估时任务"> · 估时未完整</span>
+          <span title="当前估时未包含待估时任务">（估时未完整）</span>
         )}
       </div>
       <details className="capacity-settings">
         <summary>
           可用时长
           {load.capacityMinutes !== null
-            ? " · " + load.capacityMinutes + " 分钟"
+            ? " " + load.capacityMinutes + " 分钟"
             : ""}
         </summary>
         <CapacityForm

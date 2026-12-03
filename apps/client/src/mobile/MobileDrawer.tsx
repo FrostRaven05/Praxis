@@ -1,7 +1,5 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
-import { TaskPanelIcon } from "../TaskPanelIcon";
-import { ProjectIcon } from "../ProjectIcon";
 import { MobileNavIcon } from "./MobileNavIcon";
 import "./mobile-drawer.css";
 
@@ -58,7 +56,7 @@ export function MobileDrawer(props: Props) {
       >
         {icon}
         <span>{label}</span>
-        {count !== undefined && count > 0 && <small>{count}</small>}
+        {count !== undefined && count > 0 && <small className="num">{count}</small>}
       </button>
     );
   }
@@ -95,22 +93,15 @@ export function MobileDrawer(props: Props) {
             aria-label="关闭菜单"
             onClick={onClose}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              aria-hidden="true"
-            >
-              <path d="m6 6 12 12M18 6 6 18" />
-            </svg>
+            <MobileNavIcon name="close" size={18} />
           </button>
         </header>
         <div className="pm-drawer-scroll">
           <div className="pm-drawer-primary">
-            {link("tasks", "今日", <TaskPanelIcon name="sun" />)}
-            {link("todos", "杂事", <TaskPanelIcon name="check" />)}
-            {link("stats", "数据复盘", <MobileNavIcon name="stats" />)}
+            {link("tasks", "今日", <MobileNavIcon name="sun" size={18} />)}
+            {link("todos", "杂事", <MobileNavIcon name="todos" size={18} />)}
+            {link("calendar", "日历", <MobileNavIcon name="calendar" size={18} />)}
+            {link("stats", "复盘", <MobileNavIcon name="stats" size={18} />)}
           </div>
           <section
             className="pm-drawer-group"
@@ -118,17 +109,17 @@ export function MobileDrawer(props: Props) {
           >
             <div className="pm-drawer-group-heading">
               <h2 id="drawer-projects">
-                项目 <small>{projects.length}</small>
+                项目 <small className="num">{projects.length}</small>
               </h2>
               <button
                 type="button"
                 aria-label="新建项目"
                 onClick={props.onCreateProject}
               >
-                <ProjectIcon name="plus" />
+                <MobileNavIcon name="plus" size={16} />
               </button>
             </div>
-            {link("projects", "全部项目", <ProjectIcon name="folder" />)}
+            {link("projects", "全部项目", <MobileNavIcon name="projects" size={18} />)}
             {projects.map((project) => {
               const name = String(project.data.title ?? "未命名项目");
               const projectTasks = live.filter(
@@ -164,24 +155,29 @@ export function MobileDrawer(props: Props) {
                       </span>
                     )}
                   </div>
-                  <small className="pm-drawer-project-count">
+                  <small className="pm-drawer-project-count num">
                     {projectTasks.length > 0
                       ? openCount > 0
                         ? `${openCount}`
-                        : "✓"
+                        : "完成"
                       : "0"}
                   </small>
                 </button>
               );
             })}
             {!projects.length && (
-              <p className="pm-drawer-empty">还没有项目，点击 ＋ 创建</p>
+              <p className="pm-drawer-empty">还没有项目，点击右上角添加</p>
             )}
+          </section>
+          <section className="pm-drawer-group" aria-label="更多功能">
+            {link("repeat", "重复任务", <MobileNavIcon name="history" size={18} />)}
+            {link("records", "记录", <MobileNavIcon name="todos" size={18} />)}
+            {link("review", "每周回顾", <MobileNavIcon name="sparkle" size={18} />)}
           </section>
         </div>
         <footer className="pm-drawer-footer">
-          {link("trash", "回收站", <MobileNavIcon name="trash" />)}
-          {link("settings", "我的", <ProjectIcon name="settings" />)}
+          {link("trash", "回收站", <MobileNavIcon name="trash" size={18} />)}
+          {link("settings", "我的", <MobileNavIcon name="settings" size={18} />)}
         </footer>
       </nav>
     </dialog>

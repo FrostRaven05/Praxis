@@ -16,13 +16,6 @@ export interface PlanCommand {
   date: string;
   occurredAt: string;
   changes: PlanChange[];
-  habitChanges?: HabitPlanChange[];
-}
-export interface HabitPlanChange {
-  habitId: string;
-  expectedVersion: number | null;
-  dayPeriod: import("./day-schedule").DayPeriod;
-  dayRank: number;
 }
 export interface DayLoad {
   capacityMinutes: number | null;
@@ -109,13 +102,10 @@ export class Planning {
   async update(
     date: string,
     changes: PlanChange[],
-    habitChanges: HabitPlanChange[] = [],
   ) {
     if (
       !validCalendarDate(date) ||
-      (!changes.length && !habitChanges.length) ||
-      new Set(habitChanges.map((c) => c.habitId)).size !==
-        habitChanges.length ||
+      !changes.length ||
       new Set(changes.map((c) => c.planId)).size !== changes.length
     )
       throw new Error("安排数据无效");
@@ -134,25 +124,15 @@ export class Planning {
         throw new Error("时段无效");
       if (c.estimatedMinutes !== null) parseMinutes(String(c.estimatedMinutes));
     }
-    for (const c of habitChanges) {
-      if (
-        !Number.isSafeInteger(c.dayRank) ||
-        c.dayRank < 1 ||
-        !["morning", "afternoon", "evening"].includes(c.dayPeriod)
-      )
-        throw new Error("习惯安排无效");
-    }
     await this.plans.execute(
       date,
       (c) =>
-        JSON.stringify(c.changes) === JSON.stringify(changes) &&
-        JSON.stringify(c.habitChanges ?? []) === JSON.stringify(habitChanges),
+        JSON.stringify(c.changes) === JSON.stringify(changes),
       () => ({
         operationId: crypto.randomUUID(),
         date,
         occurredAt: new Date().toISOString(),
         changes,
-        ...(habitChanges.length ? { habitChanges } : {}),
       }),
       (c) => this.storage.updatePlan(c),
       isPlanConflict,

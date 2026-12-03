@@ -86,7 +86,7 @@ export function DatePicker({
         disabled={disabled}
         onClick={() => popover.setOpen(!popover.open)}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="5" width="18" height="16" rx="2" />
           <path d="M7 3v4m10-4v4M3 11h18" />
         </svg>
@@ -97,6 +97,11 @@ export function DatePicker({
         <svg
           className="date-picker-chevron"
           viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
           aria-hidden="true"
         >
           <path d="m8 10 4 4 4-4" />
@@ -113,7 +118,7 @@ export function DatePicker({
             popover.close(true);
           }}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="m7 7 10 10M7 17 17 7" />
           </svg>
         </button>
@@ -271,7 +276,7 @@ function Calendar({
           >
             {Number(month.slice(0, 4))}年
             {!showMonths && `${Number(month.slice(5, 7))}月`}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={showMonths ? "m8 14 4-4 4 4" : "m8 10 4 4 4-4"} />
             </svg>
           </button>

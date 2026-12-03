@@ -48,20 +48,19 @@ async fn fixture() -> (tempfile::TempDir, Store, SqliteConnection, String, Strin
     (d, s, db, p, t)
 }
 #[tokio::test]
-async fn search_four_types_body_project_scope_and_literal_input() {
+async fn search_three_types_body_project_scope_and_literal_input() {
     let (_d, s, _db, p, _t) = fixture().await;
     let record = id();
     s.content_command(&serde_json::from_value(json!({"operationId":id(),"occurredAt":"2026-10-09T12:00:00Z","action":{"type":"record","id":record,"expectedVersion":null,"title":"记录","body":"共同词 记录正文","recordType":"note","links":[{"targetType":"project","targetId":p}]}})).unwrap()).await.unwrap();
-    s.habit_command(&serde_json::from_value(json!({"operationId":id(),"occurredAt":"2026-10-09T12:00:00Z","action":{"type":"create","id":id(),"name":"习惯","startDate":"2026-10-05","frequency":"daily","weekdays":[],"weeklyTarget":1,"triggerContext":"共同词","normalVersion":"完整","minimumVersion":"最小","notes":"","projectId":p}})).unwrap()).await.unwrap();
     let mut q = query();
     q["entityType"] = json!("all");
     q["text"] = json!("共同词");
     let r = run(&s, q.clone()).await;
-    assert_eq!(r["rows"].as_array().unwrap().len(), 4);
+    assert_eq!(r["rows"].as_array().unwrap().len(), 3);
     q["projectId"] = json!(p);
     assert_eq!(
         run(&s, q.clone()).await["rows"].as_array().unwrap().len(),
-        4
+        3
     );
     q["text"] = json!("%' OR 1=1 --");
     assert_eq!(run(&s, q).await["rows"].as_array().unwrap().len(), 0);

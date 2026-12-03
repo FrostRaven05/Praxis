@@ -1,5 +1,6 @@
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
 import { calendarTasks, monthDays, shiftMonth } from "./mobile-dashboard-model";
+import { MobileNavIcon } from "./MobileNavIcon";
 import "./mobile-dashboard.css";
 
 export function MonthCalendar({
@@ -21,7 +22,7 @@ export function MonthCalendar({
           aria-label="上个月"
           onClick={() => onChoose(shiftMonth(date, -1))}
         >
-          ‹
+          <MobileNavIcon name="chevronLeft" size={16} />
         </button>
         <label>
           <span>
@@ -43,7 +44,7 @@ export function MonthCalendar({
           aria-label="下个月"
           onClick={() => onChoose(shiftMonth(date, 1))}
         >
-          ›
+          <MobileNavIcon name="chevronRight" size={16} />
         </button>
       </div>
       <div className="pm-month-weekdays" aria-hidden="true">

@@ -129,7 +129,7 @@ export function WorkTaskProperties({
             {[1, 2, 3, 4].map((n) => (
               <option key={n} value={n}>
                 P{n}
-                {n === 4 ? " · 普通" : ""}
+                {n === 4 ? "（普通）" : ""}
               </option>
             ))}
           </select>
@@ -147,7 +147,7 @@ export function WorkTaskProperties({
             }
             display={
               displayed?.followUp?.kind === "instant"
-                ? "已设置时刻 · 更多属性中修改"
+                ? "已设置时刻（请在更多属性中修改）"
                 : undefined
             }
             onChange={(date) =>

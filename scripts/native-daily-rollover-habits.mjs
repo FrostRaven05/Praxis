@@ -158,35 +158,6 @@ try {
       }),
     });
   }
-  const daily = uuid(),
-    weekday = uuid(),
-    weekly = uuid();
-  const weekdayNumber =
-    ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
-  for (const [id, name, frequency, weekdays, target] of [
-    [daily, "Lorem daily habit", "daily", [], 7],
-    [weekday, "Lorem weekday habit", "weekdays", [weekdayNumber], 1],
-    [weekly, "Lorem weekly habit", "weekly", [], 1],
-  ]) {
-    await ipc("habit_command", {
-      command: command({
-        action: {
-          type: "create",
-          id,
-          name,
-          startDate: yesterday,
-          frequency,
-          weekdays,
-          weeklyTarget: target,
-          triggerContext: "",
-          normalVersion: "",
-          minimumVersion: "",
-          notes: "",
-          projectId: null,
-        },
-      }),
-    });
-  }
   await page.reload();
   await expect(
     page.locator('.day-period[data-period="evening"]'),
@@ -207,17 +178,6 @@ try {
   await expect(page.locator(".timeline-attention")).toContainText(
     "Lorem suggested task",
   );
-  await expect(
-    page.locator('.day-period[data-period="morning"] .habit-task'),
-  ).toHaveCount(3);
-  const habitToggle = await page
-    .locator(".habit-task .completion-toggle")
-    .first()
-    .boundingBox();
-  const taskToggle = await page
-    .locator(`[data-plan-id="${latePlan}"] .completion-toggle`)
-    .boundingBox();
-  expect(Math.abs(habitToggle.x - taskToggle.x)).toBeLessThan(1);
   const snapshot = await ipc("productivity_snapshot");
   const timed = snapshot.tasks.find((t) => t.id === independentTask);
   expect(timed.plan.atUtc).toBe(`${today}T07:30:00Z`);
@@ -231,9 +191,6 @@ try {
   ).toHaveLength(0);
   const version = todayRows.find((t) => t.taskId === lateTask).version;
   await page.reload();
-  await expect(
-    page.locator('.day-period[data-period="morning"] .habit-task'),
-  ).toHaveCount(3);
   expect(
     (await ipc("list_day", { date: today })).find((t) => t.taskId === lateTask)
       .version,
@@ -242,86 +199,6 @@ try {
     "Unfinished old plans move to today's original periods with stable identity, unchanged deadlines and no duplicate versions; suggestions replace Need Attention and support sections are absent.",
   );
 
-  await page
-    .getByRole("button", { name: "完成习惯：Lorem daily habit", exact: true })
-    .click();
-  await expect(
-    page.locator(`.day-period [data-habit-id="${daily}"]`),
-  ).toHaveCount(0);
-  await expect(page.locator(".completed-heading")).toContainText("已完成 · 1");
-  await page.locator(".completed-heading").click();
-  await expect(
-    page.locator(`.completed-section [data-habit-id="${daily}"]`),
-  ).toHaveCount(1);
-  await expect
-    .poll(
-      async () =>
-        (await ipc("habit_snapshot", { date: today })).habits.find(
-          (r) => r.habit.id === daily,
-        ).entry?.status,
-    )
-    .toBe("done");
-  const completedVersion = (
-    await ipc("habit_snapshot", { date: today })
-  ).habits.find((r) => r.habit.id === daily).entry.version;
-  await page.reload();
-  await expect(page.locator(".completed-heading")).toContainText("已完成 · 1");
-  await page.locator(".completed-heading").click();
-  await page
-    .getByRole("button", { name: "撤销完成：Lorem daily habit", exact: true })
-    .click();
-  await expect(
-    page.locator(`.day-period [data-habit-id="${daily}"]`),
-  ).toHaveCount(1);
-  expect(
-    (await ipc("habit_snapshot", { date: today })).habits.find(
-      (r) => r.habit.id === daily,
-    ).entry.version,
-  ).toBe(completedVersion + 1);
-  await page
-    .getByRole("button", { name: "完成习惯：Lorem weekly habit", exact: true })
-    .click();
-  await expect(
-    page.locator(`.day-period [data-habit-id="${weekly}"]`),
-  ).toHaveCount(0);
-  checks.push(
-    "Habit rows share the daily task list; completing and undoing persist native habit check-ins across reloads, including weekly targets.",
-  );
-
-  await page.getByRole("button", { name: "下一周", exact: true }).click();
-  await expect(
-    page.locator(`.day-period [data-habit-id="${daily}"]`),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole("button", {
-      name: "完成习惯：Lorem daily habit",
-      exact: true,
-    }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "回到今天", exact: true }).click();
-  await expect(
-    page.getByRole("button", {
-      name: "完成习惯：Lorem daily habit",
-      exact: true,
-    }),
-  ).toBeEnabled();
-  await chooseViewDate(page, yesterday);
-  await expect(
-    page.locator(`.day-period [data-habit-id="${daily}"]`),
-  ).toHaveCount(1);
-  await expect(
-    page.locator(`.day-period [data-habit-id="${weekday}"]`),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "回到今天", exact: true }).click();
-  await expect(
-    page.locator(`.day-period [data-habit-id="${weekday}"]`),
-  ).toHaveCount(1);
-  await expect(
-    page.locator(`.day-period [data-habit-id="${weekly}"]`),
-  ).toHaveCount(0);
-  checks.push(
-    "Calendar browsing follows daily and weekday schedules, suppresses fulfilled weekly targets and prevents future check-ins.",
-  );
   await page.screenshot({
     path: join(evidence, "daily-tasks.png"),
     fullPage: true,
@@ -343,14 +220,10 @@ try {
   await delay(500);
   await start();
   await expect(
-    page.locator(`.day-period [data-habit-id="${daily}"]`),
-  ).toHaveCount(1);
-  await expect(page.locator(".completed-heading")).toContainText("已完成 · 1");
-  await expect(
     page.locator('.day-period[data-period="evening"]'),
   ).toContainText("Lorem carried evening task");
   checks.push(
-    "Native restart preserves the postponed plans and independent daily habit completion history.",
+    "Native restart preserves the postponed plans.",
   );
   await writeFile(
     join(evidence, "verification.json"),

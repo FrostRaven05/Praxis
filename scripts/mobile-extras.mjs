@@ -11,17 +11,6 @@ async function route(name) {
     .click();
 }
 try {
-  await route("搜索与筛选");
-  await page.getByLabel(/^排序/).selectOption("priority");
-  await page.getByLabel(/^分组/).selectOption("project");
-  await expect(page.getByLabel(/^排序/)).toHaveValue("priority");
-  await expect(page.getByLabel(/^分组/)).toHaveValue("project");
-  await expect(page.getByLabel("视图名称", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "保存视图", exact: true }),
-  ).toHaveCount(0);
-  await page.getByLabel(/^排序/).selectOption("title");
-  await expect(page.getByLabel(/^排序/)).toHaveValue("title");
   await route("回顾");
   await page
     .getByRole("button", { name: "为此项目写回顾", exact: true })
@@ -56,7 +45,6 @@ try {
       {
         passed: true,
         checks: [
-          "temporary search sorting works without saved-view controls",
           "review replacement preserves draft on cancel",
           "review persisted and friendly history shown",
         ],

@@ -17,7 +17,6 @@ async fn focus_and_estimate_persist_without_duplicating_tasks() {
     };
     store.capture(&c).await.unwrap();
     let cmd = PlanCommand {
-        habit_changes: vec![],
         operation_id: Uuid::new_v4().to_string(),
         date: c.execution_date.clone(),
         occurred_at: c.occurred_at.clone(),
@@ -123,7 +122,6 @@ async fn load_keeps_unknown_estimates_and_capacity_zero_distinct() {
     assert_eq!(before.capacity_minutes, None);
     let rows = store.list_day("2026-09-17").await.unwrap();
     let cmd = PlanCommand {
-        habit_changes: vec![],
         operation_id: Uuid::new_v4().to_string(),
         date: "2026-09-17".into(),
         occurred_at: "2026-09-17T01:00:00Z".into(),
@@ -203,7 +201,6 @@ async fn batch_focus_reorder_rolls_back_all_changes_if_one_version_is_stale() {
         .collect();
     changes[1].expected_version = 99;
     let mut cmd = PlanCommand {
-        habit_changes: vec![],
         operation_id: Uuid::new_v4().to_string(),
         date: "2026-09-17".into(),
         occurred_at: "2026-09-17T01:00:00Z".into(),

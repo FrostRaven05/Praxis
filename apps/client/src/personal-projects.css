@@ -1,6 +1,6 @@
 .personal-project-list {
   width: 100%;
-  max-width: 880px;
+  max-width: 960px;
   margin: 0 auto;
   box-sizing: border-box;
 }
@@ -15,23 +15,27 @@
 .personal-project-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .personal-project-list h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink, var(--text-primary));
 }
 .personal-project-list small,
 .personal-project-progress small {
-  color: var(--text-secondary, #818692);
+  color: var(--ink-3, var(--text-tertiary));
 }
 .personal-project-list .personal-project-card {
-  padding: 20px 0;
-  border-bottom: 1px solid var(--border, #8884);
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule, var(--line));
 }
 .personal-project-list .personal-project-open {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
@@ -41,15 +45,27 @@
   color: inherit;
   padding: 0;
 }
+.personal-project-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .personal-project-open strong {
-  font-size: 18px;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink, var(--text-primary));
   overflow-wrap: anywhere;
 }
-.personal-project-open span {
+.personal-project-state-note {
   font-size: 12px;
+  color: var(--ink-3, var(--text-tertiary));
   flex-shrink: 0;
 }
 .personal-project-card p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-2, var(--text-secondary));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -57,31 +73,41 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 13px;
-  padding: 12px 0;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
+  padding: 10px 0 4px;
 }
-.personal-project-progress progress {
-  width: 100px;
+.personal-project-progress .progress-track {
+  flex: 1;
+  min-width: 96px;
+  max-width: 180px;
   height: 6px;
-  accent-color: #68845b;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-well, var(--surface-secondary));
+  overflow: hidden;
+}
+.personal-project-progress .progress-fill {
+  height: 100%;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--accent, var(--primary));
 }
 .personal-project-progress .personal-project-overdue {
-  color: #cb664f;
+  color: var(--danger-text, var(--danger));
 }
 .personal-project-list .personal-project-archive {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 8px;
   font-size: 13px;
+  color: var(--ink-2, var(--text-secondary));
 }
 .personal-project-card-actions {
   display: flex;
-  gap: 16px;
+  gap: 8px;
+  margin-top: 8px;
   flex-wrap: wrap;
-}
-.personal-project-card-actions button {
-  font-size: 12px;
 }
 .personal-project-form {
   display: grid;
@@ -89,36 +115,57 @@
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 24px;
   box-sizing: border-box;
+  color: var(--ink, var(--text-primary));
+}
+.personal-project-form h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
 .personal-project-form label {
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2, var(--text-secondary));
 }
 .personal-project-form input,
 .personal-project-form textarea {
   width: 100%;
-  min-height: 44px;
+  min-height: 40px;
   padding: 10px 12px;
-  border: 1px solid var(--border, #8886);
-  border-radius: 8px;
-  background: var(--surface, transparent);
-  color: inherit;
+  border: 1px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper, var(--surface));
+  color: var(--ink, var(--text-primary));
   box-sizing: border-box;
   font: inherit;
+  font-size: 14px;
+}
+.personal-project-form input:focus,
+.personal-project-form textarea:focus {
+  outline: none;
+  border-color: var(--accent, var(--primary));
+  background: var(--paper-raised, var(--surface-card));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
 }
 .personal-project-form .personal-project-form-actions {
   display: flex;
-  gap: 16px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
 }
 .personal-project-form button,
 .personal-project-list > header button {
-  min-height: 44px;
-  padding: 8px 16px;
+  min-height: 36px;
+  padding: 7px 14px;
 }
 .personal-project-form [role="alert"] {
-  color: #cb664f;
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger-text, var(--danger));
   overflow-wrap: anywhere;
 }
 .personal-project-modal {
@@ -127,41 +174,21 @@
   overflow-y: auto;
   padding: 0;
   box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text-primary);
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-dialog, 16px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink, var(--text-primary));
+  box-shadow: var(--shadow-pop);
 }
 .personal-project-modal::backdrop {
-  background: #0007;
-}
-.sidebar-project-heading .project-list-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-control);
-  color: inherit;
-  padding: 4px 6px;
-  font: inherit;
-}
-.sidebar-project-heading .project-list-link:hover:not(:disabled),
-.sidebar-project-heading .project-list-link[aria-current="page"] {
-  background: var(--selected);
-  color: var(--primary-text);
-}
-.sidebar-project-heading .project-list-link:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
+  background: var(--backdrop, rgb(20 20 26 / 0.34));
 }
 .pm-app .personal-project-list {
-  padding: 20px 20px 24px;
+  padding: 16px 16px 24px;
 }
 .pm-app .personal-project-card-actions button {
-  min-height: 44px;
-  padding: 8px 0;
+  min-height: 40px;
+  padding: 8px 12px;
 }
 .pm-app .personal-project-list .personal-project-open {
   min-height: 44px;
@@ -175,10 +202,10 @@
   min-height: 32px;
 }
 @media (max-width: 600px) {
-  .personal-project-progress progress {
-    width: 70px;
+  .personal-project-progress .progress-track {
+    min-width: 72px;
   }
   .personal-project-modal {
-    padding: 12px;
+    padding: 8px;
   }
 }

@@ -59,7 +59,6 @@ export function executeNativeView(
         "task",
         "project",
         "record",
-        "habit",
         "strategy",
         "decision",
         "review",
@@ -123,7 +122,7 @@ export function executeNativeView(
     typeof value.includeArchived !== "boolean" ||
     !Array.isArray(value.groups) ||
     value.groups.length > 3 ||
-    !["all", "task", "project", "record", "habit"].includes(
+    !["all", "task", "project", "record"].includes(
       String(value.entityType),
     ) ||
     !["title", "priority", "plan", "deadline", "followUp", "created"].includes(
@@ -199,8 +198,6 @@ export function executeNativeView(
       ? "waiting"
       : e.kind === "project" && e.data.status === "active"
         ? text(decode(e.data.desktop).status) || "active"
-        : e.kind === "habit"
-          ? "habit"
           : kind(e) === "record"
             ? text(decode(e.data.desktop).record_type) || e.kind
             : text(e.data.status);
@@ -364,7 +361,7 @@ export function executeNativeView(
     ? []
     : live.filter((e) => {
         if (
-          !["task", "project", "record", "habit"].includes(kind(e)) ||
+          !["task", "project", "record"].includes(kind(e)) ||
           (query.entityType !== "all" && query.entityType !== kind(e))
         )
           return false;

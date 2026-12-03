@@ -702,8 +702,6 @@ export function installFixture(mode) {
             }));
         if (command === "content_snapshot")
           return structuredClone(emptyContent);
-        if (command === "habit_snapshot")
-          return { date: today, today, timeZone: zone, habits: [] };
         if (command === "day_load")
           return {
             capacityMinutes: null,

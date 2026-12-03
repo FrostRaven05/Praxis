@@ -257,42 +257,6 @@ async fn recurrence_command(
         })
 }
 
-#[tauri::command]
-async fn habit_snapshot(
-    date: String,
-    database: State<'_, LocalDatabase>,
-) -> Result<serde_json::Value, String> {
-    database
-        .get(None)
-        .await?
-        .habit_snapshot(&date)
-        .await
-        .map_err(|e| {
-            database.record_error("habit_read", None, &e);
-            "无法读取数据，请重试。".into()
-        })
-}
-#[tauri::command]
-async fn habit_command(
-    command: store::HabitCommand,
-    database: State<'_, LocalDatabase>,
-) -> Result<(), String> {
-    database
-        .get(Some(&command.operation_id))
-        .await?
-        .habit_command(&command)
-        .await
-        .map_err(|e| {
-            database.record_error("habit_write", Some(&command.operation_id), &e);
-            if let Some(message) = e.strip_prefix("USER:") {
-                message.to_string()
-            } else if e.starts_with("STATE_CONFLICT") {
-                "内容已更新，请刷新后重试；未保存的输入仍保留。".into()
-            } else {
-                "未能确认保存结果，请重试；同一操作不会重复提交。".into()
-            }
-        })
-}
 
 #[tauri::command]
 async fn productivity_snapshot(
@@ -951,8 +915,6 @@ pub fn run() {
             trash_command,
             recurrence_snapshot,
             recurrence_command,
-            habit_snapshot,
-            habit_command,
             productivity_snapshot,
             productivity_command,
             content_snapshot,

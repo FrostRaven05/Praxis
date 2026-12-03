@@ -187,3 +187,76 @@ export function mobileUnscheduleTaskPatch(
     executionDate: null,
   };
 }
+
+export function mobileTodoTasks(
+  entities: readonly WorkspaceEntity[],
+  today: string,
+  selectedDate: string,
+): { active: WorkspaceEntity[]; completed: WorkspaceEntity[] } {
+  const active: WorkspaceEntity[] = [];
+  const completed: WorkspaceEntity[] = [];
+  for (const entity of entities) {
+    if (entity.deleted || entity.kind !== "task") continue;
+    const status = String(entity.data.status ?? "todo");
+    if (status === "cancelled") continue;
+    if (entity.data.parentId || entity.data.projectId || entity.data.archivedAt)
+      continue;
+    const execDate =
+      typeof entity.data.executionDate === "string"
+        ? entity.data.executionDate
+        : "";
+    if (execDate && (execDate === today || execDate === selectedDate)) continue;
+    if (status === "completed") completed.push(entity);
+    else active.push(entity);
+  }
+  return { active, completed };
+}
+
+export function mobileProjectTasks(
+  entities: readonly WorkspaceEntity[],
+  projectId: string,
+): { active: WorkspaceEntity[]; completed: WorkspaceEntity[] } {
+  const active: WorkspaceEntity[] = [];
+  const completed: WorkspaceEntity[] = [];
+  if (!projectId) return { active, completed };
+  for (const entity of entities) {
+    if (entity.deleted || entity.kind !== "task") continue;
+    if (
+      entity.data.projectId !== projectId ||
+      entity.data.parentId ||
+      entity.data.archivedAt
+    )
+      continue;
+    const status = String(entity.data.status ?? "todo");
+    if (status === "cancelled") continue;
+    if (status === "completed") completed.push(entity);
+    else active.push(entity);
+  }
+  return { active, completed };
+}
+
+export function mobileInitialTaskDraftData(params: {
+  section: string;
+  date: string;
+  today: string;
+  timeZone: string;
+  defaultPeriod: DayPeriod;
+  projectFilter?: string;
+  parent?: WorkspaceEntity;
+  period?: DayPeriod;
+}): Record<string, unknown> {
+  const scheduleDate =
+    params.section === "todos" || params.section === "projects"
+      ? null
+      : params.date;
+  return {
+    title: "",
+    status: "todo",
+    executionDate: params.parent ? null : scheduleDate,
+    dayPeriod: params.period ?? params.defaultPeriod,
+    priority: 0,
+    tags: [],
+    parentId: params.parent?.id ?? null,
+    projectId: params.parent?.data.projectId ?? (params.projectFilter || null),
+  };
+}
