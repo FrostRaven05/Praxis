@@ -4,7 +4,9 @@ import {
   describeRelease,
   openAppRelease,
   releasePlatform,
+  type DownloadProgress,
 } from "./app-update";
+import { UpdateDownloadProgress } from "./UpdateDownloadProgress";
 
 export function AppUpdate() {
   const [current, setCurrent] = useState("");
@@ -12,6 +14,7 @@ export function AppUpdate() {
   const [url, setUrl] = useState<string | null>(null);
   const [hash, setHash] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<DownloadProgress | null>(null);
   async function check() {
     if (busy) return;
     setBusy(true);
@@ -51,7 +54,10 @@ export function AppUpdate() {
           <strong>{current || "…"}</strong>
         </div>
         <div className="settings-row settings-update-status">
-          <span>{text}</span>
+          <div>
+            <span>{progress ? "正在下载更新…" : text}</span>
+            {progress && <UpdateDownloadProgress {...progress} />}
+          </div>
           <span className="settings-row-actions">
             {url && (
               <button
@@ -62,13 +68,14 @@ export function AppUpdate() {
                   setBusy(true);
                   setText("正在准备安装包…");
                   try {
-                    await openAppRelease(url, hash);
+                    await openAppRelease(url, hash, true, setProgress);
                     setText("请在系统安装窗口中确认更新。");
                   } catch (error) {
                     setText(
                       error instanceof Error ? error.message : String(error),
                     );
                   } finally {
+                    setProgress(null);
                     setBusy(false);
                   }
                 }}

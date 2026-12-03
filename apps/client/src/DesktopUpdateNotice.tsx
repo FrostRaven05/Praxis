@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { checkAppRelease, describeRelease, openAppRelease } from "./app-update";
+import {
+  checkAppRelease,
+  describeRelease,
+  openAppRelease,
+  type DownloadProgress,
+} from "./app-update";
+import { UpdateDownloadProgress } from "./UpdateDownloadProgress";
 
 export function DesktopUpdateNotice() {
   const [offer, setOffer] = useState<{
@@ -9,6 +15,7 @@ export function DesktopUpdateNotice() {
   } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<DownloadProgress | null>(null);
   useEffect(() => {
     let active = true;
     async function prepare() {
@@ -16,13 +23,20 @@ export function DesktopUpdateNotice() {
       if (!active || !release?.windows) return;
       const { url } = describeRelease(current, release, "windows");
       if (!url) return;
-      await openAppRelease(url, release.windows.sha256, false);
-      if (active)
-        setOffer({
-          url,
-          hash: release.windows.sha256,
-          version: release.version,
+      setOffer({ url, hash: release.windows.sha256, version: release.version });
+      setBusy(true);
+      try {
+        await openAppRelease(url, release.windows.sha256, false, (value) => {
+          if (active) setProgress(value);
         });
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (active) {
+          setBusy(false);
+          setProgress(null);
+        }
+      }
     }
     void prepare().catch(() => {});
     return () => {
@@ -31,22 +45,34 @@ export function DesktopUpdateNotice() {
   }, []);
   if (!offer) return null;
   return (
-    <aside className="update-notice" role="status">
-      <span>{error || "Praxis " + offer.version + " 已下载"}</span>
-      <button
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await openAppRelease(offer.url, offer.hash);
-          } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-            setBusy(false);
-          }
-        }}
-      >
-        退出并安装
-      </button>
+    <aside className="update-notice" aria-label="软件更新">
+      <div>
+        <span role="status">
+          {error ||
+            `Praxis ${offer.version} ${progress ? "正在下载" : busy ? "正在准备更新…" : "已下载"}`}
+        </span>
+        {progress && <UpdateDownloadProgress {...progress} />}
+      </div>
+      {!busy && (
+        <>
+          <button
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                await openAppRelease(offer.url, offer.hash, true, setProgress);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : String(e));
+                setProgress(null);
+                setBusy(false);
+              }
+            }}
+          >
+            {error ? "重试并安装" : "退出并安装"}
+          </button>
+        </>
+      )}
       <button disabled={busy} onClick={() => setOffer(null)}>
         稍后
       </button>

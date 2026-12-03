@@ -387,12 +387,19 @@ pub async fn app_release_check(
     }))
 }
 #[tauri::command]
-pub async fn app_release_open(app: tauri::AppHandle, url: String, install: bool) -> Result<(), String> {
+pub async fn app_release_open(
+    app: tauri::AppHandle,
+    webview: tauri::Webview,
+    url: String,
+    install: bool,
+    progress: Option<tauri::ipc::JavaScriptChannelId>,
+) -> Result<(), String> {
     use sha2::{Digest, Sha256};
     use std::io::Write;
     use tauri::Manager;
     static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _guard = LOCK.lock().await;
+    let progress = progress.map(|id| id.channel_on(webview));
     let info = app_release_check(app.clone()).await?;
     let release = &info["release"];
     let version = release["version"].as_str().ok_or("暂无可用更新。")?;
@@ -416,12 +423,25 @@ pub async fn app_release_open(app: tauri::AppHandle, url: String, install: bool)
         let mut file = tempfile::NamedTempFile::new_in(&dir).map_err(|_| "无法写入缓存")?;
         let mut digest = Sha256::new();
         let mut size = 0usize;
+        let total = response.content_length();
+        let report = |received: usize| {
+            if let Some(channel) = &progress {
+                let _ = channel.send(serde_json::json!({ "received": received, "total": total }));
+            }
+        };
+        report(0);
+        let mut last_report = std::time::Instant::now();
         while let Some(chunk) = response.chunk().await.map_err(|_| "下载中断，请重试。")? {
             size += chunk.len();
             if size > 512 * 1024 * 1024 { return Err("安装包过大".into()); }
             digest.update(&chunk);
             file.write_all(&chunk).map_err(|_| "保存安装包失败")?;
+            if last_report.elapsed() >= std::time::Duration::from_millis(200) {
+                report(size);
+                last_report = std::time::Instant::now();
+            }
         }
+        report(size);
         if !format!("{:x}",digest.finalize()).eq_ignore_ascii_case(hash) { return Err("安装包校验失败。".into()); }
         file.persist(&path).map_err(|_| "无法保存更新")?;
     }

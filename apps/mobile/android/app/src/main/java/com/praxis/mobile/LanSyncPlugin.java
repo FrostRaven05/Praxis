@@ -138,6 +138,14 @@ import javax.net.ssl.*;
   }); }
   private final java.util.concurrent.ExecutorService updates = java.util.concurrent.Executors.newSingleThreadExecutor();
 
+  private void reportUpdateProgress(String url, long received, long length) {
+    JSObject event = new JSObject();
+    event.put("url", url);
+    event.put("received", received);
+    event.put("total", length > 0 ? length : JSONObject.NULL);
+    notifyListeners("updateProgress", event);
+  }
+
   @PluginMethod public void appReleaseOpen(PluginCall call) {
     updates.execute(() -> {
       HttpsURLConnection link = null;
@@ -162,12 +170,21 @@ import javax.net.ssl.*;
           try (InputStream in = link.getInputStream(); OutputStream out = new FileOutputStream(partial)) {
             byte[] buffer = new byte[65536];
             long total = 0;
+            long length = link.getContentLengthLong();
+            long lastReport = android.os.SystemClock.elapsedRealtime();
+            reportUpdateProgress(target.toString(), 0, length);
             int n;
             while ((n = in.read(buffer)) != -1) {
               total += n;
               if (total > 512L*1024*1024) throw new IOException();
               out.write(buffer, 0, n);
+              long now = android.os.SystemClock.elapsedRealtime();
+              if (now - lastReport >= 200) {
+                reportUpdateProgress(target.toString(), total, length);
+                lastReport = now;
+              }
             }
+            reportUpdateProgress(target.toString(), total, length);
           }
           if (!apkDigest(partial).equalsIgnoreCase(hash)) { call.reject("安装包校验失败，请重试。"); return; }
           if (!partial.renameTo(apk)) throw new IOException();
