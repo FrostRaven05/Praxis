@@ -1,6 +1,6 @@
 [package]
 name = "praxis-desktop"
-version = "2.0.1"
+version = "2.0.2"
 edition = "2021"
 
 [lib]
@@ -23,3 +23,6 @@ chrono = { version = "0.4", features = ["serde"] }
 chrono-tz = "0.10"
 
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

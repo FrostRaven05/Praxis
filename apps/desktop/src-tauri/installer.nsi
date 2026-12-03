@@ -644,6 +644,36 @@ Section WebView2
   ${EndIf}
 SectionEnd
 
+!define PRAXIS_SHELL_ICON "praxis-raven.ico"
+
+; Update existing links in place so Windows preserves arguments, AppUserModelID
+; and pin order. Only touch shortcuts targeting this exact installation.
+Function UpdatePraxisShortcutIcon
+  Pop $R7
+  IfFileExists "$R7" 0 done
+  !insertmacro IsShortcutTarget "$R7" "$INSTDIR\${MAINBINARYNAME}.exe"
+  Pop $3
+  StrCmp $3 1 0 done
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+  ${If} $0 P<> 0
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+    ${If} $1 P<> 0
+      System::Call '$1->5(w "$R7", i ${STGM_READWRITE})i.r2'
+      ${If} $2 = 0
+        ; IShellLinkW::SetIconLocation (vtable slot 17).
+        System::Call '$0->17(w "$INSTDIR\${PRAXIS_SHELL_ICON}", i 0)i.r2'
+        ${If} $2 = 0
+          ${IPersistFile::Save} $1 '("$R7",1)'
+          System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$R7", p 0)'
+        ${EndIf}
+      ${EndIf}
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+    ${IUnknown::Release} $0 ""
+  ${EndIf}
+  done:
+FunctionEnd
+
 Section Install
   SetOutPath $INSTDIR
 
@@ -655,6 +685,14 @@ Section Install
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
+
+  File "/oname=${PRAXIS_SHELL_ICON}" "${INSTALLERICON}"
+
+  ; Run before any relaunch, including silent and in-app upgrades.
+  ExecWait '"$INSTDIR\${MAINBINARYNAME}.exe" --refresh-tray-snapshot' $0
+  ${If} $0 != 0
+    DetailPrint "Praxis tray snapshot refresh returned $0"
+  ${EndIf}
 
   ; Copy resources
   {{#each resources_dirs}}
@@ -739,6 +777,22 @@ Section Install
     Call CreateOrUpdateDesktopShortcut
   ${EndIf}
 
+  Push "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  Call UpdatePraxisShortcutIcon
+  Push "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk"
+  Call UpdatePraxisShortcutIcon
+  Push "$DESKTOP\${PRODUCTNAME}.lnk"
+  Call UpdatePraxisShortcutIcon
+  StrCpy $R4 "$APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+  FindFirst $R5 $R6 "$R4\*.lnk"
+  ${DoWhile} $R6 != ""
+    Push "$R4\$R6"
+    Call UpdatePraxisShortcutIcon
+    FindNext $R5 $R6
+  ${Loop}
+  FindClose $R5
+  System::Call 'shell32::SHChangeNotify(i 0x2000, i 5, w "$INSTDIR\${MAINBINARYNAME}.exe", p 0)'
+
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
   !endif
@@ -793,6 +847,7 @@ Section Uninstall
   ; Delete the app directory and its content from disk
   ; Copy main executable
   Delete "$INSTDIR\${MAINBINARYNAME}.exe"
+  Delete "$INSTDIR\${PRAXIS_SHELL_ICON}"
 
   ; Delete resources
   {{#each resources}}

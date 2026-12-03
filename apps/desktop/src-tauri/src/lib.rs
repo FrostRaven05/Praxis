@@ -817,6 +817,10 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             #[cfg(target_os = "windows")]
+            if let Some(window) = app.get_webview_window("main") {
+                window.set_icon(tauri::include_image!("icons/32x32.png"))?;
+            }
+            #[cfg(target_os = "windows")]
             tauri::tray::TrayIconBuilder::with_id("praxis")
                 .tooltip("Praxis")
                 .icon(tauri::include_image!("icons/32x32.png"))
