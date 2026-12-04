@@ -8,8 +8,7 @@ import {
   pomodoroModeLabels,
   pomodoroModes,
   pomodoroRemainingMs,
-  readPomodoroState,
-  restorePomodoroState,
+  readPomodoroTick,
   selectPomodoroMode,
   setPomodoroDuration,
   startPomodoro,
@@ -20,6 +19,7 @@ import {
   type PomodoroState,
 } from "../pomodoro";
 import {
+  currentPomodoroAmbience,
   playPomodoroAmbience,
   playPomodoroChime,
   pomodoroAmbienceLabels,
@@ -39,17 +39,6 @@ const CURATED_AMBIENCES: PomodoroAmbience[] = [
   "waves",
   "cafe",
 ];
-
-function readStoredState(now: number) {
-  try {
-    return restorePomodoroState(
-      JSON.parse(localStorage.getItem("praxis.pomodoro.v1") || "null"),
-      now,
-    );
-  } catch {
-    return { state: readPomodoroState(now), finished: null };
-  }
-}
 
 function phaseLabel(state: PomodoroState, finished: PomodoroMode | null) {
   if (state.phase.kind === "running") {
@@ -83,13 +72,17 @@ export function FocusView({
   onCompleteTask?: (taskId: string) => Promise<void> | void;
   onStateChange?: (state: PomodoroState) => void;
 }) {
-  const [state, setState] = useState<PomodoroState>(() => readStoredState(Date.now()).state);
+  const initialTick = useRef<ReturnType<typeof readPomodoroTick> | null>(null);
+  if (!initialTick.current) initialTick.current = readPomodoroTick(Date.now());
+  const [state, setState] = useState<PomodoroState>(() => initialTick.current!.state);
   const [finished, setFinished] = useState<PomodoroMode | null>(
-    () => readStoredState(Date.now()).finished,
+    () => initialTick.current!.finished,
   );
   const [now, setNow] = useState(() => Date.now());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sound, setSound] = useState<PomodoroAmbience | null>(null);
+  const [sound, setSound] = useState<PomodoroAmbience | null>(() =>
+    currentPomodoroAmbience(),
+  );
   const [soundError, setSoundError] = useState("");
   const [completing, setCompleting] = useState(false);
 
@@ -129,6 +122,7 @@ export function FocusView({
   }, []);
 
   useEffect(() => {
+    if (state.phase.kind !== "running") return;
     const id = window.setInterval(() => {
       const nextNow = Date.now();
       setNow(nextNow);
@@ -146,7 +140,7 @@ export function FocusView({
     return () => {
       window.clearInterval(id);
     };
-  }, []);
+  }, [state.phase.kind]);
 
   useEffect(() => {
     if (!onMinimize) return;

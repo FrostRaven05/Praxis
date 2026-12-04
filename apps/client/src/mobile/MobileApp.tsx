@@ -1,7 +1,6 @@
 import { feedbackMessage } from "../feedback-message";
 import "../personal-shell.css";
 import "../feedback.css";
-import { accountStorage } from "../account-storage";
 import { AccountPage } from "../AccountPanel";
 import { PersonalProjectForm } from "../PersonalProjectForm";
 import { PersonalAgentPanel } from "../PersonalAgentPanel";
@@ -124,7 +123,6 @@ function shifted(date: string, n: number) {
 
 export function MobileApp() {
   const [accountOpen, setAccountOpen] = useState(false);
-  const [avatarInitial, setAvatarInitial] = useState("P");
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot>({
     entities: [],
     pendingOperations: 0,
@@ -167,29 +165,12 @@ export function MobileApp() {
     initialInput?: string | undefined;
   } | null>(null);
   const [agentTask, setAgentTask] = useState<string | null>(null);
-  const [focusOpen, setFocusOpen] = useState(false);
   const [pomodoroState, setPomodoroState] = useState<PomodoroState>(() =>
     readPomodoroState(),
   );
   const [pomodoroNow, setPomodoroNow] = useState(() => Date.now());
   const ime = useImeSubmit();
   const periodWrapRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    void accountStorage
-      .status()
-      .then((status) => {
-        if (!active) return;
-        const name = status.user?.displayName || status.user?.email || "";
-        const first = Array.from(name.trim())[0];
-        if (first) setAvatarInitial(first.toUpperCase());
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const sync = (event: Event) => {
@@ -202,12 +183,12 @@ export function MobileApp() {
   }, []);
 
   useEffect(() => {
-    if (focusOpen || pomodoroState.phase.kind !== "running") return;
+    if (section === "focus" || pomodoroState.phase.kind !== "running") return;
     const id = window.setInterval(() => {
       setPomodoroNow(Date.now());
     }, 1000);
     return () => window.clearInterval(id);
-  }, [focusOpen, pomodoroState.phase.kind]);
+  }, [section, pomodoroState.phase.kind]);
 
   useEffect(() => {
     if (!periodPopoverOpen) return;
@@ -354,10 +335,6 @@ export function MobileApp() {
       window.dispatchEvent(new Event("praxis-account-back"));
       return;
     }
-    if (focusOpen) {
-      setFocusOpen(false);
-      return;
-    }
     if (saving.current || pending.current) {
       setError("保存尚未确认，请先重试保存。");
       return;
@@ -442,13 +419,7 @@ export function MobileApp() {
   }
 
   function navigate(next: string) {
-    if (next === "focus") {
-      setMenu(false);
-      setFocusOpen(true);
-      return;
-    }
     if (!canNavigate()) return;
-    if (focusOpen) setFocusOpen(false);
     setSection(next);
     setMenu(false);
     setProjectFilter("");
@@ -1017,7 +988,7 @@ export function MobileApp() {
     setActionTask(null);
     setInspireTaskId(null);
     setDayHandoff(null);
-    setFocusOpen(true);
+    setSection("focus");
   }
 
   const monday = shifted(
@@ -1237,13 +1208,14 @@ export function MobileApp() {
       ? text(activeProject, "title") || "项目"
       : labels[section];
   const isDailySection = section === "tasks" || section === "todos";
+  const isFocusTab = section === "focus";
   const showFloatingMiniPomo =
-    !focusOpen &&
-    section !== "focus" &&
-    pomodoroState.phase.kind === "running";
+    !isFocusTab && pomodoroState.phase.kind === "running";
 
   return (
-    <div className={`pm-app${showFloatingMiniPomo ? " has-mini-pomo" : ""}`}>
+    <div
+      className={`pm-app${showFloatingMiniPomo ? " has-mini-pomo" : ""}${isFocusTab ? " is-focus-tab" : ""}`}
+    >
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
@@ -1276,7 +1248,7 @@ export function MobileApp() {
           onStartedPomodoro={() => {
             setInspireTaskId(null);
             setPomodoroState(readPomodoroState());
-            setFocusOpen(true);
+            setSection("focus");
           }}
         />
       )}
@@ -1285,6 +1257,7 @@ export function MobileApp() {
           部分日期暂时无法读取，请在原任务中检查。任务内容已保留。
         </p>
       )}
+      {!isFocusTab && (
       <header className="pm-header">
         <div className="pm-top pm-top-bar">
           <div className="pm-top-leading">
@@ -1314,12 +1287,12 @@ export function MobileApp() {
                   childBusy ||
                   !!organizing
                 }
-                className="pm-avatar-btn"
+                className="pm-icon pm-menu-btn"
                 onClick={() => {
                   if (menu || canNavigate()) setMenu(!menu);
                 }}
               >
-                <span>{avatarInitial}</span>
+                <MobileNavIcon name="menu" size={18} />
               </button>
             )}
             <div ref={setSyncSlot} />
@@ -1455,6 +1428,7 @@ export function MobileApp() {
           </div>
         )}
       </header>
+      )}
 
       <LanSyncPanel refresh={() => refresh(true, true)} buttonSlot={syncSlot} />
 
@@ -2255,6 +2229,25 @@ export function MobileApp() {
               />
             )}
 
+            <div className="pm-focus-pane" hidden={!isFocusTab}>
+              <FocusView
+                entities={entities}
+                onStateChange={(next) => {
+                  setPomodoroState(next);
+                  setPomodoroNow(Date.now());
+                }}
+                onCompleteTask={async (taskId) => {
+                  setPomodoroState(readPomodoroState());
+                  setPomodoroNow(Date.now());
+                  const found = tasks.find((t) => t.id === taskId);
+                  if (found && text(found, "status") !== "completed") {
+                    await toggleTaskCompletion(found);
+                  }
+                  setSection("tasks");
+                }}
+              />
+            </div>
+
             {![
               "todos",
               "tasks",
@@ -2276,7 +2269,6 @@ export function MobileApp() {
       </main>
 
       {["todos", "tasks", "calendar", "projects"].includes(section) &&
-        !focusOpen &&
         !editing &&
         !actionTask &&
         !childBusy && (
@@ -2302,7 +2294,7 @@ export function MobileApp() {
           <button
             type="button"
             className="pm-mini-pomo-main"
-            onClick={() => setFocusOpen(true)}
+            onClick={() => navigate("focus")}
           >
             <span className="pm-mini-pomo-icon" aria-hidden="true">
               <MobileNavIcon name="clock" size={15} />
@@ -2337,13 +2329,10 @@ export function MobileApp() {
             ["projects", "项目", "projects"],
             ["focus", "专注", "focus"],
             ["stats", "复盘", "stats"],
+            ["settings", "我的", "settings"],
           ] as [string, string, MobileIconName][]
         ).map(([key, label, icon]) => {
-          const isActive =
-            key === "focus"
-              ? focusOpen || section === "focus"
-              : !focusOpen &&
-                (key === "tasks" ? isDailySection : section === key);
+          const isActive = key === "tasks" ? isDailySection : section === key;
           return (
             <button
               key={key}
@@ -2358,31 +2347,6 @@ export function MobileApp() {
           );
         })}
       </nav>
-
-      {(focusOpen || section === "focus") && (
-        <FocusView
-          entities={entities}
-          onMinimize={() => {
-            setPomodoroState(readPomodoroState());
-            setPomodoroNow(Date.now());
-            setFocusOpen(false);
-            if (section === "focus") setSection("tasks");
-          }}
-          onStateChange={(next) => {
-            setPomodoroState(next);
-            setPomodoroNow(Date.now());
-          }}
-          onCompleteTask={async (taskId) => {
-            setPomodoroState(readPomodoroState());
-            setFocusOpen(false);
-            if (section === "focus") setSection("tasks");
-            const found = tasks.find((t) => t.id === taskId);
-            if (found && text(found, "status") !== "completed") {
-              await toggleTaskCompletion(found);
-            }
-          }}
-        />
-      )}
 
       {editing && editing.kind === "project" && basicProject && (
         <PersonalProjectForm

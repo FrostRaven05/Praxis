@@ -28,7 +28,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- 1. Header, Soft Avatar, Segmented Switch & Week Strip ---------- */
+/* ---------- 1. Header, Menu Trigger, Segmented Switch & Week Strip ---------- */
 .pm-app .pm-header {
   position: sticky;
   top: 0;
@@ -77,26 +77,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.pm-app button.pm-avatar-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: 999px;
-  background: var(--m-accent-tint);
-  color: var(--m-accent);
-  font-size: 12.5px;
-  font-weight: 700;
-  transition: transform var(--dur-micro) var(--ease-out);
-}
-
-.pm-app button.pm-avatar-btn:active {
-  transform: scale(0.95);
 }
 
 .pm-app .pm-seg {
@@ -273,6 +253,15 @@
 
 .pm-app.has-mini-pomo .pm-main {
   padding-bottom: calc(168px + env(safe-area-inset-bottom));
+}
+
+.pm-app.is-focus-tab {
+  padding-bottom: 0;
+}
+
+.pm-app.is-focus-tab .pm-main {
+  max-width: none;
+  padding: 0;
 }
 
 .pm-today-view,
@@ -1052,13 +1041,13 @@
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
   background: color-mix(in oklch, var(--m-nav) 94%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-top: 1px solid var(--m-rule);
-  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
 }
 
 .pm-app nav.pm-bottom button {

@@ -15,11 +15,11 @@
   flex: 1;
   padding: 32px max(32px, calc((100% - var(--sidebar-width, 208px) - 720px) / 2)) 96px;
 }
-@media (min-width: 1100px) {
-  .workspace.modern-workspace:has(.task-detail, .personal-agent, .ai-planner-panel, .right-pane) > .personal-todo-home {
+@media (min-width: 900px) {
+  .workspace.modern-workspace:has(.task-detail, .personal-agent, .ai-planner-panel, .right-pane:not(.task-editor-panel)) > .personal-todo-home {
     width: calc(100% - var(--sidebar-width, 208px) - var(--inspector-width, 340px));
     margin-right: var(--inspector-width, 340px);
-    padding-inline: max(28px, calc((100% - var(--sidebar-width, 208px) - var(--inspector-width, 340px) - 720px) / 2));
+    padding-inline: max(24px, calc((100% - var(--sidebar-width, 208px) - var(--inspector-width, 340px) - 720px) / 2));
   }
 }
 .personal-todo-header {
@@ -229,11 +229,6 @@
 .personal-todo-completed .personal-todo-title {
   color: var(--ink-3, var(--text-tertiary));
   text-decoration: line-through;
-}
-.personal-todo-notice {
-  font-size: 13px;
-  color: var(--success-text);
-  margin: 8px 0 16px;
 }
 .personal-todo-error {
   padding: 12px 16px;

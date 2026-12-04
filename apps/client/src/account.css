@@ -877,8 +877,7 @@ button.settings-row:hover:not(:disabled) {
 .settings-shell.is-account-only .account-panel .sidebar-account {
   padding: 0;
 }
-.sidebar-userbar .sidebar-account .account-button-arrow,
-.sidebar-userbar .sidebar-account .account-button-text small { display: none; }
+.sidebar-userbar .sidebar-account .account-button-arrow { display: none; }
 
 .update-notice {
   position: fixed;

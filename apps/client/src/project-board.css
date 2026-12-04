@@ -6,30 +6,53 @@
   display: grid;
   grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(210px, 1fr);
+  grid-auto-columns: minmax(180px, 1fr);
   overflow-x: auto;
-  align-items: start;
-  gap: 16px;
-  padding: 0 0 16px;
+  align-items: stretch;
+  gap: 12px;
+  padding: 2px 2px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--ink) 18%, transparent) transparent;
+}
+.projects-view .project-board .kanban-board::-webkit-scrollbar,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-board::-webkit-scrollbar {
+  height: 6px;
+}
+.projects-view .project-board .kanban-board::-webkit-scrollbar-track,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-board::-webkit-scrollbar-track {
+  background: transparent;
+}
+.projects-view .project-board .kanban-board::-webkit-scrollbar-thumb,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-board::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--ink) 18%, transparent);
+}
+.projects-view .project-board .kanban-board::-webkit-scrollbar-thumb:hover,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-board::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--ink) 32%, transparent);
 }
 .project-board .kanban-column,
 .workspace.modern-workspace .simple-project-workspace .project-board .kanban-column {
-  min-height: 160px;
+  min-height: 260px;
   min-width: 0;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--radius-card, 12px);
+  padding: 12px 10px;
+  border: 1px solid color-mix(in oklch, var(--ink) 4.5%, transparent);
+  border-radius: 14px;
   background: var(--paper-well, var(--surface-secondary));
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: background-color var(--dur-micro, 120ms) var(--ease-out, ease-out);
+  transition:
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    border-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
 }
 .project-board .kanban-column.kanban-drop-target,
 .workspace.modern-workspace .simple-project-workspace .project-board .kanban-column.kanban-drop-target {
   background: var(--accent-tint, var(--selected));
-  outline: 1px dashed var(--accent, var(--primary));
-  outline-offset: -1px;
+  border-color: var(--accent-line, var(--primary));
+  box-shadow: inset 0 0 0 1px var(--accent-line, var(--primary));
+  outline: none;
 }
 .project-board .kanban-column h3,
 .workspace.modern-workspace .simple-project-workspace .project-board .kanban-column h3 {
@@ -37,58 +60,129 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
-  margin: 0;
-  padding: 4px;
+  min-height: 26px;
+  margin: 0 0 2px;
+  padding: 2px 4px;
   border: 0;
-  color: var(--ink-2, var(--text-secondary));
-  font-size: 12.5px;
+  color: var(--ink, var(--text-primary));
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.project-board .kanban-column h3 small {
+.project-board .kanban-col-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.project-board .kanban-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ink-3, var(--text-tertiary));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ink) 7%, transparent);
+}
+.project-board .kanban-column[data-status="in_progress"] .kanban-status-dot {
+  background: var(--accent, var(--primary));
+  box-shadow: 0 0 0 3px var(--accent-tint, var(--selected));
+}
+.project-board .kanban-column[data-status="blocked"] .kanban-status-dot {
+  background: var(--dawn, var(--warning));
+  box-shadow: 0 0 0 3px var(--dawn-tint, var(--warning-surface));
+}
+.project-board .kanban-column[data-status="completed"] .kanban-status-dot {
+  background: var(--success, var(--success-text));
+  box-shadow: 0 0 0 3px var(--success-tint);
+}
+.project-board .kanban-column[data-status="cancelled"] .kanban-status-dot {
+  opacity: 0.55;
+}
+.project-board .kanban-column h3 small,
+.project-board .kanban-col-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in oklch, var(--paper-raised) 82%, transparent);
   color: var(--ink-3, var(--text-tertiary));
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Inline todo column task creation */
-.project-board .kanban-inline-add {
+/* Inline todo column task creation (single crisp surface, overrides global input border) */
+.project-board .kanban-inline-add,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background: var(--paper-raised, var(--surface-card));
-  border: 1px solid transparent;
-  border-radius: var(--radius-ctl, 8px);
+  gap: 7px;
+  background: color-mix(in oklch, var(--paper-raised) 82%, transparent);
+  border: 1px dashed var(--rule-strong, var(--line));
+  border-radius: 10px;
   padding: 4px 6px 4px 10px;
-  box-shadow: var(--shadow-sm);
-  transition: border-color var(--dur-micro, 120ms) var(--ease-out, ease-out);
+  box-shadow: none;
+  transition:
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    border-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
 }
-.project-board .kanban-inline-add:focus-within {
+.project-board .kanban-inline-add:hover,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add:hover {
+  background: var(--paper-raised, var(--surface-card));
+  border-color: color-mix(in oklch, var(--ink) 20%, transparent);
+}
+.project-board .kanban-inline-add:focus-within,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add:focus-within {
+  background: var(--paper-raised, var(--surface-card));
+  border-style: solid;
   border-color: var(--accent-line, var(--primary));
+  box-shadow: 0 0 0 3px var(--accent-ring, var(--focus-ring));
 }
-.project-board .kanban-inline-add input {
+.project-board .kanban-inline-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ink-3, var(--text-tertiary));
+  transition: color var(--dur-micro, 120ms) var(--ease-out, ease-out);
+}
+.project-board .kanban-inline-add:focus-within .kanban-inline-plus {
+  color: var(--accent, var(--primary));
+}
+.project-board .kanban-inline-add input,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add input {
   flex: 1;
   min-width: 0;
-  min-height: 30px;
+  min-height: 28px;
   border: 0;
+  border-radius: 0;
   outline: none;
+  box-shadow: none;
   padding: 0;
   font-size: 13px;
   color: var(--ink, var(--text-primary));
   background: transparent;
 }
-.project-board .kanban-inline-add input::placeholder {
+.project-board .kanban-inline-add input::placeholder,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add input::placeholder {
   color: var(--ink-3, var(--text-tertiary));
 }
-.project-board .kanban-inline-add input:focus-visible {
+.project-board .kanban-inline-add input:focus-visible,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-inline-add input:focus-visible {
   outline: none;
+  border: 0;
+  box-shadow: none;
 }
 .project-board .kanban-inline-add .kanban-inline-submit {
   flex-shrink: 0;
   padding: 4px 10px;
   min-height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--accent, var(--primary));
   color: var(--accent-ink, var(--on-primary));
   font-size: 12px;
@@ -104,28 +198,52 @@
 
 /* Elevated porcelain Kanban cards without conflicting outer border */
 .workspace .project-board .kanban-card,
-.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card,
-.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card:hover {
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card {
+  position: relative;
   min-width: 0;
   margin: 0;
-  padding: 12px;
+  padding: 11px 12px;
   border: 0;
-  border-radius: var(--radius-ctl, 8px);
+  border-radius: 10px;
   background: var(--paper-raised, var(--surface-card));
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
   cursor: grab;
-  transition: box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
+  transition:
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    transform var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    opacity var(--dur-micro, 120ms) var(--ease-out, ease-out);
 }
 .workspace .project-board .kanban-card:hover,
 .workspace.modern-workspace .simple-project-workspace .project-board .kanban-card:hover {
-  box-shadow: var(--shadow-pop, var(--shadow-sm));
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 16px oklch(21% 0.012 275 / 0.07),
+    0 1px 3px oklch(21% 0.012 275 / 0.04);
+}
+.workspace .project-board .kanban-card.is-dragging,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card.is-dragging {
+  opacity: 0.45;
+  transform: scale(0.98);
+  cursor: grabbing;
+}
+.workspace .project-board .kanban-card.completed,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card.completed {
+  background: color-mix(in oklch, var(--paper-raised) 74%, var(--paper-well));
+  box-shadow: inset 0 0 0 1px var(--rule, var(--line));
+}
+.workspace .project-board .kanban-card.completed:hover,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-card.completed:hover {
+  background: var(--paper-raised, var(--surface-card));
+  box-shadow: var(--shadow-sm);
 }
 .workspace.modern-workspace .simple-project-workspace .kanban-card:has(.kanban-task-title[aria-expanded="true"]) {
   background: var(--accent-tint, var(--selected));
   box-shadow: inset 0 0 0 1px var(--accent-line, var(--primary));
+  transform: none;
 }
 .project-board .kanban-card[draggable="false"] {
   cursor: default;
@@ -136,69 +254,100 @@
   gap: 8px;
   min-width: 0;
 }
-.workspace .projects-view .project-board button.kanban-task-title {
+.workspace .projects-view .project-board button.kanban-task-title,
+.workspace.modern-workspace .simple-project-workspace .project-board button.kanban-task-title {
   flex: 1;
   min-width: 0;
-  min-height: 24px;
-  padding: 2px 0;
+  min-height: 22px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
   box-shadow: none;
   color: var(--ink, var(--text-primary));
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.45;
   text-align: left;
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.workspace .projects-view .project-board .completed button.kanban-task-title {
+.workspace .projects-view .project-board .completed button.kanban-task-title,
+.workspace.modern-workspace .simple-project-workspace .project-board .completed button.kanban-task-title {
   color: var(--ink-3, var(--text-tertiary));
-  font-weight: 500;
+  font-weight: 450;
   text-decoration: line-through;
 }
-.workspace .projects-view .project-board .cancelled button.kanban-task-title {
+.workspace .projects-view .project-board .cancelled button.kanban-task-title,
+.workspace.modern-workspace .simple-project-workspace .project-board .cancelled button.kanban-task-title {
   color: var(--ink-3, var(--text-tertiary));
 }
-.workspace .project-board .kanban-completion-toggle {
+.workspace .project-board .kanban-completion-toggle,
+.workspace.todoist-workspace .project-board .kanban-completion-toggle,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle {
   display: grid;
   place-items: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
-  min-height: 22px;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
   margin-top: 1px;
-  padding: 2px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-pill, 999px);
   color: var(--ink-3, var(--text-tertiary));
   background: transparent;
   box-shadow: none;
+  transition:
+    color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease-out);
 }
-.project-board .kanban-completion-toggle svg {
+.project-board .kanban-completion-toggle svg,
+.workspace.todoist-workspace .project-board .kanban-completion-toggle svg,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle svg {
+  display: block;
   width: 18px;
   height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.6;
 }
 .workspace .project-board .kanban-completion-toggle:hover:not(:disabled),
-.workspace .project-board .kanban-completion-toggle[aria-pressed="true"] {
+.workspace.todoist-workspace .project-board .kanban-completion-toggle:hover:not(:disabled),
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle:hover:not(:disabled) {
   color: var(--accent, var(--primary-text));
   background: var(--accent-tint, var(--selected));
+}
+.workspace .project-board .kanban-completion-toggle[aria-pressed="true"],
+.workspace.todoist-workspace .project-board .kanban-completion-toggle[aria-pressed="true"],
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle[aria-pressed="true"] {
+  color: var(--accent, var(--primary));
+  background: transparent;
+}
+.workspace .project-board .kanban-completion-toggle[aria-pressed="true"] svg circle,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle[aria-pressed="true"] svg circle {
+  fill: var(--accent, var(--primary));
+  stroke: var(--accent, var(--primary));
+}
+.workspace .project-board .kanban-completion-toggle[aria-pressed="true"] svg .completion-check,
+.workspace.modern-workspace .simple-project-workspace .project-board .kanban-completion-toggle[aria-pressed="true"] svg .completion-check {
+  stroke: var(--accent-ink, var(--on-primary));
+  stroke-width: 2.1;
 }
 .project-board .kanban-cancelled-mark {
   display: grid;
   place-items: center;
-  flex: 0 0 22px;
-  height: 22px;
+  flex: 0 0 20px;
+  height: 20px;
   color: var(--ink-3, var(--text-tertiary));
 }
 .project-board .kanban-card-reason {
-  margin: 0 0 0 30px;
-  color: var(--ink-2, var(--text-secondary));
-  font-size: 12px;
+  margin: 0 0 0 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--dawn-tint, var(--warning-surface));
+  color: var(--dawn-ink, var(--warning-text));
+  font-size: 11.5px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -208,19 +357,19 @@
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  min-height: 24px;
-  padding-left: 30px;
+  min-height: 22px;
+  padding-left: 28px;
 }
 .project-board .kanban-card-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   min-width: 0;
   flex: 1 1 auto;
   color: var(--ink-3, var(--text-tertiary));
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 .project-board .kanban-card-meta > time,
 .project-board .kanban-meta-subtasks,
@@ -236,12 +385,28 @@
   white-space: nowrap;
 }
 .project-board .kanban-meta-subtasks {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--accent-tint, var(--selected));
   color: var(--accent, var(--primary-text));
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
+}
+.project-board .kanban-card.completed .kanban-meta-subtasks {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-3, var(--text-tertiary));
 }
 .project-board .kanban-important {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill, 999px);
+  background: var(--dawn-tint, var(--warning-surface));
   color: var(--dawn-ink, var(--warning-text));
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
 }
 .project-board .kanban-card-actions {
   position: absolute;
@@ -251,24 +416,34 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding-left: 16px;
+  padding-left: 14px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--paper-raised, var(--surface-card)) 16px
+    var(--paper-raised, var(--surface-card)) 14px
   );
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-micro, 120ms) var(--ease-out, ease-out);
 }
+/* Quiet right-aligned actions on title-only active cards: never obscures title, zero blank belly */
+.project-board .kanban-card-actions.is-quiet {
+  position: static;
+  transform: none;
+  margin-left: auto;
+  padding: 0;
+  background: none;
+  opacity: 0.48;
+  pointer-events: auto;
+}
 .workspace.modern-workspace
   .simple-project-workspace
   .kanban-card:has(.kanban-task-title[aria-expanded="true"])
-  .kanban-card-actions {
+  .kanban-card-actions:not(.is-quiet) {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--accent-tint, var(--selected)) 16px
+    var(--accent-tint, var(--selected)) 14px
   );
 }
 .project-board .kanban-card:hover .kanban-card-actions,
@@ -283,7 +458,7 @@
   min-height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill, 999px);
+  border-radius: 6px;
   background: transparent;
   color: var(--ink-3, var(--text-tertiary));
   display: grid;
@@ -302,8 +477,9 @@
 }
 .workspace .project-board button.kanban-move-btn,
 .project-board .kanban-move-btn {
-  padding: 2px 8px;
+  padding: 0 8px;
   min-height: 24px;
+  height: 24px;
   border: 1px solid var(--rule, var(--line));
   border-radius: 6px;
   background: var(--paper-raised, var(--surface));
@@ -319,11 +495,18 @@
   color: var(--accent, var(--primary-text));
 }
 .project-board .kanban-empty {
-  margin: 0;
-  padding: 12px 6px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  margin: 2px 0 0;
+  padding: 16px 12px;
+  border: 1px dashed var(--rule-strong, var(--line));
+  border-radius: 10px;
   color: var(--ink-3, var(--text-tertiary));
   font-size: 12px;
-  text-align: left;
+  text-align: center;
 }
 .project-board .kanban-reason-form,
 .project-board .kanban-error {
@@ -395,10 +578,11 @@
     flex-wrap: wrap;
     justify-content: space-between;
   }
-  .project-board .kanban-card-actions {
+  .project-board .kanban-card-actions,
+  .project-board .kanban-card-actions.is-quiet {
     position: static;
     transform: none;
-    padding-left: 0;
+    padding: 0;
     background: none;
     margin-left: auto;
     opacity: 1;

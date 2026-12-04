@@ -1,16 +1,21 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
+  assignPomodoroTask,
   clampPomodoroMinutes,
   createPomodoroState,
   formatPomodoroClock,
   pausePomodoro,
   pomodoroDay,
+  readPomodoroState,
+  readPomodoroTick,
+  resetPomodoroMemoryCache,
   restorePomodoroState,
   selectPomodoroMode,
   setPomodoroDuration,
   startPomodoro,
   stopPomodoro,
   tickPomodoro,
+  writePomodoroState,
 } from "./pomodoro";
 
 const now = Date.parse("2026-11-14T06:00:00Z");
@@ -88,4 +93,50 @@ test("resets today's count after midnight and restores a finished session once",
   expect(setPomodoroDuration(restored.state, "focus", 50).durations.focus).toBe(
     50,
   );
+});
+
+test("keeps running or paused pomodoro state in memory when localStorage is unavailable", () => {
+  resetPomodoroMemoryCache();
+  vi.stubGlobal("localStorage", {
+    getItem: () => {
+      throw new Error("denied");
+    },
+    setItem: () => {
+      throw new Error("denied");
+    },
+  });
+  try {
+    const running = startPomodoro(createPomodoroState(now), now);
+    writePomodoroState(running);
+    const readRunning = readPomodoroState(now + 10_000);
+    expect(readRunning.phase).toEqual(running.phase);
+
+    const paused = pausePomodoro(running, now + 30_000);
+    writePomodoroState(paused);
+    const readPaused = readPomodoroTick(now + 40_000);
+    expect(readPaused.state.phase).toEqual(paused.phase);
+    expect(readPaused.finished).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+    resetPomodoroMemoryCache();
+  }
+});
+
+test("keeps an active timer running instead of resetting when re-selecting the same task", () => {
+  const first = assignPomodoroTask(
+    createPomodoroState(now),
+    { id: "t1", title: "写作" },
+    now,
+  );
+  const paused = pausePomodoro(first, now + 60_000);
+  const resumed = assignPomodoroTask(
+    paused,
+    { id: "t1", title: "写作" },
+    now + 120_000,
+  );
+  expect(resumed.phase).toEqual({
+    kind: "running",
+    mode: "focus",
+    endsAt: now + 120_000 + 24 * 60_000,
+  });
 });

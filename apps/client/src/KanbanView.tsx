@@ -11,6 +11,7 @@ import {
 import { projectStorage, workspace } from "./storage";
 import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import { ProjectIcon } from "./ProjectIcon";
+import { PraxisIcon } from "./PersonalTaskComposer";
 import { TaskDetailsButton } from "./TaskDetailsButton";
 import { TaskCompletionButton } from "./TaskCompletionButton";
 import { animateTaskCompletion } from "./task-completion-motion";
@@ -226,9 +227,60 @@ export function KanbanView({
       !!task.executionDate ||
       !!task.important;
 
+    const hasActions =
+      task.status !== "cancelled" && task.status !== "completed";
+    const showFooter = hasMeta || hasActions;
+    const actions = hasActions ? (
+      <div
+        className={`kanban-card-actions${hasMeta ? "" : " is-quiet"}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="focus-whisper-btn is-visible kanban-focus-btn"
+          disabled={locked}
+          title="开始专注"
+          aria-label={`专注：${task.title}`}
+          onClick={() => focusTask(task)}
+        >
+          <ProjectIcon name="play" />
+        </button>
+        {task.status === "todo" && (
+          <button
+            type="button"
+            className="chip-btn kanban-move-btn"
+            disabled={locked}
+            onClick={() => choose(task, "in_progress")}
+          >
+            推进
+          </button>
+        )}
+        {task.status === "in_progress" && (
+          <button
+            type="button"
+            className="chip-btn kanban-move-btn"
+            disabled={locked}
+            onClick={() => choose(task, "completed")}
+          >
+            完成
+          </button>
+        )}
+        {task.status === "blocked" && (
+          <button
+            type="button"
+            className="chip-btn kanban-move-btn"
+            disabled={locked}
+            onClick={() => choose(task, "todo")}
+          >
+            恢复
+          </button>
+        )}
+      </div>
+    ) : null;
+
     return (
       <article
-        className={`kanban-card${task.status === "completed" ? " completed" : ""}${task.status === "cancelled" ? " cancelled" : ""}`}
+        className={`kanban-card${task.status === "completed" ? " completed" : ""}${task.status === "cancelled" ? " cancelled" : ""}${draggedId === task.taskId ? " is-dragging" : ""}`}
         key={task.taskId}
         draggable={!locked && task.status !== "cancelled"}
         data-task-id={task.taskId}
@@ -275,10 +327,10 @@ export function KanbanView({
         {task.statusReason && (
           <p className="kanban-card-reason">{task.statusReason}</p>
         )}
-        <div className="kanban-card-footer">
-          <div className="kanban-card-meta">
+        {showFooter && (
+          <div className="kanban-card-footer">
             {hasMeta && (
-              <>
+              <div className="kanban-card-meta">
                 {childTasks.length > 0 && (
                   <span className="kanban-meta-subtasks num">
                     {doneChildren}/{childTasks.length} 子任务
@@ -297,59 +349,11 @@ export function KanbanView({
                 {task.important && (
                   <span className="kanban-important">重要</span>
                 )}
-              </>
+              </div>
             )}
+            {actions}
           </div>
-          {task.status !== "cancelled" && (
-            <div
-              className="kanban-card-actions"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {task.status !== "completed" && (
-                <button
-                  type="button"
-                  className="focus-whisper-btn is-visible kanban-focus-btn"
-                  disabled={locked}
-                  title="开始专注"
-                  aria-label={`专注：${task.title}`}
-                  onClick={() => focusTask(task)}
-                >
-                  <ProjectIcon name="play" />
-                </button>
-              )}
-              {task.status === "todo" && (
-                <button
-                  type="button"
-                  className="chip-btn kanban-move-btn"
-                  disabled={locked}
-                  onClick={() => choose(task, "in_progress")}
-                >
-                  推进
-                </button>
-              )}
-              {task.status === "in_progress" && (
-                <button
-                  type="button"
-                  className="chip-btn kanban-move-btn"
-                  disabled={locked}
-                  onClick={() => choose(task, "completed")}
-                >
-                  完成
-                </button>
-              )}
-              {task.status === "blocked" && (
-                <button
-                  type="button"
-                  className="chip-btn kanban-move-btn"
-                  disabled={locked}
-                  onClick={() => choose(task, "todo")}
-                >
-                  恢复
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        )}
       </article>
     );
   }
@@ -488,10 +492,13 @@ export function KanbanView({
               }}
             >
               <h3 id={headingId + "-" + status}>
-                <span>
-                  {status === "cancelled" ? "已取消" : taskStates[status]}
+                <span className="kanban-col-title">
+                  <span className="kanban-status-dot" aria-hidden="true" />
+                  <span>
+                    {status === "cancelled" ? "已取消" : taskStates[status]}
+                  </span>
                 </span>
-                <small className="num">{cards.length}</small>
+                <small className="kanban-col-count num">{cards.length}</small>
               </h3>
               {status === "todo" && projectId && canCreate && (
                 <>
@@ -503,11 +510,14 @@ export function KanbanView({
                       void submitTodo();
                     }}
                   >
+                    <span className="kanban-inline-plus" aria-hidden="true">
+                      <PraxisIcon name="plus" size={14} />
+                    </span>
                     <input
                       ref={todoInputRef}
                       aria-label="待办列添加任务"
                       value={todoDraft}
-                      placeholder="+ 添加任务…"
+                      placeholder="添加任务…"
                       autoComplete="off"
                       enterKeyHint="done"
                       disabled={

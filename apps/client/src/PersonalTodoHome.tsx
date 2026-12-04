@@ -138,18 +138,6 @@ export function PersonalTodoHome({
     [pending, setPending] = useState<Attempt | null>(null),
     [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
-  const [undo, setUndo] = useState<{
-    attempt: Attempt;
-    expiresAt: number;
-  } | null>(null);
-  const undoCandidate = useRef<{
-    scopeKey: string;
-    taskId: string;
-    title: string;
-    change: PersonalTaskChange;
-    expiresAt: number;
-    expectedVersion?: number;
-  } | null>(null);
   const knownScope = useRef<string | null>(null);
   const rejection = useRef<string | null>(null);
   const alive = useRef(false),
@@ -199,42 +187,9 @@ export function PersonalTodoHome({
       setBase(next);
       if (knownScope.current && knownScope.current !== next.scopeKey) {
         setSelectedId(null);
-        setUndo(null);
-        undoCandidate.current = null;
         rejection.current = null;
       }
       knownScope.current = next.scopeKey;
-      const candidate = undoCandidate.current;
-      if (
-        candidate &&
-        candidate.expiresAt > Date.now() &&
-        candidate.scopeKey === next.scopeKey
-      ) {
-        const exists =
-          candidate.change.type === "restore"
-            ? next.trash?.some((t) => t.id === candidate.taskId)
-            : next.query.task(candidate.taskId);
-        const deletedVersion = next.trash?.find(
-          (t) => t.id === candidate.taskId,
-        )?.version;
-        if (
-          exists &&
-          (candidate.expectedVersion === undefined ||
-            candidate.expectedVersion === deletedVersion)
-        )
-          setUndo(
-            (current) =>
-              current ?? {
-                attempt: {
-                  base: next,
-                  taskId: candidate.taskId,
-                  title: candidate.title,
-                  change: candidate.change,
-                },
-                expiresAt: candidate.expiresAt,
-              },
-          );
-      }
       setNow(new Date());
       setStale(false);
       setError(rejection.current ?? "");
@@ -250,17 +205,6 @@ export function PersonalTodoHome({
       }
     }
   }, [port]);
-  useEffect(() => {
-    if (!undo) return;
-    const timer = window.setTimeout(
-      () => {
-        setUndo(null);
-        undoCandidate.current = null;
-      },
-      Math.max(0, undo.expiresAt - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [undo]);
   useEffect(() => {
     alive.current = true;
     void refresh();
@@ -330,12 +274,10 @@ export function PersonalTodoHome({
     setBusy(true);
     setError("");
     rejection.current = null;
-    setUndo(null);
-    undoCandidate.current = null;
     let committed = false;
     let clearMotion = () => {};
     try {
-      const receipt = await port.change(next.base, next.taskId, next.change);
+      await port.change(next.base, next.taskId, next.change);
       committed = true;
       if (next.change.type === "status" && next.change.status === "completed") {
         clearMotion = await animateTaskCompletion(next.taskId);
@@ -373,23 +315,6 @@ export function PersonalTodoHome({
       } else if (alive.current) {
         setHandoff(null);
       }
-      if (next.change.type === "status" && receipt?.operationId)
-        undoCandidate.current = {
-          scopeKey: next.base.scopeKey,
-          taskId: next.taskId,
-          title: next.title,
-          change: { type: "undoStatus", operationId: receipt.operationId },
-          expiresAt: Date.now() + 10000,
-        };
-      else if (next.change.type === "delete")
-        undoCandidate.current = {
-          scopeKey: next.base.scopeKey,
-          taskId: next.taskId,
-          title: next.title,
-          change: { type: "restore" },
-          expiresAt: Date.now() + 10000,
-          expectedVersion: next.base.query.task(next.taskId)!.version + 1,
-        };
       attempt.current = null;
       if (alive.current) {
         setPending(null);
@@ -785,20 +710,6 @@ export function PersonalTodoHome({
             callbacks.current.onChanged?.();
           }}
         />
-      )}
-      {undo && undo.expiresAt > Date.now() && (
-        <p className="personal-todo-notice" role="status">
-          10秒内可撤销{" "}
-          <button
-            type="button"
-            disabled={locked}
-            onClick={() => {
-              if (undo.expiresAt > Date.now()) void perform(undo.attempt);
-            }}
-          >
-            撤销上次操作
-          </button>
-        </p>
       )}
       {handoff && base && (
         <NextStepBanner

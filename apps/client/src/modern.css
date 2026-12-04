@@ -158,9 +158,6 @@
   font-size: 16px;
   font-weight: 500;
 }
-.workspace.modern-workspace .reference-day .task-drag-handle {
-  margin-left: -18px;
-}
 .workspace.modern-workspace .task-meta {
   font-size: 12px;
   color: var(--text-secondary);

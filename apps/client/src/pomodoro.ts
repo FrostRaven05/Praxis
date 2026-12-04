@@ -166,6 +166,9 @@ export function assignPomodoroTask(
   task: { id: string; title: string },
   now: number,
 ): PomodoroState {
+  if (state.task?.id === task.id && state.phase.kind !== "idle") {
+    return startPomodoro(withPomodoroDay({ ...state, task }, now), now);
+  }
   const current = withPomodoroDay(
     { ...stopPomodoro(state), task, mode: "focus" },
     now,
@@ -269,22 +272,48 @@ export function restorePomodoroState(
 export const pomodoroStorageKey = "praxis.pomodoro.v1";
 export const pomodoroChanged = "praxis-pomodoro";
 
-export function readPomodoroState(now = Date.now()): PomodoroState {
+let memoryPomodoroState: PomodoroState | null = null;
+
+export function resetPomodoroMemoryCache() {
+  memoryPomodoroState = null;
+}
+
+export function readPomodoroTick(now = Date.now()): PomodoroTick {
   try {
-    return restorePomodoroState(
-      JSON.parse(localStorage.getItem(pomodoroStorageKey) || "null"),
-      now,
-    ).state;
+    const raw =
+      typeof localStorage !== "undefined"
+        ? localStorage.getItem(pomodoroStorageKey)
+        : null;
+    if (raw) {
+      const restored = restorePomodoroState(JSON.parse(raw), now);
+      memoryPomodoroState = restored.state;
+      return restored;
+    }
   } catch {
-    return createPomodoroState(now);
+    /* Fall back to in-memory state when storage is restricted. */
   }
+  if (memoryPomodoroState) {
+    const ticked = tickPomodoro(memoryPomodoroState, now);
+    memoryPomodoroState = ticked.state;
+    return ticked;
+  }
+  return { state: createPomodoroState(now), finished: null };
+}
+
+export function readPomodoroState(now = Date.now()): PomodoroState {
+  return readPomodoroTick(now).state;
 }
 
 export function writePomodoroState(state: PomodoroState) {
+  memoryPomodoroState = state;
   try {
-    localStorage.setItem(pomodoroStorageKey, JSON.stringify(state));
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(pomodoroStorageKey, JSON.stringify(state));
+    }
   } catch {
-    /* 隐私模式写不进本地记录时，设置仍留在当前页面。 */
+    /* 隐私模式写不进本地记录时，设置仍留在当前会话内存。 */
   }
-  window.dispatchEvent(new CustomEvent(pomodoroChanged, { detail: state }));
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(pomodoroChanged, { detail: state }));
+  }
 }

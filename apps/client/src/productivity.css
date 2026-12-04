@@ -411,13 +411,21 @@
   gap: 10px;
   font-size: 12px;
   color: var(--ink-3);
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 44%;
   margin-left: auto;
 }
 .workspace.modern-workspace .reference-day .task-trail-proj {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+.workspace.modern-workspace .reference-day .task-trail-proj > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .workspace.modern-workspace .reference-day .row-actions,
 .workspace.modern-workspace .simple-inbox .row-actions {

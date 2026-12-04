@@ -2,13 +2,13 @@ import { feedbackMessage } from "./feedback-message";
 import { useLanRefresh } from "./useLanRefresh";
 import { prepareDailyTasks } from "./daily-preparation";
 import { SyncedNotes } from "./SyncedNotes";
-import { SubtaskComposer } from "./SubtaskComposer";
 import { TrashView } from "./TrashView";
 import { ReviewView } from "./ReviewView";
 import { RepeatView } from "./RepeatView";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -17,14 +17,13 @@ import { TaskPanelIcon } from "./TaskPanelIcon";
 import { DatePicker } from "./DatePicker";
 import { shiftCalendarDate } from "./calendar-controls";
 import { invoke } from "./native-recovery";
-import { readPersonalWork } from "./personal-task-storage";
+import { personalTasks, readPersonalWork } from "./personal-task-storage";
 import {
   calendarDate,
   deadlineToLocal,
   deadlineFromLocal,
   dayRows,
   timeLabel,
-  planConflict,
   subtree,
   terminal,
   type WorkSnapshot,
@@ -33,8 +32,12 @@ import {
   type TimeValue,
 } from "@praxis/application";
 import { RetriableCommands } from "../../../packages/application/src/retriable-commands";
-import { RelatedRecords } from "./RelatedRecords";
 import { PraxisIcon } from "./PersonalTaskComposer";
+import { reminderLabel, specificDateLabel } from "./TaskPanelFields";
+import { TaskDescription, TaskSubtitle } from "./TaskDescription";
+import { TaskProjectControl } from "./TaskProjectControl";
+import { TaskSubtasks } from "./TaskSubtasks";
+import { TaskPanelActions } from "./TaskPanelActions";
 import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import "./productivity.css";
 import "./task-editor.css";
@@ -448,6 +451,10 @@ export function ProductivityView({
         {editorOnly && <button onClick={closeEditor}>关闭任务编辑</button>}
       </section>
     );
+  const currentEditTask =
+    edit && edit !== "new"
+      ? (data.tasks.find((t) => t.id === edit.id) ?? edit)
+      : null;
   const overlays = (
     <>
       {edit && (
@@ -455,31 +462,27 @@ export function ProductivityView({
           className={`work-overlay task-editor-overlay ${edit === "new" ? "quick-task-overlay" : "task-properties-overlay"}`}
           role="dialog"
           aria-modal="true"
-          aria-label="任务属性"
+          aria-label={edit === "new" ? "添加任务" : "任务详情"}
         >
-          <div>
-            {shownError && <p role="alert">{feedbackMessage(shownError)}</p>}
-            <TaskEditor
-              key={edit === "new" ? "new" : edit.id}
-              task={edit === "new" ? null : edit}
-              initialPlan={
-                renderToday && tab === "today"
-                  ? { kind: "date", date }
-                  : null
-              }
-              onCreated={onTaskCreated}
-              data={data}
-              zone={zone}
-              save={save}
-              onSplitSaved={async () => {
-                await refresh();
-                onChanged();
-                closeEditor();
-              }}
-              close={closeEditor}
-              confirm={setConfirm}
-            />
-          </div>
+          <TaskEditor
+            key={edit === "new" ? "new" : edit.id}
+            task={currentEditTask}
+            initialPlan={
+              renderToday && tab === "today"
+                ? { kind: "date", date }
+                : null
+            }
+            error={shownError}
+            onCreated={onTaskCreated}
+            data={data}
+            zone={zone}
+            save={save}
+            onRefreshed={async () => {
+              await refresh();
+              onChanged();
+            }}
+            close={closeEditor}
+          />
         </div>
       )}
       {confirm && (
@@ -727,121 +730,143 @@ export function ProductivityView({
     </section>
   );
 }
-function TimeInput({
-  label,
-  value,
-  onChange,
-  zone,
-}: {
-  label: string;
-  value: TimeValue | null;
-  onChange: (v: TimeValue | null) => void;
-  zone: string;
-}) {
-  return (
-    <fieldset>
-      <legend>{label}</legend>
-      <select
-        aria-label={`${label}类型`}
-        value={value?.kind ?? "none"}
-        onChange={(e) =>
-          onChange(
-            e.target.value === "none"
-              ? null
-              : e.target.value === "date"
-                ? { kind: "date", date: calendarDate(new Date(), zone) }
-                : {
-                    kind: "instant",
-                    atUtc: new Date().toISOString(),
-                    displayTimezone: zone,
-                  },
-          )
-        }
-      >
-        <option value="none">未设置</option>
-        <option value="date">日期</option>
-        <option value="instant">确定时刻</option>
-      </select>
-      {value?.kind === "date" && (
-        <DatePicker
-          label={label}
-          value={value.date}
-          onChange={(date) => onChange({ ...value, date })}
-        />
-      )}{" "}
-      {value?.kind === "instant" && (
-        <>
-          <DatePicker
-            label={`${label}（本地时间）`}
-            mode="datetime"
-            value={deadlineToLocal(value.atUtc)}
-            onChange={(local) =>
-              onChange({ ...value, atUtc: deadlineFromLocal(local)! })
-            }
-          />
-          <small>本地时间输入 {timeLabel(value, zone)}</small>
-        </>
-      )}
-    </fieldset>
-  );
-}
 function TaskEditor({
   task,
   data,
   zone,
   save,
   close,
-  confirm,
-  onSplitSaved,
+  onRefreshed,
   initialPlan,
   onCreated,
+  error = "",
 }: {
   task: WorkTask | null;
   data: WorkSnapshot;
   zone: string;
   save: (a: Action) => Promise<boolean>;
   close: () => void;
-  onSplitSaved: () => Promise<void>;
-  confirm: (v: { action: Action; description: string }) => void;
+  onRefreshed: () => Promise<void>;
   initialPlan?: TimeValue | null;
   onCreated?: ((title: string, plan: TimeValue | null) => void) | undefined;
+  error?: string;
 }) {
   const [id] = useState(() => task?.id ?? crypto.randomUUID()),
     [title, setTitle] = useState(task?.title ?? ""),
     [notes, setNotes] = useState(task?.notes ?? ""),
     [plan, setPlan] = useState(task ? task.plan : (initialPlan ?? null)),
     [deadline, setDeadline] = useState(task?.deadline ?? null),
-    [followUp, setFollowUp] = useState(task?.followUp ?? null),
-    [priority, setPriority] = useState(task?.priority ?? 4),
-    [labels, setLabels] = useState(task?.labels ?? []),
-    [waitingFor, setWaitingFor] = useState(task?.waitingFor ?? ""),
-    [waitingNote, setWaitingNote] = useState(task?.waitingNote ?? ""),
     [project, setProject] = useState(task?.projectId ?? ""),
-    [parent, setParent] = useState(task?.parentId ?? ""),
-    [section, setSection] = useState(task?.sectionId ?? ""),
-    [preview, setPreview] = useState(false),
-    [saving, setSaving] = useState(false);
-  const [expanded, setExpanded] = useState(!!task);
+    [saving, setSaving] = useState(false),
+    [localError, setLocalError] = useState(""),
+    [subtaskRevision, setSubtaskRevision] = useState(0);
   const submitting = useRef(false);
-  const editorRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const originRef = useRef(document.activeElement as HTMLElement | null);
-  const closeRef = useRef(close);
-  closeRef.current = close;
+  const subtaskFlushRef = useRef<(() => Promise<boolean>) | null>(null);
+  const skipSubtaskCommitRef = useRef(false);
+  const isCompleted = task?.status === "completed";
+  const quickToday = calendarDate(new Date(), zone);
+  const quickTomorrow = shiftCalendarDate(quickToday, 1);
+  const planDate =
+    plan?.kind === "date"
+      ? plan.date
+      : plan?.kind === "instant"
+        ? calendarDate(new Date(plan.atUtc), zone)
+        : "";
+  const deadlineLocal =
+    deadline?.kind === "instant"
+      ? deadlineToLocal(deadline.atUtc)
+      : deadline?.kind === "date"
+        ? `${deadline.date}T09:00`
+        : "";
+  const deadlineDisplay =
+    deadline?.kind === "date"
+      ? specificDateLabel(deadline.date)
+      : reminderLabel(deadlineLocal);
+  const action = {
+    type: "task",
+    id,
+    ...(!task && plan ? { arrangeOnCreate: true } : {}),
+    expectedVersion: task?.version ?? null,
+    title: title.trim(),
+    notes,
+    plan,
+    deadline,
+    followUp: task?.followUp ?? null,
+    priority: task?.priority ?? 4,
+    labels: task?.labels ?? [],
+    waitingFor: task?.waitingFor ?? "",
+    waitingNote: task?.waitingNote ?? "",
+    projectId: task ? task.projectId : project || null,
+  };
+  const attributesDirty =
+    !!task &&
+    (title.trim() !== task.title ||
+      notes !== task.notes ||
+      JSON.stringify([plan, deadline]) !==
+        JSON.stringify([task.plan, task.deadline]));
+  useLayoutEffect(() => {
+    const input = titleRef.current;
+    if (!input) return;
+    input.style.height = "auto";
+    const contentHeight = input.scrollHeight + 2;
+    input.style.height = Math.min(contentHeight, 160) + "px";
+    input.style.overflowY = contentHeight > 160 ? "auto" : "hidden";
+  }, [title]);
+
+  const flushAttributes = useCallback(async () => {
+    if (submitting.current) return false;
+    if (subtaskFlushRef.current && !(await subtaskFlushRef.current()))
+      return false;
+    if (!task) return true;
+    if (!attributesDirty) return true;
+    if (!title.trim()) {
+      setLocalError("标题不能为空");
+      return false;
+    }
+    submitting.current = true;
+    setSaving(true);
+    setLocalError("");
+    try {
+      return await save(action);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }, [task, attributesDirty, title, save, action]);
+
+  const handleClose = useCallback(async () => {
+    if (submitting.current) return;
+    if (task) {
+      if (await flushAttributes()) close();
+      return;
+    }
+    close();
+  }, [task, flushAttributes, close]);
+
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+
   useEffect(() => {
     const origin = originRef.current;
     const root = editorRef.current;
     const handler = (event: KeyboardEvent) => {
-      if (document.querySelector(".date-picker-popover") || event.isComposing)
+      if (
+        document.querySelector(".date-picker-popover,.task-action-popover,dialog[open]") ||
+        event.isComposing
+      )
         return;
       if (event.key === "Escape" && !submitting.current) {
         event.preventDefault();
         event.stopPropagation();
-        closeRef.current();
+        void handleCloseRef.current();
       }
       if (event.key !== "Tab" || !root) return;
       const controls = Array.from(
         root.querySelectorAll<HTMLElement>(
-          'button,input,select,textarea,summary,[tabindex="0"]',
+          'button,input,select,textarea,summary,[tabindex="0"],[contenteditable="true"]',
         ),
       ).filter((e) => e.getClientRects().length && !e.matches(":disabled"));
       const first = controls[0],
@@ -860,426 +885,342 @@ function TaskEditor({
       if (origin?.isConnected) origin.focus();
     };
   }, []);
-  const quickToday = calendarDate(new Date(), zone);
-  const action = {
-    type: "task",
-    id,
-    ...(!task && plan ? { arrangeOnCreate: true } : {}),
-    expectedVersion: task?.version ?? null,
-    title,
-    notes,
-    plan,
-    deadline,
-    followUp,
-    priority,
-    labels,
-    waitingFor,
-    waitingNote,
-    projectId: task ? task.projectId : project || null,
-  };
-  const attributesDirty =
-    !!task &&
-    (title !== task.title ||
-      notes !== task.notes ||
-      priority !== task.priority ||
-      waitingFor !== task.waitingFor ||
-      waitingNote !== task.waitingNote ||
-      JSON.stringify([plan, deadline, followUp, labels]) !==
-        JSON.stringify([task.plan, task.deadline, task.followUp, task.labels]));
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (submitting.current || !title.trim()) return;
+    if (task) {
+      if (await flushAttributes()) close();
+      return;
+    }
+    submitting.current = true;
+    setSaving(true);
+    setLocalError("");
+    try {
+      if (await save(action)) {
+        onCreated?.(title.trim(), plan);
+        close();
+      }
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function toggleComplete() {
+    if (!task || submitting.current) return;
+    if (!(await flushAttributes())) return;
+    submitting.current = true;
+    setSaving(true);
+    setLocalError("");
+    try {
+      const base = await personalTasks.read();
+      await personalTasks.change(base, task.id, {
+        type: "status",
+        status: isCompleted ? "todo" : "completed",
+      });
+      await onRefreshed();
+    } catch (caught) {
+      setLocalError(errorText(caught));
+    } finally {
+      submitting.current = false;
+      setSaving(false);
+    }
+  }
+
+  const activeProjects = data.projects.filter(
+    (p) =>
+      !p.archivedAt && !["completed", "cancelled"].includes(p.status),
+  );
+  const shownError = localError || error;
+
   return (
-    <div
+    <aside
       ref={editorRef}
-      className={`work-dialog task-editor ${task ? "task-editor-existing" : "task-editor-quick"}`}
+      className={`reference-task-panel right-pane task-editor-panel ${task ? "task-editor-existing" : "task-editor-quick"}`}
+      aria-label={task ? "任务详情" : "添加任务"}
     >
-      <header className="task-editor-heading">
-        <h2>{task ? "任务详情" : "添加任务"}</h2>
-        <button
-          type="button"
-          aria-label="关闭任务编辑"
-          disabled={saving}
-          onClick={close}
-        >
-          <TaskPanelIcon name="close" />
-        </button>
-      </header>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (submitting.current) return;
-          if (planConflict({ plan, deadline }, zone) && !preview) {
-            setPreview(true);
-            return;
-          }
-          submitting.current = true;
-          setSaving(true);
-          try {
-            if (await save(action)) {
-              if (!task) onCreated?.(title.trim(), plan);
-              close();
-            }
-          } finally {
-            submitting.current = false;
-            setSaving(false);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (
-            (e.ctrlKey || e.metaKey) &&
-            e.key === "Enter" &&
-            !e.nativeEvent.isComposing
-          ) {
-            e.preventDefault();
-            e.currentTarget.requestSubmit();
-            return;
-          }
-          if (e.key === "Enter" && e.nativeEvent.isComposing)
-            e.preventDefault();
-        }}
-      >
-        <fieldset disabled={saving}>
-          <label>
-            标题{" "}
-            <input
-              aria-label="任务标题"
-              autoFocus
-              placeholder="准备做什么？"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setPreview(false);
-              }}
-              required
-              maxLength={1000}
-            />
-          </label>
-          {!task && (
-            <>
-              <div
-                className="task-date-options quick-task-dates"
-                aria-label="快速安排日期"
-              >
-                {[
-                  [quickToday, "今天"],
-                  [shiftCalendarDate(quickToday, 1), "明天"],
-                  ["", "没有日期"],
-                ].map(([date, caption]) => (
-                  <button
-                    key={caption}
-                    type="button"
-                    aria-pressed={
-                      date ? plan?.kind === "date" && plan.date === date : !plan
-                    }
-                    onClick={() => {
-                      setPlan(date ? { kind: "date", date } : null);
-                      setPreview(false);
-                    }}
-                  >
-                    {caption}
-                  </button>
-                ))}
-                <DatePicker
-                  label="快速任务日期"
-                  value={plan?.kind === "date" ? plan.date : ""}
-                  onChange={(date) => {
-                    setPlan(date ? { kind: "date", date } : null);
-                    setPreview(false);
-                  }}
-                />
-              </div>
-              <button
-                type="button"
-                className="quick-task-more"
-                aria-expanded={expanded}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? "收起选项" : "更多选项"}
-              </button>
-            </>
-          )}
-          <div className="task-editor-fields" hidden={!expanded}>
+      <header className="task-panel-toolbar">
+        {task ? (
+          <TaskProjectControl
+            taskId={task.id}
+            projectId={task.projectId}
+            disabled={saving}
+            onChanging={flushAttributes}
+            onChanged={onRefreshed}
+          />
+        ) : (
+          <div className="task-panel-project">
             <label>
-              说明{" "}
-              <textarea
-                value={notes}
-                onChange={(e) => {
-                  setNotes(e.target.value);
-                  setPreview(false);
-                }}
-              />
-            </label>
-            <label>
-              项目{" "}
+              <span>所属项目</span>
               <select
-                aria-label="任务项目"
-                disabled={!!task}
-                value={task ? (task.projectId ?? "") : project}
-                onChange={(e) => {
-                  setProject(e.target.value);
-                  setPreview(false);
-                }}
-              >
-                <option value="">独立任务</option>
-                {data.projects
-                  .filter(
-                    (p) =>
-                      !p.archivedAt &&
-                      !["completed", "cancelled"].includes(p.status),
-                  )
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              优先级{" "}
-              <select
-                aria-label="优先级"
-                value={priority}
-                onChange={(e) => {
-                  setPriority(Number(e.target.value));
-                  setPreview(false);
-                }}
-              >
-                {[1, 2, 3, 4].map((p) => (
-                  <option key={p} value={p}>
-                    P{p}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <TimeInput
-              label="计划"
-              value={plan}
-              onChange={(v) => {
-                setPlan(v);
-                setPreview(false);
-              }}
-              zone={zone}
-            />
-            <TimeInput
-              label="真实截止"
-              value={deadline}
-              onChange={(v) => {
-                setDeadline(v);
-                setPreview(false);
-              }}
-              zone={zone}
-            />
-            <TimeInput
-              label="跟进"
-              value={followUp}
-              onChange={(v) => {
-                setFollowUp(v);
-                setPreview(false);
-              }}
-              zone={zone}
-            />
-            {planConflict({ plan, deadline }, zone) && (
-              <p role="alert">计划晚于真实截止。允许保存，请确认两个值。</p>
-            )}
-            <fieldset>
-              <legend>标签（可取消选择）</legend>
-              {data.labels.map((l) => (
-                <label key={l.id}>
-                  <input
-                    type="checkbox"
-                    checked={labels.includes(l.id)}
-                    onChange={(e) => {
-                      setLabels(
-                        e.target.checked
-                          ? [...labels, l.id]
-                          : labels.filter((id) => id !== l.id),
-                      );
-                      setPreview(false);
-                    }}
-                  />
-                  {l.name}
-                </label>
-              ))}
-              {!data.labels.length && <p>可在“时区与标签”中创建可复用标签。</p>}
-            </fieldset>
-            <label>
-              等待对象{" "}
-              <input
-                value={waitingFor}
-                onChange={(e) => {
-                  setWaitingFor(e.target.value);
-                  setPreview(false);
-                }}
-              />
-            </label>
-            <label>
-              等待说明{" "}
-              <textarea
-                value={waitingNote}
-                onChange={(e) => {
-                  setWaitingNote(e.target.value);
-                  setPreview(false);
-                }}
-              />
-            </label>
-          </div>
-          {preview && (
-            <div className="work-preview">
-              <h3>保存预览</h3>
-              <p>
-                {title}（P{priority}，
-                {data.projects.find((p) => p.id === action.projectId)?.name ??
-                  "独立任务"}）
-              </p>
-              <p>
-                计划 {timeLabel(plan, zone)}；截止 {timeLabel(deadline, zone)}
-                ；跟进 {timeLabel(followUp, zone)}
-              </p>
-              <p>
-                标签：
-                {labels
-                  .map((id) => data.labels.find((l) => l.id === id)?.name)
-                  .join("、") || "无"}
-                。原文不会自动解析或删减。
-              </p>
-            </div>
-          )}
-          <div className="task-editor-actions">
-            <span>
-              {task
-                ? "Ctrl + Enter 保存"
-                : plan
-                  ? `保存到 ${timeLabel(plan, zone)}`
-                  : "保存到收件箱，Enter 添加"}
-            </span>
-            <button type="submit" className="primary" disabled={!title.trim()}>
-              {preview ? "确认保存" : task ? "保存修改" : "添加任务"}
-            </button>
-            <button type="button" onClick={close}>
-              取消
-            </button>
-          </div>
-        </fieldset>
-      </form>
-      {task && (
-        <>
-          <details>
-            <summary>移动、分区与父子关系</summary>
-            <p>
-              兼容保留多级树；子任务继承父项分区，移动保留整个子树及原排序。
-            </p>
-            <label>
-              目标项目{" "}
-              <select
+                aria-label="所属项目"
+                disabled={saving}
                 value={project}
-                onChange={(e) => {
-                  setProject(e.target.value);
-                  setParent("");
-                  setSection("");
-                }}
+                onChange={(e) => setProject(e.target.value)}
               >
-                <option value="">独立任务</option>
-                {data.projects.map((p) => (
+                <option value="">无</option>
+                {activeProjects.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>
                 ))}
               </select>
             </label>
-            <label>
-              父任务{" "}
-              <select
-                value={parent}
-                onChange={(e) => setParent(e.target.value)}
-              >
-                <option value="">顶层任务</option>
-                {data.tasks
-                  .filter(
-                    (t) =>
-                      t.projectId === (project || null) &&
-                      !subtree(data.tasks, task.id).some(
-                        (x) => x.id === t.id,
-                      ) &&
-                      !terminal(t),
-                  )
-                  .map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              分区{" "}
-              <select
-                aria-label="分区"
-                disabled={!!parent}
-                value={section}
-                onChange={(e) => setSection(e.target.value)}
-              >
-                <option value="">未分区</option>
-                {data.sections
-                  .filter((s) => s.projectId === project)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
+          </div>
+        )}
+        <div className="task-panel-toolbar-actions">
+          <button
+            type="button"
+            className="task-panel-dismiss"
+            aria-label="关闭任务编辑"
+            title="收起详情"
+            disabled={saving}
+            onClick={() => void handleClose()}
+          >
+            <TaskPanelIcon name="close" />
+          </button>
+        </div>
+      </header>
+      <div className="task-panel-scroll">
+        <form
+          id="work-task-editor-form"
+          className="task-panel-form"
+          aria-label={task ? "编辑任务" : "添加任务"}
+          onSubmit={(e) => void handleSubmit(e)}
+          onKeyDown={(e) => {
+            if (
+              (e.ctrlKey || e.metaKey) &&
+              e.key === "Enter" &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault();
+              e.currentTarget.requestSubmit();
+            }
+          }}
+        >
+          <fieldset disabled={saving}>
+            <div className="task-panel-intro">
+              <label className="sr-only" htmlFor="work-panel-title">
+                任务标题
+              </label>
+              <textarea
+                ref={titleRef}
+                id="work-panel-title"
+                aria-label="任务标题"
+                className="task-panel-title"
+                rows={1}
+                autoFocus={!task}
+                placeholder="准备做什么？"
+                value={title}
+                maxLength={1000}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (localError) setLocalError("");
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    !task &&
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+              />
+              <TaskSubtitle
+                value={notes}
+                disabled={saving}
+                onChange={setNotes}
+              />
+              <div className="task-date-options" aria-label="安排日期快捷选项">
+                <button
+                  type="button"
+                  aria-pressed={planDate === quickToday}
+                  disabled={saving || isCompleted}
+                  onClick={() => setPlan({ kind: "date", date: quickToday })}
+                >
+                  今天
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={planDate === quickTomorrow}
+                  disabled={saving || isCompleted}
+                  onClick={() => setPlan({ kind: "date", date: quickTomorrow })}
+                >
+                  明天
+                </button>
+                <DatePicker
+                  value={planDate}
+                  onChange={(d) => setPlan(d ? { kind: "date", date: d } : null)}
+                  label="安排日期"
+                  disabled={saving || isCompleted}
+                  className={
+                    !!planDate &&
+                    planDate !== quickToday &&
+                    planDate !== quickTomorrow
+                      ? "selected task-date-chip"
+                      : "task-date-chip"
+                  }
+                  display={
+                    !planDate ||
+                    planDate === quickToday ||
+                    planDate === quickTomorrow
+                      ? "选择日期"
+                      : specificDateLabel(planDate)
+                  }
+                />
+                <button
+                  type="button"
+                  aria-pressed={!planDate}
+                  disabled={saving || isCompleted}
+                  onClick={() => setPlan(null)}
+                >
+                  没有日期
+                </button>
+              </div>
+            </div>
+            <div className="task-panel-field task-reminder">
+              <TaskPanelIcon name="clock" />
+              <DatePicker
+                id="work-panel-deadline"
+                label="提醒"
+                mode="datetime"
+                clearable
+                className="date-picker-field"
+                value={deadlineLocal}
+                disabled={saving}
+                display={deadlineDisplay}
+                onChange={(local) => {
+                  if (!local) {
+                    setDeadline(null);
+                    return;
+                  }
+                  const atUtc = deadlineFromLocal(local);
+                  setDeadline(
+                    atUtc
+                      ? { kind: "instant", atUtc, displayTimezone: zone }
+                      : null,
+                  );
+                }}
+              />
+            </div>
+            {task && (
+              <TaskSubtasks
+                key={`${task.id}:${subtaskRevision}`}
+                taskId={task.id}
+                revision={task.version}
+                disabled={saving}
+                flushRef={subtaskFlushRef}
+                skipAutoCommitRef={skipSubtaskCommitRef}
+                onChanged={onRefreshed}
+              />
+            )}
+            <TaskDescription
+              value={notes}
+              disabled={saving}
+              onChange={setNotes}
+            />
+          </fieldset>
+        </form>
+        {shownError && (
+          <p className="task-panel-feedback error" role="alert">
+            {feedbackMessage(shownError)}
+          </p>
+        )}
+      </div>
+      {task && (saving || attributesDirty) && (
+        <footer className="task-panel-footer" role="status" aria-live="polite">
+          <span>
+            <span className="status-dot" />
+            {saving ? "正在保存…" : "关闭时自动保存 · Ctrl+Enter 立即保存"}
+          </span>
+        </footer>
+      )}
+      <div className="task-panel-bottom-bar">
+        {task ? (
+          <>
             <button
-              disabled={attributesDirty || saving}
+              type="button"
+              className="task-panel-focus-btn"
+              disabled={saving || isCompleted}
               onClick={() => {
-                const tree = subtree(data.tasks, task.id);
-                confirm({
-                  action: {
-                    type: "move",
-                    id: task.id,
-                    expectedVersion: task.version,
-                    projectId: project || null,
-                    parentId: parent || null,
-                    sectionId: section || null,
-                    confirmCount: tree.length,
-                    expectedTasks: data.tasks.map((t) => [t.id, t.version]),
-                  },
-                  description: `将移动 ${tree.length} 项：${tree.map((t) => t.title).join("、")}。父子归属一起更新，失效下一步将清除。`,
-                });
+                void flushAttributes();
+                writePomodoroState(
+                  assignPomodoroTask(
+                    readPomodoroState(),
+                    { id: task.id, title: title.trim() || task.title },
+                    Date.now(),
+                  ),
+                );
               }}
             >
-              预览移动
+              <TaskPanelIcon name="play" />
+              <span>用番茄钟专注</span>
             </button>
-          </details>
-          {attributesDirty ? (
-            <p>请先保存或取消属性修改，再移动或拆分任务。</p>
-          ) : (
-            <SubtaskComposer
-              task={{
-                taskId: task.id,
-                title: task.title,
-                status: task.status,
-                version: task.version,
-                createdAt: task.createdAt,
-                executionDate:
-                  data.legacyPlans.find((p) => p.taskId === task.id)?.date ??
-                  null,
-                completionDate: null,
+            {attributesDirty ? (
+              <button
+                type="submit"
+                form="work-task-editor-form"
+                className="task-panel-complete-btn task-panel-save-btn"
+                disabled={saving || !title.trim()}
+              >
+                {saving ? "保存中…" : "保存修改"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="task-panel-complete-btn"
+                disabled={saving}
+                onClick={() => void toggleComplete()}
+              >
+                {isCompleted ? "标为未完成" : "完成"}
+              </button>
+            )}
+            <TaskPanelActions
+              taskId={task.id}
+              disabled={saving}
+              onBeforeDelete={() => {
+                skipSubtaskCommitRef.current = true;
               }}
-              onSaved={onSplitSaved}
+              onDeleteFailed={() => {
+                skipSubtaskCommitRef.current = false;
+              }}
+              onClose={close}
+              onChanged={async () => {
+                setSubtaskRevision((value) => value + 1);
+                await onRefreshed();
+              }}
+              onRefined={(value) => {
+                setTitle(value.title);
+                setNotes(value.notes);
+              }}
             />
-          )}
-          <RelatedRecords targetType="task" targetId={task.id} />
-          <details>
-            <summary>任务活动</summary>
-            {data.events
-              .filter((e) => e.entityId === task.id)
-              .map((e) => (
-                <p key={e.id}>
-                  <span>{e.occurredAt}</span>{" "}
-                  <span>{e.payload.action.type}</span>
-                </p>
-              ))}
-          </details>
-        </>
-      )}
-    </div>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="task-panel-complete-btn"
+              disabled={saving}
+              onClick={close}
+            >
+              取消
+            </button>
+            <button
+              type="submit"
+              form="work-task-editor-form"
+              className="task-panel-focus-btn"
+              disabled={saving || !title.trim()}
+            >
+              {saving ? "添加中…" : "添加任务"}
+            </button>
+          </>
+        )}
+      </div>
+    </aside>
   );
 }
 function ZoneEditor({

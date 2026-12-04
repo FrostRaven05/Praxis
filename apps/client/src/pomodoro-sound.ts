@@ -33,6 +33,7 @@ export const pomodoroAmbienceVariants = catalogue.categories;
 
 let generation = 0;
 let current: { stop: () => void } | null = null;
+let currentKind: PomodoroAmbience | null = null;
 let audio: AudioContext | null = null;
 
 function context(): AudioContext {
@@ -43,6 +44,11 @@ function context(): AudioContext {
 function halt() {
   current?.stop();
   current = null;
+  currentKind = null;
+}
+
+export function currentPomodoroAmbience(): PomodoroAmbience | null {
+  return currentKind;
 }
 
 export function warmPomodoroAudio() {
@@ -70,6 +76,7 @@ export async function playPomodoroAmbience(
 ) {
   const ticket = ++generation;
   halt();
+  currentKind = kind;
   const url = fileUrl(kind, variantId);
   const pair = [new Audio(url), new Audio(url)];
   for (const item of pair) {

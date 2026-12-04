@@ -989,6 +989,7 @@ export function App() {
       >
         {canArrange && (
           <button
+            type="button"
             className="task-drag-handle"
             disabled={planLocked}
             aria-label={`拖动排序：${item.title}`}
@@ -996,8 +997,13 @@ export function App() {
             title="拖动排序；方向键调整顺序与时段"
             onKeyDown={(event) => moveWithKeyboard(event, item.planId)}
           >
-            <svg viewBox="0 0 16 20" aria-hidden="true">
-              <path d="M5 4h.01M11 4h.01M5 10h.01M11 10h.01M5 16h.01M11 16h.01" />
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="5.5" cy="3.5" r="1.15" />
+              <circle cx="10.5" cy="3.5" r="1.15" />
+              <circle cx="5.5" cy="8" r="1.15" />
+              <circle cx="10.5" cy="8" r="1.15" />
+              <circle cx="5.5" cy="12.5" r="1.15" />
+              <circle cx="10.5" cy="12.5" r="1.15" />
             </svg>
           </button>
         )}
@@ -1603,18 +1609,17 @@ export function App() {
         )}
         {desktopAvailable && (
           <div className="sidebar-bottom sidebar-userbar">
-            <AccountButton disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)} onClick={() => { setSettingsSection("account"); setAccountOpen(true); }} />
-            <LanSyncStatus onRefresh={synced} />
-            <button
-              type="button"
-              className="sidebar-more icon-btn"
-              aria-label="设置"
-              title="设置"
-              disabled={projectBusy || planningBusy || inboxBusy}
+            <AccountButton
+              variant="sidebar"
+              disabled={
+                projectBusy ||
+                planningBusy ||
+                inboxBusy ||
+                (view === "day" && planLocked)
+              }
               onClick={openSettings}
-            >
-              <PraxisIcon name="settings" size={16} />
-            </button>
+            />
+            <LanSyncStatus onRefresh={synced} />
           </div>
         )}
       </aside>

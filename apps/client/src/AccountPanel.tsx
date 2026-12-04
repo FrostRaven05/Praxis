@@ -15,9 +15,11 @@ export type SettingsSection = "account" | "general";
 export function AccountButton({
   onClick,
   disabled = false,
+  variant = "panel",
 }: {
   onClick: () => void;
   disabled?: boolean;
+  variant?: "panel" | "sidebar";
 }) {
   const [status, setStatus] = useState<AccountStatus | null>(null);
   useEffect(() => {
@@ -38,14 +40,29 @@ export function AccountButton({
   }, []);
   const user = status?.user;
   const initial = (user?.displayName || "").trim().slice(0, 1).toUpperCase();
+  const sidebar = variant === "sidebar";
+  const primaryLabel = user?.displayName || (sidebar ? "登录账号" : "登录 Praxis 账号");
+  const secondaryLabel = sidebar
+    ? "账号与设置"
+    : user?.email || "开启云同步与 AI 助手";
+  const titleText = sidebar
+    ? user?.displayName
+      ? `${user.displayName} · 账号与设置`
+      : "登录账号与设置"
+    : user?.displayName || "登录 Praxis 账号";
+  const ariaLabel = sidebar
+    ? user?.displayName
+      ? `账号与设置：${user.displayName}`
+      : "登录账号与设置"
+    : `账号：${user?.displayName || "未登录"}`;
   return (
     <button
       className="sidebar-account"
       type="button"
       disabled={disabled}
       onClick={onClick}
-      title={user?.displayName || "登录 Praxis 账号"}
-      aria-label={`账号：${user?.displayName || "未登录"}`}
+      title={titleText}
+      aria-label={ariaLabel}
     >
       <span className="account-avatar" aria-hidden="true">
         {initial || (
@@ -64,8 +81,8 @@ export function AccountButton({
         )}
       </span>
       <span className="account-button-text">
-        <strong>{user?.displayName || "登录 Praxis 账号"}</strong>
-        <small>{user?.email || "开启云同步与 AI 助手"}</small>
+        <strong>{primaryLabel}</strong>
+        <small>{secondaryLabel}</small>
       </span>
       <svg
         className="account-button-arrow svg-icon"

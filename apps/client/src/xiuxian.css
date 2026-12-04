@@ -466,10 +466,6 @@
   color: var(--primary-text);
   font-size: 13px;
 }
-.personal-todo-notice {
-  background: color-mix(in srgb, var(--primary) 30%, var(--surface));
-  color: var(--primary-text);
-}
 
 /* Paper cards shared by projects, settings and daily practice */
 .modern-workspace .project-summary,
@@ -945,7 +941,7 @@
   transition: width 220ms ease;
 }
 
-.workspace.modern-workspace .sidebar :is(.nav-item, .sidebar-more, .lan-sync-icon) svg,
+.workspace.modern-workspace .sidebar :is(.nav-item, .lan-sync-icon) svg,
 .pm-app .pm-top .pm-icon svg,
 .pm-app nav.pm-bottom button svg {
   color: var(--primary-text);

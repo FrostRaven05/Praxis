@@ -320,12 +320,12 @@
 .workspace.modern-workspace:has(.pomodoro-dock) > .personal-todo-home {
   padding-bottom: 96px;
 }
-@media (min-width: 1100px) {
+@media (min-width: 900px) {
   .workspace.modern-workspace:has(
       .task-detail,
       .personal-agent,
       .ai-planner-panel,
-      .right-pane
+      .right-pane:not(.task-editor-panel)
     )
     .pomodoro-dock.pomo-island {
     right: calc(var(--inspector-width, 340px) + 24px);

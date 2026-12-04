@@ -178,12 +178,10 @@
   opacity: 1;
 }
 .task-drag-handle svg {
-  width: 12px;
-  height: 18px;
-  stroke: currentColor;
-  stroke-width: 3;
-  stroke-linecap: round;
-  fill: none;
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke: none;
 }
 .reference-workspace .reference-task-panel {
   position: fixed;
@@ -583,7 +581,7 @@
   color: var(--text-tertiary);
   font-size: 13px;
 }
-@media (min-width: 1000px) {
+@media (min-width: 900px) {
   .reference-workspace .simple-inbox:has(.inbox-task-panel),
   .reference-workspace:has(.reference-task-panel) .reference-day {
     margin-right: var(--inspector-width);
@@ -600,7 +598,7 @@
     margin: 4px 0 0;
   }
 }
-@media (max-width: 999px) {
+@media (max-width: 899px) {
   .reference-workspace .reference-day {
     margin-right: 0;
   }

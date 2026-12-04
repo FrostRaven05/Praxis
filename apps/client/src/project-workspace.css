@@ -5,8 +5,14 @@
   margin: 0 auto;
   padding: 32px 32px 96px;
 }
+.workspace.modern-workspace .simple-project-workspace:has(.kanban-board) .today-content,
 .reference-workspace.todoist-workspace
-  .simple-project-workspace:has(.gantt-view, .kanban-board)
+  .simple-project-workspace:has(.kanban-board)
+  .today-content {
+  max-width: 1120px;
+}
+.reference-workspace.todoist-workspace
+  .simple-project-workspace:has(.gantt-view)
   .today-content {
   max-width: 960px;
 }
