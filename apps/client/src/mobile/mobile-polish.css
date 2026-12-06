@@ -616,11 +616,108 @@
 }
 
 .m-period-group.is-current .m-period-head h2 {
+  font-size: 14px;
+  font-weight: 650;
   color: var(--m-ink);
 }
 
 .m-period-group.is-current .m-period-head svg {
   color: var(--m-accent);
+}
+
+.m-period-group.is-current .m-task-sheet {
+  border: 1px solid color-mix(in oklch, var(--m-accent) 16%, var(--m-rule));
+  box-shadow:
+    0 4px 14px oklch(51% 0.12 276 / 0.05),
+    var(--m-shadow-sm);
+}
+
+.m-period-group.is-current button.m-period-empty-btn {
+  background: var(--m-raised);
+  border: 1px solid color-mix(in oklch, var(--m-accent) 16%, var(--m-rule));
+  color: var(--m-ink-2);
+  padding: 10px 12px;
+}
+
+.m-period-now-pill {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--m-accent-tint) 82%, transparent);
+  color: var(--m-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.m-period-temporal {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--m-ink-3);
+}
+
+.m-period-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pm-app button.m-period-peek {
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-ink-3);
+}
+
+.m-period-group.is-secondary {
+  gap: 4px;
+  opacity: 0.8;
+  transition: opacity 220ms var(--ease-out);
+}
+
+.m-period-group.is-secondary.is-empty,
+.m-period-group.is-secondary.is-collapsed {
+  opacity: 0.66;
+}
+
+.m-period-group.is-secondary:focus-within,
+.m-period-group.is-secondary:active {
+  opacity: 1;
+}
+
+.m-period-group.is-secondary .m-period-head h2 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--m-ink-3);
+}
+
+.m-period-group.is-secondary .m-task-sheet {
+  background: color-mix(in oklch, var(--m-raised) 64%, var(--m-paper));
+  border: 1px solid var(--m-rule);
+  box-shadow: none;
+  transition:
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out);
+}
+
+.m-period-group.is-secondary .m-task-row {
+  padding: 8px 10px 8px 8px;
+}
+
+.m-period-group.is-secondary .m-task-title {
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--m-ink-2);
+}
+
+.m-period-group.is-secondary .m-task-sub {
+  font-size: 11.5px;
+}
+
+.m-period-group.is-secondary button.m-task-focus {
+  background: var(--m-well);
+  color: var(--m-ink-3);
 }
 
 .m-period-count {

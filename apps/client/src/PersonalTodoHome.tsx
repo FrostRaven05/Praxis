@@ -26,8 +26,8 @@ import {
   type NextStepHandoff,
 } from "./next-step-handoff";
 import { NextStepBanner } from "./NextStepBanner";
-import { TaskAiInspiration } from "./TaskAiInspiration";
-import { planning } from "./PlanningPanel";
+import { PersonalAgentPanel } from "./PersonalAgentPanel";
+import { planning } from "./storage";
 import { calendarDate } from "@praxis/application";
 import type {
   PersonalTaskDraft,
@@ -681,7 +681,7 @@ export function PersonalTodoHome({
             onClick={onOpenAgent}
           >
             <PraxisIcon name="spark" size={13} />
-            <span>助手</span>
+            <span>现在做什么</span>
           </button>
         )}
       </header>
@@ -962,7 +962,7 @@ export function PersonalTodoHome({
                       setInspireTaskId(targetId);
                     }}
                   >
-                    帮我起个头 / 拆子任务
+                    拆成步骤
                   </button>
                 )}
                 {!useDailyActions && (
@@ -1023,21 +1023,13 @@ export function PersonalTodoHome({
           document.body,
         )}
       {inspireTaskId && (
-        <TaskAiInspiration
+        <PersonalAgentPanel
+          mode="task"
           taskId={inspireTaskId}
           onClose={() => setInspireTaskId(null)}
           onChanged={() => refreshFromDetails()}
-          {...(onPomodoroStarted || onStartPomodoro
-            ? {
-                onStartedPomodoro: () => {
-                  if (onPomodoroStarted) onPomodoroStarted();
-                  else {
-                    const current = readPomodoroState();
-                    if (current.task && onStartPomodoro) onStartPomodoro(current.task);
-                  }
-                },
-              }
-            : {})}
+          {...(onStartPomodoro ? { onStartPomodoro } : {})}
+          {...(onPomodoroStarted ? { onStartedPomodoro: onPomodoroStarted } : {})}
         />
       )}
       {useDailyActions && selectedTask && base && (

@@ -1,11 +1,5 @@
 import { invoke, isTauri } from "./native-recovery";
 import { Capacitor, registerPlugin } from "@capacitor/core";
-import {
-  calendarDate,
-  type Project,
-  type ProjectTask,
-  type WorkSnapshot,
-} from "@praxis/application";
 import type { AiRecoveryReadSet } from "@praxis/storage-mobile";
 import type {
   AiApplyCommand,
@@ -147,33 +141,4 @@ export const aiStorage = {
           adapter.undo(operationId, applyOperationId),
         ),
 };
-export async function desktopAiContext(
-  project: Project | null,
-  tasks: ProjectTask[],
-): Promise<AiGenerateRequest["context"]> {
-  if (project)
-    return invoke<AiGenerateRequest["context"]>("ai_project_snapshot", {
-      projectId: project.id,
-    });
-  const snapshot = await invoke<WorkSnapshot>("productivity_snapshot");
-  const freshTasks = tasks;
-  const timeZone =
-    snapshot.settings[0]?.timeZone ??
-    Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return {
-    date: calendarDate(new Date(), timeZone),
-    timeZone,
-    project: null,
-    tasks: freshTasks.map((t) => ({
-      id: t.taskId,
-      title: t.title,
-      status: t.status,
-      version: t.version,
-      dependencies: t.dependencies ?? [],
-      parentId: t.parentTaskId ?? null,
-      estimatedMinutes: null,
-    })),
-    source: null,
-  };
-}
 export { mobileAiContext, mobileAiLaunch } from "./ai-context-mobile";

@@ -16,6 +16,7 @@ import {
   type AiContextTask,
   type AiGenerateRequest,
   type AiRun,
+  type AiSource,
 } from "../../api/src/ai-contract";
 import { notePlainText } from "./task-note";
 
@@ -42,7 +43,7 @@ export function personalAgentSnapshot(
   metadata: AiContextTask[],
   projectId?: string,
   now = new Date(),
-  options?: { newProject?: boolean },
+  options?: { newProject?: boolean; source?: AiSource | null },
 ): PersonalAgentSnapshot {
   const readAt = now.toISOString();
   if (options?.newProject && !projectId) {
@@ -51,7 +52,7 @@ export function personalAgentSnapshot(
       timeZone: base.query.timeZone,
       project: null,
       tasks: [],
-      source: null,
+      source: options.source ?? null,
       personal: { scope: "new_project", readAt },
       truncated: false,
     };
@@ -196,6 +197,7 @@ export interface PersonalAgentDraft {
   scopeKey: string;
   projectId: string | null;
   newProjectId: string | null;
+  createProject: boolean;
   projectName: string;
   projectOutcome: string;
   mode: PersonalAgentMode;
@@ -232,11 +234,12 @@ export const personalAgentKey = (
   snapshot: PersonalAgentSnapshot,
   mode: PersonalAgentMode,
 ) =>
-  `praxis-personal-agent-v1:${encodeURIComponent(snapshot.scopeKey)}:${snapshot.projectId ?? (mode === "decompose" ? "new_project" : "todos")}:${mode}`;
+  `praxis-personal-agent-v1:${encodeURIComponent(snapshot.scopeKey)}:${snapshot.projectId ?? (snapshot.context.source ? `source:${snapshot.context.source.id}` : mode === "decompose" ? "new_project" : "todos")}:${mode}`;
 export const newPersonalAgentDraft = (
   snapshot: PersonalAgentSnapshot,
   mode: PersonalAgentMode,
   initialInput?: string,
+  options?: { createProject?: boolean },
 ): PersonalAgentDraft => ({
   schema: 1,
   scopeKey: snapshot.scopeKey,
@@ -245,6 +248,10 @@ export const newPersonalAgentDraft = (
     mode === "decompose" && snapshot.projectId === null
       ? crypto.randomUUID()
       : null,
+  createProject:
+    mode === "decompose" && snapshot.projectId === null
+      ? (options?.createProject ?? true)
+      : false,
   projectName: snapshot.context.project?.name ?? "",
   projectOutcome: snapshot.context.project?.outcome ?? "",
   mode,
@@ -446,6 +453,14 @@ export function restorePersonalAgentDraft(
         (mode === "decompose" && snapshot.projectId === null
           ? (d.pending?.newProject?.id ?? crypto.randomUUID())
           : null),
+      createProject:
+        typeof d.createProject === "boolean"
+          ? d.createProject
+          : mode === "decompose" && snapshot.projectId === null
+            ? d.pending
+              ? Boolean(d.pending.newProject)
+              : true
+            : false,
       projectName:
         typeof d.projectName === "string"
           ? d.projectName
@@ -493,7 +508,8 @@ export function restorePersonalAgentDraft(
       );
     if (normalized.pending) {
       const targetProjectId =
-        normalized.projectId ?? normalized.newProjectId;
+        normalized.projectId ??
+        (normalized.createProject ? normalized.newProjectId : null);
       if (
         normalized.receipt ||
         !new RegExp(uuidPattern).test(normalized.pending.operationId) ||
@@ -567,11 +583,12 @@ export function personalAgentBasis(context: AiGenerateRequest["context"]) {
 }
 export function personalAgentApply(draft: PersonalAgentDraft): AiApplyCommand {
   if (draft.pending) return draft.pending;
-  const creatingProject = draft.projectId === null;
+  const creatingProject = draft.projectId === null && draft.createProject;
+  const standalone = draft.projectId === null && !draft.createProject;
   if (
     draft.mode !== "decompose" ||
     !draft.request ||
-    (!creatingProject && !draft.request.context.project) ||
+    (draft.projectId !== null && !draft.request.context.project) ||
     draft.run?.status !== "ready"
   )
     throw Error("此建议仅供查看，不能创建任务。");
@@ -593,9 +610,10 @@ export function personalAgentApply(draft: PersonalAgentDraft): AiApplyCommand {
   const parentKeys = draftParentKeys(selected, true);
   const tasks = selected.map((t) => {
     const isParent = parentKeys.has(t.key);
-    const deps = isParent
-      ? []
-      : t.dependsOn.filter((dep) => finalKeys.has(dep) && !parentKeys.has(dep));
+    const deps =
+      isParent || standalone
+        ? []
+        : t.dependsOn.filter((dep) => finalKeys.has(dep) && !parentKeys.has(dep));
     return {
       id: t.id,
       key: t.key,
@@ -632,14 +650,15 @@ export function personalAgentApply(draft: PersonalAgentDraft): AiApplyCommand {
     operationId: crypto.randomUUID(),
     runId: draft.run.id,
     input: draft.request.input,
-    source: null,
-    project: creatingProject
-      ? null
-      : {
-          id: project!.id,
-          version: project!.version,
-          planVersion: project!.planVersion,
-        },
+    source: draft.request.context.source ?? null,
+    project:
+      draft.projectId === null
+        ? null
+        : {
+            id: project!.id,
+            version: project!.version,
+            planVersion: project!.planVersion,
+          },
     newProject: creatingProject
       ? {
           id: draft.newProjectId!,
@@ -647,12 +666,13 @@ export function personalAgentApply(draft: PersonalAgentDraft): AiApplyCommand {
           outcome: draft.projectOutcome.trim(),
         }
       : null,
-    basisTasks: creatingProject
-      ? []
-      : draft.request.context.tasks.map((t) => ({
-          id: t.id,
-          version: t.version,
-        })),
+    basisTasks:
+      draft.projectId === null
+        ? []
+        : draft.request.context.tasks.map((t) => ({
+            id: t.id,
+            version: t.version,
+          })),
     tasks,
     reward: null,
     ...(scheduled

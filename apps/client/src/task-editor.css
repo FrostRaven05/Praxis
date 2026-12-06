@@ -222,6 +222,52 @@
   font-weight: 600;
   box-shadow: none;
 }
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-plan-actions,
+.reference-task-panel.right-pane .task-panel-plan-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn,
+.reference-task-panel.right-pane button.task-panel-plan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-raised, var(--surface));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  transition:
+    background-color var(--dur-micro, 120ms) var(--ease-out),
+    border-color var(--dur-micro, 120ms) var(--ease-out),
+    color var(--dur-micro, 120ms) var(--ease-out);
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn:hover:not(:disabled),
+.reference-task-panel.right-pane button.task-panel-plan-btn:hover:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn.is-active,
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn[aria-pressed="true"],
+.reference-task-panel.right-pane button.task-panel-plan-btn.is-active,
+.reference-task-panel.right-pane button.task-panel-plan-btn[aria-pressed="true"] {
+  background: var(--accent-tint, var(--selected));
+  border-color: var(--accent-line, var(--primary-text));
+  color: var(--accent, var(--primary-text));
+  font-weight: 600;
+}
+.workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn svg,
+.reference-task-panel.right-pane button.task-panel-plan-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
 .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-field,
 .reference-task-panel.right-pane .task-panel-field {
   display: flex;

@@ -1,7 +1,6 @@
 import { feedbackMessage } from "./feedback-message";
 import { useLanRefresh } from "./useLanRefresh";
 import { prepareDailyTasks } from "./daily-preparation";
-import { SyncedNotes } from "./SyncedNotes";
 import { TrashView } from "./TrashView";
 import { ReviewView } from "./ReviewView";
 import { RepeatView } from "./RepeatView";
@@ -551,7 +550,6 @@ export function ProductivityView({
                   repeat: "重复任务",
                   trash: "回收站",
                   review: "项目回顾",
-                  notes: "策略与专注",
                 }[tab] ?? "日程"}
               </h1>
               {!renderToday && (
@@ -641,7 +639,6 @@ export function ProductivityView({
             <button onClick={() => setTab("repeat")}>管理重复规则与补齐实例</button>
           )}
           {tab === "repeat" && <RepeatView />}
-          {tab === "notes" && <SyncedNotes onBusyChange={setChildBusy} />}
           {tab === "review" && (
             <ReviewView
               initialReviewId={initialReviewId ?? null}

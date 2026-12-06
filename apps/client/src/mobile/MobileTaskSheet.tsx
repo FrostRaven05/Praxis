@@ -709,7 +709,7 @@ export function MobileTaskSheet({
                     onClick={() => void handleOpenInspiration()}
                   >
                     <MobileNavIcon name="sparkle" size={15} />
-                    <span>帮我起个头</span>
+                    <span>拆成步骤</span>
                   </button>
                 )}
               </div>
@@ -981,7 +981,7 @@ export function MobileTaskActionSheet({
                   onClick={onOpenInspiration}
                 >
                   <MobileNavIcon name="sparkle" size={15} />
-                  <span>帮我起个头 / 拆子任务</span>
+                  <span>拆成步骤</span>
                 </button>
               )}
               <button type="button" disabled={busy} onClick={onAddSubtask}>

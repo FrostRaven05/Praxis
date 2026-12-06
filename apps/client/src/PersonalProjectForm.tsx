@@ -144,7 +144,7 @@ export function PersonalProjectForm({
             }
           >
             <ProjectIcon name="spark" />
-            <span>AI 拆解创建</span>
+            <span>整理成计划</span>
           </button>
         )}
       </div>

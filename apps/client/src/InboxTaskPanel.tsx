@@ -12,7 +12,7 @@ import {
   type TaskDetailFields,
 } from "@praxis/application";
 import { taskDetailsStorage } from "./storage";
-import { planning } from "./PlanningPanel";
+import { planning } from "./storage";
 import { DatePicker } from "./DatePicker";
 import { TaskPanelIcon } from "./TaskPanelIcon";
 import { shiftCalendarDate } from "./calendar-controls";

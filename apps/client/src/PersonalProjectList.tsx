@@ -115,7 +115,7 @@ export function PersonalProjectList({
               onClick={onAiCreate}
             >
               <ProjectIcon name="spark" />
-              <span>AI 拆解新建</span>
+              <span>整理成计划</span>
             </button>
           )}
           <button

@@ -8,16 +8,20 @@ import {
   independentAgentMetadata,
   personalAgentSnapshot,
 } from "./personal-agent-model";
-import type { AiContextTask } from "../../api/src/ai-contract";
+import type { AiContextTask, AiSource } from "../../api/src/ai-contract";
 
 export const personalAgentStorage = {
   ...aiStorage,
   scope: async () => (await personalTasks.read()).scopeKey,
-  async read(projectId?: string, options?: { newProject?: boolean }) {
+  async read(
+    projectId?: string,
+    options?: { newProject?: boolean; source?: AiSource | null },
+  ) {
     const base = await personalTasks.read();
     if (options?.newProject && !projectId) {
       return personalAgentSnapshot(base, [], undefined, new Date(), {
         newProject: true,
+        source: options.source ?? null,
       });
     }
     let metadata: AiContextTask[] = [];

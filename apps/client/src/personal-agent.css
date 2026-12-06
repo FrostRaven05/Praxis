@@ -1,4 +1,35 @@
 /* Calm Alabaster & Deep Iris right companion drawer (.personal-agent.right-pane) */
+.ai-planner-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--accent, var(--primary-text));
+  background: var(--accent-tint, var(--selected));
+  border: 0;
+  border-radius: var(--radius-ctl, 8px);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.ai-planner-launch:hover:not(:disabled) {
+  background: var(--accent, var(--primary));
+  color: var(--accent-ink, var(--on-primary));
+}
+.ai-planner-launch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ai-planner-launch-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
 .personal-agent,
 .personal-agent-dialog {
   position: fixed;
@@ -908,6 +939,107 @@
   height: 14px;
 }
 
+.personal-agent.is-portal {
+  z-index: 32;
+}
+.personal-agent .pa-mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 10px 20px 0;
+  padding: 3px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper-well, var(--surface-secondary));
+  flex: 0 0 auto;
+}
+.personal-agent .pa-mode-switch button {
+  border: 0;
+  border-radius: calc(var(--radius-ctl, 8px) - 2px);
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--ink-2, var(--text-secondary));
+  font: 500 12.5px/1.3 var(--font-ui);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.personal-agent .pa-mode-switch button.is-active {
+  background: var(--paper-raised, var(--surface));
+  color: var(--accent, var(--primary-text));
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.personal-agent .pa-create-project-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2, var(--text-secondary));
+  cursor: pointer;
+}
+.personal-agent .pa-create-project-toggle input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-error-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--danger-soft, rgba(190, 58, 58, 0.08));
+  color: var(--danger, #b91c1c);
+  font-size: 12.5px;
+}
+.personal-agent .pa-task-result {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.personal-agent .pa-task-refine-strip {
+  padding: 12px 14px;
+  gap: 8px;
+}
+.personal-agent .pa-task-refine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.personal-agent .pa-task-suggested-title {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-2, var(--text-secondary));
+}
+.personal-agent .pa-task-suggested-title strong {
+  color: var(--ink, var(--text-primary));
+  font-weight: 600;
+}
+.personal-agent .pa-task-step-detail {
+  margin: 4px 0 0 46px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-agent .pa-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.personal-agent .pa-task-history {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--rule, var(--line));
+}
+.personal-agent .pa-task-history p {
+  margin: 0;
+}
+
 @media (max-width: 720px) {
   .personal-agent,
   .personal-agent-dialog {
@@ -916,6 +1048,10 @@
     height: 100dvh;
     border-left: 0;
     z-index: 60;
+  }
+  .personal-agent .pa-mode-switch {
+    margin-left: 16px;
+    margin-right: 16px;
   }
   .personal-agent .pa-header,
   .personal-agent .pa-body,

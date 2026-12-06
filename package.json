@@ -25,7 +25,7 @@
     "test:p1": "node scripts/native-p1.mjs",
     "test:p2": "node scripts/native-p2.mjs",
     "desktop:preview": "powershell -NoProfile -File scripts/preview-desktop.ps1",
-    "test:ai": "vitest run apps/api/src/ai.test.ts apps/api/src/ai-provider.test.ts apps/client/src/ai-planner-model.test.ts apps/client/src/ai-mobile-adapter.test.ts",
+    "test:ai": "vitest run apps/api/src/ai.test.ts apps/api/src/ai-provider.test.ts apps/client/src/personal-agent-model.test.ts apps/client/src/task-subtask-split.test.ts apps/client/src/ai-mobile-adapter.test.ts",
     "test:ai:desktop": "node scripts/native-ai-planner.mjs",
     "test:ai:live": "pnpm --filter @praxis/api build && node scripts/ai-live-smoke.mjs"
   },

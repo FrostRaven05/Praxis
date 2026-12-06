@@ -3,6 +3,7 @@ import {
   aiRecoveryReadSet,
   reviewBody,
   structuredReview,
+  type AiRecoveryReadSet,
   type WorkspaceEntity,
   type WorkspaceSnapshot,
 } from "@praxis/storage-mobile";
@@ -12,7 +13,13 @@ import type {
   AiProjectRecovery,
   AiSource,
 } from "../../api/src/ai-contract";
-import type { AiPlannerLaunch } from "./ai-planner-model";
+
+export interface AiPlannerLaunch {
+  mode: AiMode;
+  input: string;
+  context: AiGenerateRequest["context"];
+  localRecoveryReadSet?: AiRecoveryReadSet;
+}
 
 type Data = Record<string, unknown>;
 const recordKinds = new Set(["record", "review", "decision", "strategy"]);

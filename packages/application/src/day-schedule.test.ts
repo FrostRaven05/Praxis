@@ -9,6 +9,7 @@ import {
   moveDayItems,
   orderedDayItems,
   periodForTime,
+  periodTemporalState,
   type DayArrangementItem,
 } from "./day-schedule";
 
@@ -202,4 +203,16 @@ it("auto-arranges tasks by explicit time, keywords, and remaining periods of tod
   expect(byKey.get("p3")?.dayPeriod).toBe("evening");
   expect(byKey.get("p1")?.dayPeriod).toBe("afternoon");
   expect(byKey.get("p2")?.dayPeriod).toBe("evening");
+});
+
+it("classifies upcoming, current, and past slots on today", () => {
+  expect(periodTemporalState("morning", "morning")).toBe("current");
+  expect(periodTemporalState("afternoon", "morning")).toBe("upcoming");
+  expect(periodTemporalState("evening", "morning")).toBe("upcoming");
+  expect(periodTemporalState("morning", "afternoon")).toBe("past");
+  expect(periodTemporalState("afternoon", "afternoon")).toBe("current");
+  expect(periodTemporalState("evening", "afternoon")).toBe("upcoming");
+  expect(periodTemporalState("morning", "evening")).toBe("past");
+  expect(periodTemporalState("afternoon", "evening")).toBe("past");
+  expect(periodTemporalState("evening", "evening")).toBe("current");
 });

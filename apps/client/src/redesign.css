@@ -1019,6 +1019,166 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Today Current-Period Focus & Smooth Secondary Recession */
+.workspace.modern-workspace .day-periods.is-today-focused {
+  gap: 8px;
+}
+.workspace.modern-workspace .day-periods.is-today-focused .day-period {
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition:
+    opacity 220ms var(--ease-out),
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current {
+  margin: 2px 0;
+  padding: 14px 14px 10px;
+  border-color: color-mix(in oklch, var(--accent) 13%, var(--rule));
+  background: var(--paper-raised);
+  box-shadow:
+    0 4px 18px oklch(51% 0.12 276 / 0.045),
+    0 1px 2px oklch(21% 0.012 275 / 0.03);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .list-heading {
+  padding: 0 10px 8px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .period-head-icon {
+  color: var(--accent);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current[data-period="morning"] .period-head-icon {
+  color: var(--dawn);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .list-heading h2 {
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .list-heading h2 span {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .period-whisper.is-now {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--accent-tint) 82%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.workspace.modern-workspace .reference-day .day-period.is-current .task-item:hover {
+  background: var(--paper);
+  border-color: var(--rule);
+}
+.workspace.modern-workspace .reference-day .day-period.is-current button.empty-period-whisper {
+  color: var(--ink-2);
+  padding: 9px 10px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary {
+  padding: 8px 14px;
+  background: transparent;
+  opacity: 0.78;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary.is-empty,
+.workspace.modern-workspace .reference-day .day-period.is-secondary.is-collapsed {
+  padding: 5px 14px;
+  opacity: 0.66;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary:hover,
+.workspace.modern-workspace .reference-day .day-period.is-secondary:focus-within,
+.workspace.modern-workspace .reference-day .day-period.is-secondary.is-drop-target,
+.workspace.modern-workspace .day-periods.is-dragging-active .day-period.is-secondary {
+  opacity: 1;
+  background: color-mix(in oklch, var(--paper-raised) 58%, transparent);
+  border-color: var(--rule);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .list-heading {
+  padding: 2px 10px 4px;
+  gap: 6px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary.is-empty .list-heading,
+.workspace.modern-workspace .reference-day .day-period.is-secondary.is-collapsed .list-heading {
+  padding: 2px 10px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .period-head-icon {
+  color: var(--ink-3);
+  transition: color 220ms var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .list-heading h2 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink-3);
+  transition: color 220ms var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary:hover .list-heading h2,
+.workspace.modern-workspace .reference-day .day-period.is-secondary:focus-within .list-heading h2 {
+  color: var(--ink-2);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .period-temporal-tag {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary button.empty-period-inline-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary button.empty-period-inline-btn:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary button.period-fold-btn .svg-icon {
+  transition: transform 200ms var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary button.period-fold-btn.is-folded .svg-icon {
+  transform: rotate(-90deg);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-item {
+  min-height: 38px;
+  padding: 3px 10px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-item .task-row {
+  min-height: 32px;
+  padding: 4px 4px;
+  gap: 12px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-title {
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--ink-2);
+  transition: color 220ms var(--ease-out);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary:hover .task-title,
+.workspace.modern-workspace .reference-day .day-period.is-secondary:focus-within .task-title {
+  color: var(--ink);
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-meta,
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-meta-inline,
+.workspace.modern-workspace .reference-day .day-period.is-secondary .task-trail {
+  font-size: 11.5px;
+}
+.workspace.modern-workspace .reference-day .day-period.is-secondary button.completion-toggle svg {
+  width: 19px;
+  height: 19px;
+}
 .workspace.modern-workspace .reference-day .task-list {
   border-top: 0;
 }

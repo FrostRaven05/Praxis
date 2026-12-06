@@ -544,3 +544,86 @@ it("supports new-project two-level breakdown, dependency editing, subtask toggli
       ?.pending?.scheduleToday?.taskId,
   ).toBe(s2.id);
 });
+it("supports organizing an inbox capture into standalone tasks without creating a project", () => {
+  const f = fixture();
+  const source = { id: id(), version: 2, rawText: "下周准备季度复盘材料并预约会议室" };
+  const snapshot = personalAgentSnapshot(f.base, [], undefined, now, {
+    newProject: true,
+    source,
+  });
+  expect(snapshot.context.source).toEqual(source);
+  expect(personalAgentKey(snapshot, "decompose")).toContain(`source:${source.id}`);
+  let draft = newPersonalAgentDraft(snapshot, "decompose", source.rawText, {
+    createProject: false,
+  });
+  expect(draft.createProject).toBe(false);
+  draft.request = {
+    id: id(),
+    mode: "decompose",
+    input: draft.input,
+    constraints: "",
+    context: snapshot.context,
+  };
+  draft = receivePersonalAgentRun(draft, {
+    id: draft.request.id,
+    mode: "decompose",
+    status: "ready",
+    model: "fixture",
+    sourceDigest: "synthetic",
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+    error: null,
+    proposal: {
+      summary: "拆成两项清晰待办",
+      projectName: "季度复盘",
+      outcome: "完成复盘材料",
+      assumptions: [],
+      question: null,
+      nextAction: "汇总关键指标",
+      tasks: [
+        {
+          key: "s1",
+          title: "汇总关键指标",
+          criteria: "整理好数据表",
+          estimatedMinutes: null,
+          dependsOn: [],
+          parentKey: null,
+          notes: "整理好数据表",
+          deadline: null,
+        },
+        {
+          key: "s2",
+          title: "预约会议室并发送日程",
+          criteria: "发出会议邀请",
+          estimatedMinutes: null,
+          dependsOn: ["s1"],
+          parentKey: null,
+          notes: "发出会议邀请",
+          deadline: null,
+        },
+      ],
+      reward: null,
+      suggestedTaskId: null,
+    },
+  });
+  // Still keeps suggested projectName in case user turns on createProject, while applying standalone strips deps & omits newProject
+  expect(draft.projectName).toBe("季度复盘");
+  const command = personalAgentApply(draft);
+  expect(command.project).toBeNull();
+  expect(command.newProject).toBeNull();
+  expect(command.source).toEqual(source);
+  expect(command.tasks.map((t) => [t.key, t.dependsOn])).toEqual([
+    ["s1", []],
+    ["s2", []],
+  ]);
+  expect(command.scheduleToday?.taskId).toBe(draft.tasks[0]!.id);
+  draft.pending = command;
+  const restored = restorePersonalAgentDraft(
+    JSON.stringify(draft),
+    snapshot,
+    "decompose",
+  );
+  expect(restored?.createProject).toBe(false);
+  expect(restored?.pending?.source).toEqual(source);
+  expect(restored?.pending?.newProject).toBeNull();
+});

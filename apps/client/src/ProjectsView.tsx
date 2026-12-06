@@ -422,18 +422,7 @@ export function ProjectsView({
                             }
                           >
                             <ProjectIcon name="spark" />
-                            <span>AI 拆成步骤</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="chip-btn proj-copilot-btn"
-                            disabled={locked || loading || !canModifySelected}
-                            onClick={() =>
-                              onOpenPersonalAgent("next", selected.id)
-                            }
-                          >
-                            <ProjectIcon name="spark" />
-                            <span>助手</span>
+                            <span>拆成步骤</span>
                           </button>
                         </div>
                       )}

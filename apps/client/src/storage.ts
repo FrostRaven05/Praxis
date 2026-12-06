@@ -1,4 +1,4 @@
-import { calendarDate, ProjectWorkspace } from "@praxis/application";
+import { calendarDate, Planning, ProjectWorkspace } from "@praxis/application";
 import { Capacitor } from "@capacitor/core";
 import { mobileStorage } from "./mobile-storage";
 import { invoke, isTauri } from "./native-recovery";
@@ -61,6 +61,8 @@ export const planningStorage: import("@praxis/application").PlanningStorage = {
   scheduleTask: (command) => invoke("schedule_task", { command }),
   acceptSuggestion: (command) => invoke("accept_suggestion", { command }),
 };
+
+export const planning = new Planning(planningStorage);
 
 export const projectStorage: import("@praxis/application").ProjectStorage = {
   listProjects: () => invoke("list_projects"),

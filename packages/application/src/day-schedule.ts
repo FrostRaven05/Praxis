@@ -3,6 +3,18 @@ import { planChange, type PlanChange } from "./planning";
 
 export const dayPeriods = ["morning", "afternoon", "evening"] as const;
 export type DayPeriod = (typeof dayPeriods)[number];
+export type PeriodTemporalState = "current" | "upcoming" | "past";
+
+/** Classify a period relative to the current time slot on Today. */
+export function periodTemporalState(
+  period: DayPeriod,
+  currentPeriod: DayPeriod,
+): PeriodTemporalState {
+  const index = dayPeriods.indexOf(period);
+  const currentIndex = dayPeriods.indexOf(currentPeriod);
+  if (index === currentIndex) return "current";
+  return index > currentIndex ? "upcoming" : "past";
+}
 
 export function periodForHour(hour: number): DayPeriod {
   if (hour < 12) return "morning";

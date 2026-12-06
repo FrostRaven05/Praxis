@@ -26,13 +26,9 @@ import { noteSubtitle } from "./task-note";
 import { currentSubtask } from "./current-subtask";
 import { computeNextStepHandoff, parentToAutoComplete, type NextStepHandoff } from "./next-step-handoff";
 import { NextStepBanner } from "./NextStepBanner";
-import { TaskAiInspiration } from "./TaskAiInspiration";
 import { DesktopReview } from "./DesktopReview";
 import { ProjectsView } from "./ProjectsView";
-import { InboxView } from "./InboxView";
-import { MobileCaptureView } from "./MobileCaptureView";
-import { planning } from "./PlanningPanel";
-import { PlanControls } from "./PlanControls";
+import { planning } from "./storage";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { createPortal } from "react-dom";
@@ -58,6 +54,7 @@ import {
   localHour,
   orderedDayItems,
   periodForTime,
+  periodTemporalState,
   type DayArrangementItem,
   taskPeriod,
   type DayPeriod,
@@ -133,7 +130,7 @@ function message(error: unknown): string {
 }
 
 export function App() {
-  const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next";projectId?:string|undefined;initialInput?:string|undefined}|null>(null);
+  const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next"|"task";projectId?:string|undefined;taskId?:string|undefined;initialInput?:string|undefined}|null>(null);
   const [workTaskId, setWorkTaskId] = useState<string | null>(null);
   const [workProjectId, setWorkProjectId] = useState<string | null>(null);
   const [workTabRevision, setWorkTabRevision] = useState(0);
@@ -176,7 +173,7 @@ export function App() {
     () => setProjectRevision((n) => n + 1),
     [],
   );
-  const [view, setView] = useState<"todos" | "day" | "inbox" | "projects" | "review">(
+  const [view, setView] = useState<"todos" | "day" | "projects" | "review">(
     "day",
   );
   const beforeProjectForm = useRef(view);
@@ -241,9 +238,11 @@ export function App() {
   const [changingId, setChangingId] = useState<string | null>(null);
   const [changeError, setChangeError] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [collapsedPeriods, setCollapsedPeriods] = useState<
+    Partial<Record<DayPeriod, boolean>>
+  >({});
   const pendingDate = todayTasks.pendingDateFor(title, day.timeZone, undefined);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
-  const [inspireTaskId, setInspireTaskId] = useState<string | null>(null);
   const completedItems = items.filter((item) => item.status === "completed");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -1040,6 +1039,11 @@ export function App() {
           <span className="task-text">
             <span className="task-title-line">
               <span className="task-title">
+                {item.isFocus && (
+                  <span className="tag-pill iris task-focus" aria-label="当日重点">
+                    重点
+                  </span>
+                )}
                 {item.important && (
                   <span className="tag-pill iris task-important" aria-label="重要任务">
                     重要
@@ -1118,13 +1122,6 @@ export function App() {
             >
               <PraxisIcon name="play" size={13} />
             </button>
-            <PlanControls
-              key={item.planId + ":" + item.version}
-              task={item}
-              busy={planLocked}
-              onReturn={() => void returnFromDay(item)}
-              onChange={savePlan}
-            />
           </div>
         )}
       </li>
@@ -1141,9 +1138,17 @@ export function App() {
           content.zone,
         )
       : null;
-    const currentTimePeriod = periodForTime(new Date(), day.timeZone);
+    const isToday = displayedDate === day.date;
+    const currentTimePeriod = periodForTime(content?.now ?? new Date(), day.timeZone);
     const effectiveCapturePeriod: DayPeriod =
-      capturePeriodOverride ?? (displayedDate === day.date ? currentTimePeriod : "morning");
+      capturePeriodOverride ?? (isToday ? currentTimePeriod : "morning");
+    const periodBuckets = dayPeriods.map((period) => {
+      const arrangements = orderedDayItems(dailyArrangementRows(), period);
+      const independent = timeline?.periods[period] ?? [];
+      const periodCount = arrangements.length + independent.length;
+      const temporal = isToday ? periodTemporalState(period, currentTimePeriod) : null;
+      return { period, arrangements, independent, periodCount, temporal };
+    });
     const hasCaptureDraft = Boolean(title);
     const doneDayCount = completedItems.length;
     const activeDayTaskCount = items.filter(
@@ -1179,13 +1184,13 @@ export function App() {
                 onClick={() => void autoArrangeDay(content)}
               >
                 <PraxisIcon name="clock" size={13} />
-                <span>智能排时段</span>
+                <span>自动排时段</span>
               </button>
               <button
                 type="button"
                 className={`chip-btn${personalAgent?.mode === "next" ? " active" : ""}`}
                 disabled={planLocked}
-                title="接下来做什么"
+                title="行动助手 · 现在做什么"
                 aria-pressed={personalAgent?.mode === "next"}
                 onClick={() => {
                   setSelectedId(null);
@@ -1195,7 +1200,7 @@ export function App() {
                 }}
               >
                 <PraxisIcon name="spark" size={13} />
-                <span>助手</span>
+                <span>现在做什么</span>
               </button>
             </div>
           )}
@@ -1356,22 +1361,26 @@ export function App() {
             正在读取本机任务…
           </p>
         ) : (
-          <div className="day-periods" aria-busy={planningBusy}>
-            {dayPeriods.map((period) => {
-              const arrangements = orderedDayItems(
-                dailyArrangementRows(),
-                period,
-              );
-              const independent = timeline?.periods[period] ?? [];
-              const periodCount = arrangements.length + independent.length;
-              const isCurrentPeriod =
-                displayedDate === day.date && currentTimePeriod === period;
+          <div
+            className={`day-periods${isToday ? " is-today-focused" : ""}${draggingId ? " is-dragging-active" : ""}`}
+            aria-busy={planningBusy}
+          >
+            {periodBuckets.map(({ period, arrangements, independent, periodCount, temporal }) => {
+              const isCurrentPeriod = temporal === "current";
+              const isSecondaryPeriod = isToday && !isCurrentPeriod;
+              const isCompactEmpty = isSecondaryPeriod && periodCount === 0 && !draggingId;
+              const isCollapsed =
+                isSecondaryPeriod &&
+                periodCount > 0 &&
+                Boolean(collapsedPeriods[period]) &&
+                !draggingId;
               return (
                 <section
                   key={period}
-                  className={`period-group day-period${isCurrentPeriod ? " is-current" : ""}${dropTarget?.period === period && !dropTarget.planId ? " is-drop-target" : ""}`}
+                  className={`period-group day-period${isCurrentPeriod ? " is-current" : ""}${isSecondaryPeriod ? " is-secondary" : ""}${isCompactEmpty ? " is-empty" : ""}${isCollapsed ? " is-collapsed" : ""}${dropTarget?.period === period && !dropTarget.planId ? " is-drop-target" : ""}`}
                   aria-label={dayPeriodLabels[period]}
                   data-period={period}
+                  data-temporal={temporal ?? undefined}
                   onDragOver={(event) => {
                     if (!draggingPlan.current || planLocked) return;
                     event.preventDefault();
@@ -1390,47 +1399,93 @@ export function App() {
                 >
                   <div className="period-head list-heading">
                     <span className="period-head-icon">
-                      <PraxisIcon name={periodIconName(period)} size={14} />
+                      <PraxisIcon
+                        name={periodIconName(period)}
+                        size={isCurrentPeriod ? 15 : 13}
+                      />
                     </span>
                     <h2>
                       {periodTitles[period]}{" "}
                       <span className="num">{periodCount}</span>
                     </h2>
-                    {isCurrentPeriod && <span className="period-whisper">当下</span>}
-                  </div>
-                  {periodCount > 0 ? (
-                    <ul className="task-list">
-                      {arrangements.map((row) =>
-                        taskRow(
-                              row.task,
-                              timeline?.reasons.get(row.task.taskId),
-                              content?.data.tasks,
-                              content?.data.projects,
-                        ),
-                      )}
-                      {independent.map((row) => (
-                        <li key={row.task.id} className="timeline-independent">
-                          {content!.renderTask(row.task, row.reasons)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <button
-                      type="button"
-                      className="empty-period-whisper"
-                      disabled={saving || planningBusy || !nativeAvailable}
-                      onClick={() => {
-                        setCapturePeriodOverride(period);
-                        setPeriodPopoverOpen(false);
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      <PraxisIcon name="plus" size={14} />
-                      <span>
-                        {draggingId ? "拖到这里安排" : `留给${periodTitles[period]}的事`}
+                    {isCurrentPeriod && (
+                      <span className="period-whisper is-now">当前时段</span>
+                    )}
+                    {isSecondaryPeriod && temporal && (
+                      <span className="period-temporal-tag">
+                        {temporal === "past" ? "已过" : "稍后"}
                       </span>
-                    </button>
-                  )}
+                    )}
+                    {isCompactEmpty && (
+                      <button
+                        type="button"
+                        className="empty-period-inline-btn"
+                        disabled={saving || planningBusy || !nativeAvailable}
+                        onClick={() => {
+                          setCapturePeriodOverride(period);
+                          setPeriodPopoverOpen(false);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        <PraxisIcon name="plus" size={12} />
+                        <span>安排</span>
+                      </button>
+                    )}
+                    {isSecondaryPeriod && periodCount > 0 && (
+                      <button
+                        type="button"
+                        className={`empty-period-inline-btn period-fold-btn${isCollapsed ? " is-folded" : ""}`}
+                        aria-expanded={!isCollapsed}
+                        onClick={() =>
+                          setCollapsedPeriods((prev) => ({
+                            ...prev,
+                            [period]: !prev[period],
+                          }))
+                        }
+                      >
+                        <span>{isCollapsed ? "展开" : "收起"}</span>
+                        <PraxisIcon name="chevDown" size={12} />
+                      </button>
+                    )}
+                  </div>
+                  {!isCollapsed &&
+                    (periodCount > 0 ? (
+                      <ul className="task-list">
+                        {arrangements.map((row) =>
+                          taskRow(
+                            row.task,
+                            timeline?.reasons.get(row.task.taskId),
+                            content?.data.tasks,
+                            content?.data.projects,
+                          ),
+                        )}
+                        {independent.map((row) => (
+                          <li key={row.task.id} className="timeline-independent">
+                            {content!.renderTask(row.task, row.reasons)}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : !isCompactEmpty ? (
+                      <button
+                        type="button"
+                        className="empty-period-whisper"
+                        disabled={saving || planningBusy || !nativeAvailable}
+                        onClick={() => {
+                          setCapturePeriodOverride(period);
+                          setPeriodPopoverOpen(false);
+                          inputRef.current?.focus();
+                        }}
+                      >
+                        <PraxisIcon name="plus" size={14} />
+                        <span>
+                          {draggingId
+                            ? "拖到这里安排"
+                            : isCurrentPeriod
+                              ? `记下${periodTitles[period]}要做的事`
+                              : `留给${periodTitles[period]}的事`}
+                        </span>
+                      </button>
+                    ) : null)}
                 </section>
               );
             })}
@@ -1687,20 +1742,6 @@ export function App() {
           onProjectsChanged={projectsChanged}
           onSettings={openSettings}
         />
-      ) : view === "inbox" && !desktopAvailable ? (
-        <MobileCaptureView onBusyChange={setInboxBusy} />
-      ) : view === "inbox" ? (
-        <InboxView
-          revision={projectRevision}
-          focusRevision={captureFocusRevision}
-          onBusyChange={setInboxBusy}
-          onScheduled={(date) => {
-            setSelectedId(null);
-            setView("day");
-            setRecoveryDate(date === localDay(day.timeZone).date ? null : date);
-            void refresh(date);
-          }}
-        />
       ) : (
         <section
           className="today reference-day"
@@ -1720,6 +1761,21 @@ export function App() {
             task={
               editBaseline?.taskId === selected.taskId ? editBaseline : selected
             }
+            isFocus={Boolean(selected.isFocus)}
+            planBusy={planLocked}
+            onToggleFocus={() =>
+              savePlan({
+                taskId: selected.taskId,
+                planId: selected.planId,
+                expectedVersion: selected.version ?? 0,
+                isFocus: !selected.isFocus,
+                focusRank: selected.focusRank ?? 0,
+                estimatedMinutes: selected.estimatedMinutes ?? null,
+                dayPeriod: selected.dayPeriod ?? "morning",
+                dayRank: selected.dayRank ?? 0,
+              })
+            }
+            onReturnFromDay={() => returnFromDay(selected)}
             onSaved={showEdited}
             onPersisted={async () => {
               const rows = await refresh(displayedDate);
@@ -1758,6 +1814,10 @@ export function App() {
             void refresh(displayedDate);
             window.dispatchEvent(new Event("praxis-lan-sync"));
           }}
+          onChanged={() => {
+            workChanged();
+            void refresh(displayedDate);
+          }}
           onOpenTask={(id) => {
             setPersonalAgent(null);
             setWorkTaskId(id);
@@ -1792,16 +1852,6 @@ export function App() {
           }}
           onChanged={workChanged}
           onBusyChange={setDetailBusy}
-        />
-      )}
-      {inspireTaskId && (
-        <TaskAiInspiration
-          taskId={inspireTaskId}
-          onClose={() => setInspireTaskId(null)}
-          onChanged={() => {
-            workChanged();
-            void refresh(displayedDate);
-          }}
         />
       )}
       <PomodoroDock />
@@ -1846,10 +1896,11 @@ export function App() {
                 onClick={() => {
                   const targetId = taskMenu.id;
                   setTaskMenu(null);
-                  setInspireTaskId(targetId);
+                  setSelectedId(null);
+                  setPersonalAgent({ mode: "task", taskId: targetId });
                 }}
               >
-                帮我起个头 / 拆子任务
+                拆成步骤
               </button>
             )}
             <button

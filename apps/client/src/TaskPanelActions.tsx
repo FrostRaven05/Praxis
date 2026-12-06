@@ -1,7 +1,7 @@
 import { feedbackMessage } from "./feedback-message";
 import { useState } from "react";
 import { personalTasks } from "./personal-task-storage";
-import { TaskAiInspiration } from "./TaskAiInspiration";
+import { PersonalAgentPanel } from "./PersonalAgentPanel";
 
 const text = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -55,8 +55,10 @@ export function TaskPanelActions({
   return (
     <div className="task-panel-actions">
       {inspiring && (
-        <TaskAiInspiration
+        <PersonalAgentPanel
+          mode="task"
           taskId={taskId}
+          portal
           onClose={() => setInspiring(false)}
           onChanged={onChanged}
           {...(onRefined ? { onRefined } : {})}
@@ -67,8 +69,8 @@ export function TaskPanelActions({
         type="button"
         className="task-panel-ai"
         disabled={locked}
-        aria-label="AI 切分子任务"
-        title="AI 切分子任务"
+        aria-label="拆成步骤"
+        title="拆成步骤"
         onClick={() => setInspiring(true)}
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">

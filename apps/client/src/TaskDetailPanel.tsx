@@ -36,6 +36,10 @@ function tomorrow(date: string) {
 
 export function TaskDetailPanel({
   task,
+  isFocus,
+  planBusy = false,
+  onToggleFocus,
+  onReturnFromDay,
   onSaved,
   onUpdated,
   onPersisted,
@@ -47,6 +51,10 @@ export function TaskDetailPanel({
   scheduleTimeZone,
 }: {
   task: DailyTask;
+  isFocus?: boolean;
+  planBusy?: boolean;
+  onToggleFocus?: () => Promise<void>;
+  onReturnFromDay?: () => Promise<void>;
   onSaved: (receipt: EditReceipt) => Promise<void>;
   onUpdated: () => Promise<void>;
   onPersisted: () => Promise<void>;
@@ -490,6 +498,69 @@ export function TaskDetailPanel({
                   }
                 />
               </div>
+              {task.status !== "completed" && (onToggleFocus || onReturnFromDay) && (
+                <div className="task-panel-plan-actions" aria-label="当日安排操作">
+                  {onToggleFocus && (
+                    <button
+                      type="button"
+                      className={`task-panel-plan-btn${isFocus ? " is-active" : ""}`}
+                      aria-label={isFocus ? "取消重点" : "设为重点"}
+                      aria-pressed={Boolean(isFocus)}
+                      disabled={loading || !base || busy || planBusy}
+                      onClick={() => {
+                        void (async () => {
+                          if (!(await flushRef.current())) return;
+                          await onToggleFocus();
+                        })();
+                      }}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z"
+                          fill={isFocus ? "currentColor" : "none"}
+                        />
+                      </svg>
+                      <span>{isFocus ? "已设重点" : "设为重点"}</span>
+                    </button>
+                  )}
+                  {onReturnFromDay && (
+                    <button
+                      type="button"
+                      className="task-panel-plan-btn"
+                      aria-label={task.projectId ? "退回项目" : "退回杂事"}
+                      disabled={loading || !base || busy || planBusy}
+                      onClick={() => {
+                        void (async () => {
+                          if (!(await flushRef.current())) return;
+                          await onReturnFromDay();
+                        })();
+                      }}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M9 5 4 10l5 5M4 10h10a5 5 0 0 1 0 10"
+                          fill="none"
+                        />
+                      </svg>
+                      <span>{task.projectId ? "退回项目" : "退回杂事"}</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
             <div className="task-panel-field task-reminder">
               <TaskPanelIcon name="clock" />

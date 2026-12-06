@@ -23,7 +23,6 @@ import {
   type PomodoroState,
 } from "../pomodoro";
 import { TaskCompletionButton } from "../TaskCompletionButton";
-import { TaskAiInspiration } from "../TaskAiInspiration";
 import { NextStepBanner } from "../NextStepBanner";
 import {
   computeNextStepHandoff,
@@ -52,6 +51,7 @@ import {
   dayPeriodLabels,
   defaultPeriodForDate,
   periodForTime,
+  periodTemporalState,
   personalTaskQuery,
   personalDeadlineDay,
   timeLabel,
@@ -60,7 +60,6 @@ import {
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { mobileStorage } from "../mobile-storage";
-import { Inbox } from "./Inbox";
 import { Extras, type ExtraSection } from "./Extras";
 import { FocusView } from "./FocusView";
 import { MobileDrawer } from "./MobileDrawer";
@@ -86,7 +85,6 @@ const labels: Record<string, string> = {
   projects: "项目",
   stats: "复盘",
   settings: "我的",
-  inbox: "收件箱",
   repeat: "重复任务",
   records: "记录",
   review: "回顾",
@@ -136,7 +134,6 @@ export function MobileApp() {
     [childBusy, setChildBusy] = useState(false);
   const [editing, setEditing] = useState<WorkspaceEntity | null>(null),
     [actionTask, setActionTask] = useState<WorkspaceEntity | null>(null),
-    [inspireTaskId, setInspireTaskId] = useState<string | null>(null),
     [projectFilter, setProjectFilter] = useState("");
   const [basicProject, setBasicProject] = useState(false);
   const [captureTitle, setCaptureTitle] = useState("");
@@ -154,14 +151,19 @@ export function MobileApp() {
   const [projectCaptureJoinToday, setProjectCaptureJoinToday] = useState(false);
   const [projectCaptureDeadline, setProjectCaptureDeadline] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
+  const [collapsedPeriods, setCollapsedPeriods] = useState<
+    Partial<Record<DayPeriod, boolean>>
+  >({});
+  const [periodClock, setPeriodClock] = useState(() => Date.now());
   const [showTodosCompleted, setShowTodosCompleted] = useState(false);
   const [showProjectCompleted, setShowProjectCompleted] = useState(false);
   const [dayHandoff, setDayHandoff] = useState<NextStepHandoff | null>(null);
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [personalAgent, setPersonalAgent] = useState<{
-    mode: "decompose" | "next";
+    mode: "decompose" | "next" | "task";
     projectId?: string | undefined;
+    taskId?: string | undefined;
     initialInput?: string | undefined;
   } | null>(null);
   const [agentTask, setAgentTask] = useState<string | null>(null);
@@ -189,6 +191,13 @@ export function MobileApp() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [section, pomodoroState.phase.kind]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setPeriodClock(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!periodPopoverOpen) return;
@@ -264,7 +273,6 @@ export function MobileApp() {
     personalAgent ||
     editing ||
     actionTask ||
-    inspireTaskId ||
     childBusy ||
     organizing ||
     saving.current ||
@@ -339,10 +347,6 @@ export function MobileApp() {
       setError("保存尚未确认，请先重试保存。");
       return;
     }
-    if (inspireTaskId) {
-      setInspireTaskId(null);
-      return;
-    }
     if (actionTask) {
       setActionTask(null);
       return;
@@ -403,7 +407,6 @@ export function MobileApp() {
       saving.current ||
       editing ||
       actionTask ||
-      inspireTaskId ||
       childBusy ||
       organizing ||
       pending.current
@@ -986,7 +989,7 @@ export function MobileApp() {
     setPomodoroNow(Date.now());
     setEditing(null);
     setActionTask(null);
-    setInspireTaskId(null);
+    setPersonalAgent(null);
     setDayHandoff(null);
     setSection("focus");
   }
@@ -1221,6 +1224,7 @@ export function MobileApp() {
           {...personalAgent}
           onClose={() => setPersonalAgent(null)}
           onApplied={() => void refresh()}
+          onChanged={() => void refresh()}
           onOpenTask={(id) => {
             setPersonalAgent(null);
             setAgentTask(id);
@@ -1234,21 +1238,14 @@ export function MobileApp() {
             setPersonalAgent(null);
             startPomodoroFor(task);
           }}
+          onStartedPomodoro={() => {
+            setPersonalAgent(null);
+            setPomodoroState(readPomodoroState());
+            setSection("focus");
+          }}
           onScheduleToday={async (taskId) => {
             if (!(await scheduleTaskIdForDate(taskId, today)))
               throw Error("未能确认已加入今日，请重试。");
-          }}
-        />
-      )}
-      {inspireTaskId && (
-        <TaskAiInspiration
-          taskId={inspireTaskId}
-          onClose={() => setInspireTaskId(null)}
-          onChanged={() => void refresh()}
-          onStartedPomodoro={() => {
-            setInspireTaskId(null);
-            setPomodoroState(readPomodoroState());
-            setSection("focus");
           }}
         />
       )}
@@ -1342,8 +1339,8 @@ export function MobileApp() {
               <button
                 type="button"
                 className="pm-icon pm-ai-trigger"
-                aria-label="接下来做什么"
-                title="接下来做什么"
+                aria-label="现在做什么"
+                title="行动助手 · 现在做什么"
                 disabled={
                   loading ||
                   busy ||
@@ -1829,84 +1826,145 @@ export function MobileApp() {
                   );
                 })()}
 
-                <div className="pm-periods-bar">
-                  <span className="pm-periods-now">
-                    {date === today
-                      ? `当前时段 ${periodTitles[periodForTime(new Date(), timeZone)]}`
-                      : `${date} 安排`}
-                  </span>
-                  <button
-                    type="button"
-                    className="pm-auto-arrange"
-                    disabled={
-                      busy ||
-                      childBusy ||
-                      Boolean(pending.current) ||
-                      totalScheduledCount === 0
-                    }
-                    onClick={() => void autoArrangeMobileDay()}
-                  >
-                    <MobileNavIcon name="clock" size={13} />
-                    <span>智能排时段</span>
-                  </button>
-                </div>
+                {(() => {
+                  const isTodayDate = date === today;
+                  const currentMobilePeriod = periodForTime(
+                    new Date(periodClock),
+                    timeZone,
+                  );
 
-                <div className="pm-periods">
-                  {dayPeriods.map((period) => {
-                    const periodTasks = scheduled.periods[period];
-                    const currentPeriod =
-                      date === today &&
-                      periodForTime(new Date(), timeZone) === period;
-                    return (
-                      <section
-                        key={period}
-                        className={`m-period-group${currentPeriod ? " is-current" : ""}`}
-                        aria-label={dayPeriodLabels[period]}
-                        data-period={period}
+                  return (
+                    <>
+                      <div className="pm-periods-bar">
+                        <span className="pm-periods-now">
+                          {isTodayDate ? "按时段专注" : `${date} 安排`}
+                        </span>
+                        <button
+                          type="button"
+                          className="pm-auto-arrange"
+                          disabled={
+                            busy ||
+                            childBusy ||
+                            Boolean(pending.current) ||
+                            totalScheduledCount === 0
+                          }
+                          onClick={() => void autoArrangeMobileDay()}
+                        >
+                          <MobileNavIcon name="clock" size={13} />
+                          <span>自动排时段</span>
+                        </button>
+                      </div>
+
+                      <div
+                        className={`pm-periods${isTodayDate ? " is-today-focused" : ""}`}
                       >
-                        <div className="m-period-head">
-                          <h2>
-                            <MobileNavIcon
-                              name={periodIcons[period]}
-                              size={14}
-                            />
-                            <span>{periodTitles[period]}</span>
-                            <span className="m-period-count num">
-                              {periodTasks.length}
-                            </span>
-                          </h2>
-                          <button
-                            type="button"
-                            className="m-period-add"
-                            aria-label={`在${periodTitles[period]}添加任务`}
-                            disabled={
-                              busy || childBusy || Boolean(pending.current)
-                            }
-                            onClick={() => create("task", undefined, period)}
-                          >
-                            <MobileNavIcon name="plus" size={15} />
-                          </button>
-                        </div>
-                        {periodTasks.length > 0 ? (
-                          <ul className="m-task-sheet">
-                            {periodTasks.map((t) => renderTaskRow(t, "today"))}
-                          </ul>
-                        ) : (
-                          <button
-                            type="button"
-                            className="m-period-empty-btn"
-                            disabled={
-                              busy || childBusy || Boolean(pending.current)
-                            }
-                            onClick={() => create("task", undefined, period)}
-                          >
-                            此时段暂无任务，点击添加
-                          </button>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
+                        {dayPeriods.map((period) => {
+                          const periodTasks = scheduled.periods[period];
+                          const temporal = isTodayDate
+                            ? periodTemporalState(period, currentMobilePeriod)
+                            : null;
+                          const isCurrent = temporal === "current";
+                          const isSecondary = isTodayDate && !isCurrent;
+                          const isCompactEmpty =
+                            isSecondary && periodTasks.length === 0;
+                          const isCollapsed =
+                            isSecondary &&
+                            periodTasks.length > 0 &&
+                            Boolean(collapsedPeriods[period]);
+                          return (
+                            <section
+                              key={period}
+                              className={`m-period-group${isCurrent ? " is-current" : ""}${isSecondary ? " is-secondary" : ""}${isCompactEmpty ? " is-empty" : ""}${isCollapsed ? " is-collapsed" : ""}`}
+                              aria-label={dayPeriodLabels[period]}
+                              data-period={period}
+                              data-temporal={temporal ?? undefined}
+                            >
+                              <div className="m-period-head">
+                                <h2>
+                                  <MobileNavIcon
+                                    name={periodIcons[period]}
+                                    size={isCurrent ? 15 : 13}
+                                  />
+                                  <span>{periodTitles[period]}</span>
+                                  <span className="m-period-count num">
+                                    {periodTasks.length}
+                                  </span>
+                                  {isCurrent && (
+                                    <span className="m-period-now-pill">
+                                      当前时段
+                                    </span>
+                                  )}
+                                  {isSecondary && temporal && (
+                                    <span className="m-period-temporal">
+                                      {temporal === "past" ? "已过" : "稍后"}
+                                    </span>
+                                  )}
+                                </h2>
+                                <div className="m-period-head-actions">
+                                  {isSecondary && periodTasks.length > 0 && (
+                                    <button
+                                      type="button"
+                                      className="m-period-peek"
+                                      aria-expanded={!isCollapsed}
+                                      onClick={() =>
+                                        setCollapsedPeriods((prev) => ({
+                                          ...prev,
+                                          [period]: !prev[period],
+                                        }))
+                                      }
+                                    >
+                                      {isCollapsed ? "展开" : "收起"}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    className="m-period-add"
+                                    aria-label={`在${periodTitles[period]}添加任务`}
+                                    disabled={
+                                      busy ||
+                                      childBusy ||
+                                      Boolean(pending.current)
+                                    }
+                                    onClick={() =>
+                                      create("task", undefined, period)
+                                    }
+                                  >
+                                    <MobileNavIcon name="plus" size={15} />
+                                  </button>
+                                </div>
+                              </div>
+                              {!isCollapsed &&
+                                (periodTasks.length > 0 ? (
+                                  <ul className="m-task-sheet">
+                                    {periodTasks.map((t) =>
+                                      renderTaskRow(t, "today"),
+                                    )}
+                                  </ul>
+                                ) : !isCompactEmpty ? (
+                                  <button
+                                    type="button"
+                                    className="m-period-empty-btn"
+                                    disabled={
+                                      busy ||
+                                      childBusy ||
+                                      Boolean(pending.current)
+                                    }
+                                    onClick={() =>
+                                      create("task", undefined, period)
+                                    }
+                                  >
+                                    {isCurrent
+                                      ? `记下${periodTitles[period]}要做的事`
+                                      : "此时段暂无任务，点击添加"}
+                                  </button>
+                                ) : null)}
+                            </section>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
 
                 {totalScheduledCount === 0 &&
                   scheduled.completed.length === 0 &&
@@ -2034,23 +2092,6 @@ export function MobileApp() {
                         </button>
                         <button
                           type="button"
-                          className="m-proj-ai-btn"
-                          disabled={
-                            busy || childBusy || !!editing || !!organizing
-                          }
-                          onClick={() => {
-                            if (canNavigate())
-                              setPersonalAgent({
-                                mode: "next",
-                                projectId: projectFilter,
-                              });
-                          }}
-                        >
-                          <MobileNavIcon name="sparkle" size={14} />
-                          <span>下一步</span>
-                        </button>
-                        <button
-                          type="button"
                           className="m-proj-edit-btn"
                           disabled={busy || childBusy || !!editing}
                           onClick={() => {
@@ -2157,7 +2198,7 @@ export function MobileApp() {
                       </ul>
                     ) : (
                       <div className="m-empty-quiet">
-                        <p>暂无待办任务，在上方直接添加或使用 AI 拆成步骤。</p>
+                        <p>暂无待办任务，在上方直接添加或点「拆成步骤」生成。</p>
                       </div>
                     )}
 
@@ -2221,14 +2262,6 @@ export function MobileApp() {
               </>
             )}
 
-            {section === "inbox" && (
-              <Inbox
-                snapshot={snapshot}
-                refresh={refresh}
-                onBusyChange={setChildBusy}
-              />
-            )}
-
             <div className="pm-focus-pane" hidden={!isFocusTab}>
               <FocusView
                 entities={entities}
@@ -2253,7 +2286,6 @@ export function MobileApp() {
               "tasks",
               "calendar",
               "projects",
-              "inbox",
               "focus",
             ].includes(section) && (
               <Extras
@@ -2401,7 +2433,7 @@ export function MobileApp() {
           onStartPomodoro={startPomodoroFor}
           onOpenInspiration={(taskId) => {
             setEditing(null);
-            setInspireTaskId(taskId);
+            setPersonalAgent({ mode: "task", taskId });
           }}
         />
       )}
@@ -2428,7 +2460,7 @@ export function MobileApp() {
           onOpenInspiration={() => {
             const targetId = actionTask.id;
             setActionTask(null);
-            setInspireTaskId(targetId);
+            setPersonalAgent({ mode: "task", taskId: targetId });
           }}
           onAddSubtask={() => {
             const parent = actionTask;

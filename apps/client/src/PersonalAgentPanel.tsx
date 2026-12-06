@@ -2,15 +2,18 @@ import { feedbackMessage } from "./feedback-message";
 import { cleanAiProse } from "./ai-prose";
 import { useImeSubmit } from "./useImeSubmit";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AI_MAX_TASKS,
   type AiApplyReceipt,
   type AiRun,
+  type AiSource,
 } from "../../api/src/ai-contract";
 import { personalAgentStorage } from "./personal-agent-storage";
 import { personalTasks } from "./personal-task-storage";
 import { AiGatewayError } from "./ai-storage";
 import { TaskPanelIcon } from "./TaskPanelIcon";
+import { PersonalAgentTaskMode } from "./PersonalAgentTaskMode";
 import {
   addPersonalAgentTask,
   draftAvailableDependencies,
@@ -39,10 +42,64 @@ const PROJECT_SWATCH_VARS = [
   "var(--proj-3, var(--dawn))",
 ];
 
-export function PersonalAgentPanel({
+export type UnifiedAgentMode = PersonalAgentMode | "task";
+
+export interface PersonalAgentPanelProps {
+  mode: UnifiedAgentMode;
+  projectId?: string | undefined;
+  taskId?: string | undefined;
+  initialInput?: string | undefined;
+  source?: AiSource | null | undefined;
+  defaultCreateProject?: boolean | undefined;
+  portal?: boolean | undefined;
+  onClose: () => void;
+  onApplied?: (
+    receipt: AiApplyReceipt,
+    adoptedInput?: string,
+  ) => void | Promise<void>;
+  onChanged?: () => Promise<unknown> | void;
+  onRefined?: (value: { title: string; notes: string }) => void;
+  onOpenTask?: (id: string) => void;
+  onOpenProject?: (id: string) => void;
+  onStartPomodoro?: (task: { id: string; title: string }) => void;
+  onStartedPomodoro?: () => void;
+  onScheduleToday?: (taskId: string) => void | Promise<void>;
+  port?: typeof personalAgentStorage;
+}
+
+export function PersonalAgentPanel(props: PersonalAgentPanelProps) {
+  if (props.mode === "task" && props.taskId) {
+    return (
+      <PersonalAgentTaskMode
+        taskId={props.taskId}
+        {...(props.portal ? { portal: true } : {})}
+        onClose={props.onClose}
+        {...(props.onChanged ? { onChanged: props.onChanged } : {})}
+        {...(props.onRefined ? { onRefined: props.onRefined } : {})}
+        {...(props.onStartPomodoro
+          ? { onStartPomodoro: props.onStartPomodoro }
+          : {})}
+        {...(props.onStartedPomodoro
+          ? { onStartedPomodoro: props.onStartedPomodoro }
+          : {})}
+      />
+    );
+  }
+  return (
+    <PersonalAgentWorkspacePanel
+      {...props}
+      mode={props.mode === "next" ? "next" : "decompose"}
+    />
+  );
+}
+
+function PersonalAgentWorkspacePanel({
   mode,
   projectId,
   initialInput,
+  source: launchSource,
+  defaultCreateProject = true,
+  portal = false,
   onClose,
   onApplied,
   onOpenTask,
@@ -50,20 +107,9 @@ export function PersonalAgentPanel({
   onStartPomodoro,
   onScheduleToday,
   port = personalAgentStorage,
-}: {
-  mode: PersonalAgentMode;
-  projectId?: string | undefined;
-  initialInput?: string | undefined;
-  onClose: () => void;
-  onApplied?: (receipt: AiApplyReceipt) => void | Promise<void>;
-  onOpenTask?: (id: string) => void;
-  onOpenProject?: (id: string) => void;
-  onStartPomodoro?: (task: { id: string; title: string }) => void;
-  onScheduleToday?: (taskId: string) => void | Promise<void>;
-  port?: typeof personalAgentStorage;
-}) {
+}: Omit<PersonalAgentPanelProps, "mode"> & { mode: PersonalAgentMode }) {
   const [activeMode, setActiveMode] = useState<PersonalAgentMode>(mode);
-  const creatingProject = activeMode === "decompose" && !projectId;
+  const planningNewGoal = activeMode === "decompose" && !projectId;
   const ime = useImeSubmit();
   const coldIme = useImeSubmit();
   const [reply, setReply] = useState("");
@@ -153,13 +199,15 @@ export function PersonalAgentPanel({
     await checkScope();
     const current = draftRef.current!;
     const scheduledToday = Boolean(current.pending?.scheduleToday);
+    const createdProject = Boolean(receipt.projectId && !projectId);
+    const adoptedInput = current.request?.input;
     update({ ...current, pending: null, receipt });
     window.dispatchEvent(new Event("praxis-lan-sync"));
     if (alive.current) {
       setNotice(
         receipt.undone
           ? "此批任务此前已撤销"
-          : creatingProject
+          : createdProject
             ? scheduledToday
               ? "已创建项目与任务，并已将第一步加入今日"
               : "已创建项目与任务"
@@ -167,7 +215,7 @@ export function PersonalAgentPanel({
               ? "已创建任务，并已将第一步加入今日"
               : "已创建任务",
       );
-      await onApplied?.(receipt);
+      await onApplied?.(receipt, adoptedInput);
     }
   }
 
@@ -199,7 +247,7 @@ export function PersonalAgentPanel({
   }
 
   async function loadMode(targetMode: PersonalAgentMode, seedInput?: string) {
-    const forNewProject = targetMode === "decompose" && !projectId;
+    const forNewGoal = targetMode === "decompose" && !projectId;
     setLoading(true);
     setError("");
     setNotice("");
@@ -208,7 +256,9 @@ export function PersonalAgentPanel({
     try {
       const fresh = await port.read(
         projectId,
-        forNewProject ? { newProject: true } : undefined,
+        forNewGoal
+          ? { newProject: true, source: launchSource ?? null }
+          : undefined,
       );
       if (!alive.current) return;
       setSnapshot(fresh);
@@ -219,21 +269,33 @@ export function PersonalAgentPanel({
         setError("上次保存的草稿无法读取，请点「重新开始」。");
         return;
       }
-      let initial = saved ?? newPersonalAgentDraft(fresh, targetMode, seedInput);
+      const effectiveSeed = launchSource?.rawText ?? seedInput;
+      let initial =
+        saved ??
+        newPersonalAgentDraft(fresh, targetMode, effectiveSeed, {
+          createProject: defaultCreateProject,
+        });
       if (
         saved &&
-        forNewProject &&
-        seedInput?.trim() &&
+        forNewGoal &&
         !saved.request &&
         !saved.run &&
         !saved.pending &&
         !saved.receipt
       ) {
-        initial = { ...saved, input: seedInput.trim() };
+        if (effectiveSeed?.trim()) {
+          initial = {
+            ...saved,
+            input: effectiveSeed.trim(),
+            createProject: defaultCreateProject,
+          };
+        } else {
+          initial = { ...saved, createProject: defaultCreateProject };
+        }
       }
       update(initial);
       if (
-        !forNewProject &&
+        !forNewGoal &&
         initial.request &&
         personalAgentBasis(initial.request.context) !==
           personalAgentBasis(fresh.context)
@@ -288,7 +350,7 @@ export function PersonalAgentPanel({
         previous.focus();
       }
     };
-  }, [mode, projectId, initialInput]);
+  }, [mode, projectId, initialInput, launchSource?.id, launchSource?.version, defaultCreateProject]);
 
   async function switchPanelMode(targetMode: PersonalAgentMode, seedInput?: string) {
     if (working || coldBusy) return;
@@ -306,10 +368,10 @@ export function PersonalAgentPanel({
     setNotice("");
     try {
       await checkScope();
-      if (activeMode === "decompose" && !creatingProject && !snapshot.canDecompose)
+      if (activeMode === "decompose" && !planningNewGoal && !snapshot.canDecompose)
         throw Error(
           snapshot.facts.truncated
-            ? "当前项目任务超过 100 项，建议拆分后再使用 AI 拆解。"
+            ? "当前项目任务超过 100 项，建议拆分后再使用拆成步骤。"
             : "请先恢复项目为进行中再拆解。",
         );
       if (projectId && !snapshot.context.project)
@@ -322,7 +384,9 @@ export function PersonalAgentPanel({
         ? snapshot
         : await port.read(
             projectId,
-            creatingProject ? { newProject: true } : undefined,
+            planningNewGoal
+              ? { newProject: true, source: launchSource ?? null }
+              : undefined,
           );
       if (fresh.scopeKey !== current.scopeKey)
         throw Error("账号已变化，请重新打开。");
@@ -337,8 +401,8 @@ export function PersonalAgentPanel({
             constraints:
               activeMode === "next"
                 ? "结合先前对话和用户最新要求，从当前可执行任务中推荐一项，考虑截止日期。若没有合适的任务，问一个简短问题。不新建或修改任务，回复中不出现 ID 或系统术语。"
-                : creatingProject
-                  ? "用自然简洁的助理口吻新建个人项目并拆成两级任务与依赖；不配置估时或奖励，文字中不要出现任务ID或系统术语。"
+                : planningNewGoal
+                  ? "用自然简洁的助理口吻把想法整理成清晰可执行的步骤（简单事项给平铺任务，较复杂目标给两级结构与依赖），并给出简短的项目名称；不配置估时或奖励，文字中不要出现任务ID或系统术语。"
                   : "用自然简洁的助理口吻拆成两级或平铺任务与依赖；不配置估时或奖励，文字中不要出现任务ID或系统术语。",
             context: fresh.context,
           };
@@ -430,9 +494,11 @@ export function PersonalAgentPanel({
       if (!current.pending) {
         const fresh = await port.read(
           projectId,
-          creatingProject ? { newProject: true } : undefined,
+          planningNewGoal
+            ? { newProject: true, source: launchSource ?? null }
+            : undefined,
         );
-        if (!creatingProject && !fresh.canDecompose)
+        if (!planningNewGoal && !fresh.canDecompose)
           throw Error(
             fresh.facts.truncated
               ? "当前项目任务超过 100 项，请手动管理或拆分项目。"
@@ -441,7 +507,7 @@ export function PersonalAgentPanel({
         if (fresh.scopeKey !== current.scopeKey)
           throw Error("账号已变化，请返回原账号。");
         if (
-          !creatingProject &&
+          !planningNewGoal &&
           (!current.request ||
             personalAgentBasis(current.request.context) !==
               personalAgentBasis(fresh.context))
@@ -486,7 +552,14 @@ export function PersonalAgentPanel({
           key.current + ":history:" + draftRef.current.request.id,
           JSON.stringify(draftRef.current),
         );
-      update(newPersonalAgentDraft(snapshot, activeMode));
+      update(
+        newPersonalAgentDraft(
+          snapshot,
+          activeMode,
+          launchSource?.rawText,
+          { createProject: defaultCreateProject },
+        ),
+      );
       setClarifyAnswer("");
       setEditingGoal(false);
       setExpandedIds(new Set());
@@ -583,7 +656,11 @@ export function PersonalAgentPanel({
   const tasks = draft?.tasks ?? [];
   const selected = tasks.filter((t) => t.selected);
   const selectedParents = draftParentKeys(tasks, true);
-  const readyLeaves = draftReadyLeafTasks(tasks);
+  const creatingProject = planningNewGoal && Boolean(draft?.createProject);
+  const allowDependencies = Boolean(projectId) || creatingProject;
+  const readyLeaves = allowDependencies
+    ? draftReadyLeafTasks(tasks)
+    : tasks.filter((t) => t.selected && !selectedParents.has(t.key));
   const chosenFirstStep =
     readyLeaves.find((t) => t.id === draft?.firstStepTaskId) ??
     readyLeaves[0] ??
@@ -774,7 +851,7 @@ export function PersonalAgentPanel({
           </div>
         </div>
 
-        {!isParent && t.selected && t.dependsOn.length > 0 && !expanded && (
+        {allowDependencies && !isParent && t.selected && t.dependsOn.length > 0 && !expanded && (
           <div className="pa-inline-deps">
             {t.dependsOn.map((depKey) => {
               const dep = byKey.get(depKey);
@@ -824,7 +901,7 @@ export function PersonalAgentPanel({
                 }
               />
             </div>
-            {!isParent && t.selected && (
+            {allowDependencies && !isParent && t.selected && (
               <div className="pa-detail-deps">
                 {t.dependsOn.map((depKey) => {
                   const dep = byKey.get(depKey);
@@ -941,17 +1018,19 @@ export function PersonalAgentPanel({
     void generate(turn.input, turn.messages);
   }
 
-  return (
+  const drawer = (
     <aside
       ref={panelRef}
       role="dialog"
       aria-modal="false"
       aria-label="行动助手"
-      className={
-        activeMode === "next"
-          ? "personal-agent right-pane pa-next-drawer"
-          : "personal-agent right-pane pa-decompose-drawer"
-      }
+      className={[
+        "personal-agent right-pane",
+        activeMode === "next" ? "pa-next-drawer" : "pa-decompose-drawer",
+        portal ? "is-portal" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       <div className="pa-shell">
         <header className="pa-header">
@@ -960,20 +1039,20 @@ export function PersonalAgentPanel({
               <TaskPanelIcon name="spark" />
             </span>
             <h2>
-              {creatingProject
-                ? "AI 拆解新建项目"
+              {planningNewGoal
+                ? "整理成计划"
                 : activeMode === "decompose"
-                  ? "AI 拆成步骤"
-                  : "行动助手"}
+                  ? "拆成步骤"
+                  : "现在做什么"}
             </h2>
-            {!creatingProject && snapshot?.context.project?.name && (
+            {!planningNewGoal && snapshot?.context.project?.name && (
               <span className="pa-project-pill">
                 {snapshot.context.project.name}
               </span>
             )}
           </div>
           <div className="pa-header-actions">
-            {mode === "next" && activeMode === "decompose" && (
+            {mode === "next" && activeMode === "decompose" && !projectId && (
               <button
                 type="button"
                 className="pa-icon-btn"
@@ -994,6 +1073,35 @@ export function PersonalAgentPanel({
             </button>
           </div>
         </header>
+
+        {projectId && !draft?.receipt && !draft?.pending && (
+          <div className="pa-mode-switch" role="tablist" aria-label="行动助手模式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "decompose"}
+              className={activeMode === "decompose" ? "is-active" : ""}
+              disabled={working || loading}
+              onClick={() => {
+                if (activeMode !== "decompose") void switchPanelMode("decompose");
+              }}
+            >
+              拆成步骤
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "next"}
+              className={activeMode === "next" ? "is-active" : ""}
+              disabled={working || loading}
+              onClick={() => {
+                if (activeMode !== "next") void switchPanelMode("next");
+              }}
+            >
+              现在做什么
+            </button>
+          </div>
+        )}
 
         <div className="pa-body">
           {loading && (
@@ -1129,7 +1237,7 @@ export function PersonalAgentPanel({
                         disabled={coldBusy}
                         onClick={() => void switchPanelMode("decompose")}
                       >
-                        或让我把模糊大目标拆成步骤
+                        或把模糊想法整理成计划
                       </button>
                     </div>
                   )}
@@ -1298,29 +1406,38 @@ export function PersonalAgentPanel({
                   <span className="pa-goal-preview" title={draft.input}>
                     {draft.input}
                   </span>
-                  <button
-                    type="button"
-                    className="pa-icon-btn"
-                    disabled={locked}
-                    onClick={() => setEditingGoal(true)}
-                  >
-                    修改目标
-                  </button>
+                  {!launchSource && (
+                    <button
+                      type="button"
+                      className="pa-icon-btn"
+                      disabled={locked}
+                      onClick={() => setEditingGoal(true)}
+                    >
+                      修改目标
+                    </button>
+                  )}
                 </div>
               ) : (
                 !draft.receipt && (
                   <div className="pa-goal-editor ai-well">
-                    <span className="pa-goal-label">目标上下文</span>
+                    <span className="pa-goal-label">
+                      {launchSource
+                        ? "待整理的原文"
+                        : planningNewGoal
+                          ? "想法或目标"
+                          : "阶段目标"}
+                    </span>
                     <textarea
                       aria-label="项目目标"
                       placeholder={
-                        creatingProject
-                          ? "写下你想完成的项目目标，例如：下个月前上线个人作品集网站…"
-                          : "写下这一阶段想推进的目标，AI 会自动拆成清晰步骤…"
+                        planningNewGoal
+                          ? "写下模糊想法或想实现的目标，整理成可执行步骤…"
+                          : "写下这一阶段想推进的目标，自动拆成清晰步骤…"
                       }
                       rows={3}
                       maxLength={8000}
                       value={draft.input}
+                      readOnly={Boolean(launchSource)}
                       disabled={locked}
                       onChange={(e) => patchDraft({ input: e.target.value })}
                       onKeyDown={(e) => {
@@ -1340,7 +1457,7 @@ export function PersonalAgentPanel({
                       {unresolved ? (
                         <>
                           <span className="pa-muted-hint" role="status">
-                            {working ? "正在拆解中…" : "结果待确认"}
+                            {working ? "正在整理步骤…" : "结果待确认"}
                           </span>
                           <button
                             type="button"
@@ -1370,14 +1487,14 @@ export function PersonalAgentPanel({
                               !!draft.pending ||
                               !!draft.receipt ||
                               (stale && !goalChanged) ||
-                              (!creatingProject && !snapshot?.canDecompose) ||
+                              (!planningNewGoal && !snapshot?.canDecompose) ||
                               !draft.input.trim()
                             }
                             onClick={() => void generate()}
                           >
-                            {creatingProject
-                              ? "生成项目与任务草稿"
-                              : "生成任务草稿"}
+                            {planningNewGoal
+                              ? "整理成步骤草稿"
+                              : "生成步骤草稿"}
                           </button>
                           {editingGoal && hasDraftResult && (
                             <button
@@ -1401,7 +1518,7 @@ export function PersonalAgentPanel({
                 )
               )}
 
-              {!creatingProject && snapshot && !snapshot.canDecompose && (
+              {!planningNewGoal && snapshot && !snapshot.canDecompose && (
                 <p className="pa-warn" role="status">
                   {snapshot.facts.truncated
                     ? "当前项目任务超过 100 项，请手动管理或拆分成子项目。"
@@ -1453,6 +1570,19 @@ export function PersonalAgentPanel({
 
               {run?.proposal && tasks.length > 0 && (
                 <section className="pa-draft" aria-label="AI生成内容">
+                  {planningNewGoal && !draft.receipt && (
+                    <label className="pa-create-project-toggle">
+                      <input
+                        type="checkbox"
+                        checked={draft.createProject}
+                        disabled={locked}
+                        onChange={(e) =>
+                          patchDraft({ createProject: e.target.checked })
+                        }
+                      />
+                      <span>归入新建项目</span>
+                    </label>
+                  )}
                   {creatingProject && (
                     <div className="pa-project-hero">
                       <input
@@ -1657,4 +1787,5 @@ export function PersonalAgentPanel({
       </div>
     </aside>
   );
+  return portal ? createPortal(drawer, document.body) : drawer;
 }
