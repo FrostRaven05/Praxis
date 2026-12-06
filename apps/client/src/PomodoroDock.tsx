@@ -62,10 +62,12 @@ function barLabel(state: PomodoroState) {
 
 export function PomodoroDock({
   variant = "dock",
+  visible = true,
   onClose,
   onCompleteTask,
 }: {
   variant?: "dock" | "page" | "overlay";
+  visible?: boolean;
   onClose?: () => void;
   onCompleteTask?: (taskId: string) => void;
 } = {}) {
@@ -214,7 +216,7 @@ export function PomodoroDock({
     });
   }
 
-  if (variant !== "page" && variant !== "overlay" && !state.enabled) return null;
+  if (variant !== "page" && variant !== "overlay" && (!state.enabled || !visible)) return null;
 
   if (variant === "overlay") {
     const totalMs = Math.max(1, state.durations[activeMode] * 60_000);

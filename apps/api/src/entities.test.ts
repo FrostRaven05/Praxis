@@ -552,3 +552,32 @@ it("merges simultaneous tag additions and removals against the acknowledged vers
   expect(merged.statusCode).toBe(200);
   expect(merged.json().entities[0].data.tags).toEqual(["local","remote"]);
 });
+it("pushes entity change events over /v1/entities/stream when a command commits", async () => {
+  const s = setup();
+  const address = await s.listen({ host: "127.0.0.1", port: 0 });
+  const controller = new AbortController();
+  const response = await fetch(`${address}/v1/entities/stream`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: controller.signal,
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("text/event-stream");
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const readUntil = async (needle: string) => {
+    while (!buffer.includes(needle)) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+    }
+  };
+  await readUntil("event: ready");
+  const committed = await post(s, command([change("task", { title: "Streamed", status: "todo" })]));
+  expect(committed.statusCode).toBe(200);
+  await readUntil("event: change");
+  controller.abort();
+  await reader.cancel().catch(() => undefined);
+  expect(buffer).toContain(`"deviceId":"${device}"`);
+  expect(buffer).toContain(`"cursor":${committed.json().cursor}`);
+});

@@ -901,7 +901,7 @@ export function MobileTaskActionSheet({
   busy: boolean;
   onClose: () => void;
   onChangePeriod: (period: DayPeriod) => void;
-  onStartPomodoro: () => void;
+  onStartPomodoro?: (() => void) | undefined;
   onOpenInspiration: () => void;
   onAddSubtask: () => void;
   onUnschedule: () => void;
@@ -970,10 +970,12 @@ export function MobileTaskActionSheet({
         <div className="pm-action-sheet-list">
           {!completed && (
             <>
-              <button type="button" disabled={busy} onClick={onStartPomodoro}>
-                <MobileNavIcon name="play" size={15} />
-                <span>用番茄钟执行</span>
-              </button>
+              {onStartPomodoro && (
+                <button type="button" disabled={busy} onClick={onStartPomodoro}>
+                  <MobileNavIcon name="play" size={15} />
+                  <span>用番茄钟执行</span>
+                </button>
+              )}
               {!task.data.parentId && (
                 <button
                   type="button"

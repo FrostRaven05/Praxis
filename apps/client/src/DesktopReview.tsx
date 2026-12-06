@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
 import type { SyncedEntity } from "./LanSyncStatus";
 import { invoke } from "./native-recovery";
 import { feedbackMessage } from "./feedback-message";
-import { RetriableCommands } from "../../../packages/application/src/retriable-commands";
 import {
   dayMetrics,
   finitePositive,
@@ -12,42 +11,12 @@ import {
 } from "./mobile/mobile-dashboard-model";
 import { ProjectIcon, projectSwatchColor } from "./ProjectIcon";
 import { ReviewView } from "./ReviewView";
+import { AiReviewCard } from "./AiReviewCard";
 import "./reviews.css";
 
 type RangeMode = "yesterday" | "week" | "month";
-type ReflectionNotes = { win: string; stuck: string; next: string };
-type ArchiveCommand = {
-  operationId: string;
-  occurredAt: string;
-  action: Record<string, unknown>;
-};
 
-const notesStoragePrefix = "praxis.review.notes.v1";
-const archiveRetries = new RetriableCommands<ArchiveCommand>();
 const weekdayLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
-
-function readSavedNotes(key: string): ReflectionNotes {
-  try {
-    const raw = localStorage.getItem(`${notesStoragePrefix}:${key}`);
-    if (!raw) return { win: "", stuck: "", next: "" };
-    const parsed = JSON.parse(raw) as Partial<ReflectionNotes>;
-    return {
-      win: typeof parsed.win === "string" ? parsed.win : "",
-      stuck: typeof parsed.stuck === "string" ? parsed.stuck : "",
-      next: typeof parsed.next === "string" ? parsed.next : "",
-    };
-  } catch {
-    return { win: "", stuck: "", next: "" };
-  }
-}
-
-function writeSavedNotes(key: string, notes: ReflectionNotes) {
-  try {
-    localStorage.setItem(`${notesStoragePrefix}:${key}`, JSON.stringify(notes));
-  } catch {
-    /* 隐私模式写不进本地缓存时保留当前输入状态。 */
-  }
-}
 
 function localHourInZone(value: unknown, timeZone: string): number | null {
   if (typeof value !== "string" || !value.trim()) return null;
@@ -95,10 +64,8 @@ export function DesktopReview({
 }) {
   const [writing, setWriting] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
-  const [archiveBusy, setArchiveBusy] = useState(false);
-  const [archiveError, setArchiveError] = useState("");
-  const [archiveStatus, setArchiveStatus] = useState("");
-  const archiveLock = useRef(false);
+  const [aiTrigger, setAiTrigger] = useState(0);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
 
   const [range, setRange] = useState<RangeMode>("week");
   const [entities, setEntities] = useState<WorkspaceEntity[] | null>(null);
@@ -119,24 +86,11 @@ export function DesktopReview({
         : monthStart;
   const rangeEnd =
     range === "yesterday" ? yesterday : range === "week" ? weekEnd : today;
-  const notesKey = `${range}:${rangeStart}:${rangeEnd}`;
-
-  const [notes, setNotes] = useState<ReflectionNotes>(() =>
-    readSavedNotes(notesKey),
-  );
-  const [autoSavedAt, setAutoSavedAt] = useState(false);
 
   useEffect(() => {
-    setNotes(readSavedNotes(notesKey));
-    setAutoSavedAt(false);
-    setArchiveStatus("");
-    setArchiveError("");
-  }, [notesKey]);
-
-  useEffect(() => {
-    onBusyChange(reviewBusy || archiveBusy);
+    onBusyChange(reviewBusy);
     return () => onBusyChange(false);
-  }, [reviewBusy, archiveBusy, onBusyChange]);
+  }, [reviewBusy, onBusyChange]);
 
   useEffect(() => {
     if (writing) return;
@@ -194,6 +148,12 @@ export function DesktopReview({
     let estimatedMinutes = 0;
     let sessionCount = 0;
     const periodCounts = { morning: 0, afternoon: 0, evening: 0 };
+    const completedEntries: {
+      id: string;
+      title: string;
+      date: string;
+      projectId: string | null;
+    }[] = [];
 
     for (const date of rangeDates) {
       const m = dayMetrics(source, date, timeZone);
@@ -204,8 +164,16 @@ export function DesktopReview({
       for (const t of m.tasks) {
         const h = localHourInZone(t.data.completedAt, timeZone);
         if (h !== null) periodCounts[periodForHour(h)] += 1;
+        completedEntries.push({
+          id: t.id,
+          title: String(t.data.title ?? "").trim() || "未命名任务",
+          date,
+          projectId:
+            typeof t.data.projectId === "string" ? t.data.projectId : null,
+        });
       }
     }
+    completedEntries.reverse();
 
     const focusInRange = source.filter(
       (e) =>
@@ -384,6 +352,19 @@ export function DesktopReview({
             .filter(Boolean)
             .join("，") + "。";
 
+    const projectNames = new Map(
+      activeProjects.map((p) => [p.id, String(p.data.title ?? "未命名项目")]),
+    );
+    const completedItems = completedEntries.map((item) => ({
+      ...item,
+      projectName: item.projectId
+        ? (projectNames.get(item.projectId) ?? null)
+        : null,
+      colorVar: item.projectId
+        ? projectSwatchColor(item.projectId, projectIds)
+        : null,
+    }));
+
     return {
       completedCount,
       prevCompleted,
@@ -399,65 +380,18 @@ export function DesktopReview({
       maxBar,
       peakBarLabel: peakBar?.label ?? "",
       projectRows,
+      completedItems,
       insightText,
     };
   }, [entities, monthStart, range, timeZone, today, weekStart, yesterday]);
 
-  function updateNotes(patch: Partial<ReflectionNotes>) {
-    setNotes((prev) => {
-      const next = { ...prev, ...patch };
-      writeSavedNotes(notesKey, next);
-      return next;
-    });
-    setAutoSavedAt(true);
-    setArchiveStatus("");
-  }
-
-  async function archiveNotesToReview() {
-    if (archiveLock.current) return;
-    if (!notes.win.trim() && !notes.stuck.trim() && !notes.next.trim()) {
-      setArchiveError("请先填写至少一项复盘内容，再归档保存。");
-      return;
-    }
-    archiveLock.current = true;
-    setArchiveBusy(true);
-    setArchiveError("");
-    setArchiveStatus("");
-    try {
-      const action = {
-        type: "save",
-        id: crypto.randomUUID(),
-        expectedVersion: null,
-        start: rangeStart,
-        end: rangeEnd,
-        achievements: notes.win.trim(),
-        blockers: notes.stuck.trim(),
-        stopPause: "",
-        nextFocus: notes.next.trim(),
-        projectIds: [],
-      };
-      const key = `${notesKey}:${action.achievements}:${action.blockers}:${action.nextFocus}`;
-      await archiveRetries.execute(
-        key,
-        (c) => JSON.stringify(c.action) === JSON.stringify(action),
-        () => ({
-          operationId: crypto.randomUUID(),
-          occurredAt: new Date().toISOString(),
-          action,
-        }),
-        (c) => invoke("review_command", { command: c }),
-      );
-      setArchiveStatus("已归档保存到周回顾记录");
-    } catch (e) {
-      setArchiveError(feedbackMessage(e));
-    } finally {
-      archiveLock.current = false;
-      setArchiveBusy(false);
-    }
-  }
-
   const rangeLabel =
     range === "yesterday" ? rangeStart : `${rangeStart} 至 ${rangeEnd}`;
+  const rangeTitle =
+    range === "yesterday" ? "昨日" : range === "month" ? "近30天" : "本周";
+  const visibleCompleted = showAllCompleted
+    ? bento.completedItems
+    : bento.completedItems.slice(0, 6);
 
   return (
     <section className="today desktop-review" aria-label="复盘">
@@ -511,6 +445,14 @@ export function DesktopReview({
                     </button>
                   ))}
                 </div>
+                <button
+                  type="button"
+                  className="chip-btn review-ai-trigger"
+                  onClick={() => setAiTrigger((n) => n + 1)}
+                >
+                  <ProjectIcon name="spark" />
+                  <span>AI 复盘</span>
+                </button>
                 <button
                   type="button"
                   className="chip-btn"
@@ -644,6 +586,94 @@ export function DesktopReview({
 
                     <article className="bento-card">
                       <div className="section-label">
+                        <span>{rangeTitle}已完成</span>
+                        <span className="num">
+                          {bento.completedItems.length} 项
+                        </span>
+                      </div>
+                      {bento.completedItems.length === 0 ? (
+                        <p className="review-muted-copy">
+                          当前时间段暂无已完成事项，完成任务后会在这里沉淀记录。
+                        </p>
+                      ) : (
+                        <>
+                          <ul className="review-completed-list">
+                            {visibleCompleted.map((item) => (
+                              <li
+                                key={`${item.id}:${item.date}`}
+                                className="review-completed-row"
+                              >
+                                <span className="review-completed-title">
+                                  {item.title}
+                                </span>
+                                <span className="review-completed-meta">
+                                  {item.projectName && (
+                                    <span className="review-completed-proj">
+                                      <span
+                                        className="proj-swatch"
+                                        style={{
+                                          background: item.colorVar ?? undefined,
+                                        }}
+                                        aria-hidden="true"
+                                      />
+                                      <span>{item.projectName}</span>
+                                    </span>
+                                  )}
+                                  <span className="num">
+                                    {item.date.slice(5)}
+                                  </span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          {bento.completedItems.length > 6 && (
+                            <button
+                              type="button"
+                              className="review-more-btn"
+                              onClick={() =>
+                                setShowAllCompleted((prev) => !prev)
+                              }
+                            >
+                              {showAllCompleted
+                                ? "收起"
+                                : `展开全部 ${bento.completedItems.length} 项`}
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </article>
+                  </div>
+
+                  <div className="bento-col">
+                    <AiReviewCard
+                      facts={{
+                        rangeKey: `${range}:${rangeStart}:${rangeEnd}`,
+                        rangeTitle,
+                        rangeLabel,
+                        today,
+                        timeZone,
+                        completedCount: bento.completedCount,
+                        prevCompleted: bento.prevCompleted,
+                        focusMinutes: Math.round(bento.focusSeconds / 60),
+                        sessionCount: bento.sessionCount,
+                        peakPeriodLabel: bento.peakPeriodLabel,
+                        peakPct: bento.peakPct,
+                        streakDays: bento.streakDays,
+                        completedTitles: bento.completedItems.map(
+                          (item) =>
+                            item.projectName
+                              ? `${item.title}（${item.projectName}）`
+                              : item.title,
+                        ),
+                        projectRows: bento.projectRows,
+                        entities: entities ?? [],
+                      }}
+                      localSummary={bento.insightText}
+                      triggerToken={aiTrigger}
+                    />
+
+                    <article className="bento-card">
+                      <div className="section-label">
                         <span>项目推进进度</span>
                         <span className="num">
                           {bento.projectRows.length
@@ -697,90 +727,6 @@ export function DesktopReview({
                           ))}
                         </div>
                       )}
-                    </article>
-                  </div>
-
-                  <div className="bento-col">
-                    <article className="ai-well review-insight-well">
-                      <div className="ai-card-head">
-                        <span className="ai-head-label">
-                          <ProjectIcon name="spark" />
-                          <span>
-                            {range === "yesterday"
-                              ? "昨日节奏洞察"
-                              : range === "month"
-                                ? "近30天节奏洞察"
-                                : "本周节奏洞察"}
-                          </span>
-                        </span>
-                      </div>
-                      <p className="ai-reason">{bento.insightText}</p>
-                    </article>
-
-                    <article className="bento-card">
-                      <div className="section-label">
-                        <span>
-                          {range === "yesterday"
-                            ? "昨日复盘笔记"
-                            : range === "month"
-                              ? "阶段复盘笔记"
-                              : "本周复盘笔记"}
-                        </span>
-                        <span className="tag-pill green">
-                          {autoSavedAt ? "已自动保存" : "自动保存已开启"}
-                        </span>
-                      </div>
-                      <label className="field-label" htmlFor="rev-win">
-                        最满意的推进
-                      </label>
-                      <textarea
-                        id="rev-win"
-                        className="review-note-input"
-                        rows={2}
-                        placeholder="写下这段时间完成得最好的一项进展…"
-                        value={notes.win}
-                        onChange={(e) => updateNotes({ win: e.target.value })}
-                      />
-                      <label className="field-label" htmlFor="rev-stuck">
-                        卡住或消耗精力的环节
-                      </label>
-                      <textarea
-                        id="rev-stuck"
-                        className="review-note-input"
-                        rows={2}
-                        placeholder="记录遇到阻碍或耗时的地方…"
-                        value={notes.stuck}
-                        onChange={(e) => updateNotes({ stuck: e.target.value })}
-                      />
-                      <label className="field-label" htmlFor="rev-next">
-                        下一步最优先的 1 件事
-                      </label>
-                      <textarea
-                        id="rev-next"
-                        className="review-note-input"
-                        rows={2}
-                        placeholder="明确接下来首先要推进的一步…"
-                        value={notes.next}
-                        onChange={(e) => updateNotes({ next: e.target.value })}
-                      />
-                      {archiveError && (
-                        <p className="review-note-error" role="alert">
-                          {archiveError}
-                        </p>
-                      )}
-                      {archiveStatus && (
-                        <p className="review-note-status" role="status">
-                          {archiveStatus}
-                        </p>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-primary review-archive-btn"
-                        disabled={archiveBusy}
-                        onClick={() => void archiveNotesToReview()}
-                      >
-                        {archiveBusy ? "正在归档…" : "归档保存复盘"}
-                      </button>
                     </article>
                   </div>
                 </div>

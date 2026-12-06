@@ -53,6 +53,22 @@ const replayable = new Set([
   "trash_command",
   "lan_entity_edit",
 ]);
+const syncMutations = new Set([
+  ...replayable,
+  "update_plan",
+  "unschedule_task",
+  "view_command",
+  "cultivation_command",
+  "ai_apply",
+  "ai_undo",
+  "lan_entity_resolve",
+]);
+
+function notifyLocalMutation() {
+  if (typeof window !== "undefined" && typeof Event === "function") {
+    window.dispatchEvent(new Event("praxis-local-mutation"));
+  }
+}
 
 export function createRecoveringInvoke(raw: NativeInvoke): NativeInvoke {
   const scope = async () => {
@@ -73,14 +89,19 @@ export function createRecoveringInvoke(raw: NativeInvoke): NativeInvoke {
   ): Promise<T> => {
     if (reads.has(command)) return recoverRead(() => raw<T>(command, args));
     const payload = args?.command ?? args;
-    if (!replayable.has(command) || !operationId(payload))
-      return raw<T>(command, args);
-    const frozen = args ? structuredClone(args) : undefined;
-    // Capture ownership before sending. An account switch must never replay a write.
-    const owner = await scope().catch(() => null);
-    return replayOperation(
-      () => raw<T>(command, frozen),
-      async () => owner !== null && (await scope()) === owner,
-    );
+    const result =
+      !replayable.has(command) || !operationId(payload)
+        ? await raw<T>(command, args)
+        : await (async () => {
+            const frozen = args ? structuredClone(args) : undefined;
+            // Capture ownership before sending. An account switch must never replay a write.
+            const owner = await scope().catch(() => null);
+            return replayOperation(
+              () => raw<T>(command, frozen),
+              async () => owner !== null && (await scope()) === owner,
+            );
+          })();
+    if (syncMutations.has(command)) notifyLocalMutation();
+    return result;
   };
 }

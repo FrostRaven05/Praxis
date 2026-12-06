@@ -7,6 +7,7 @@ import {
   timestampDay,
 } from "./mobile-dashboard-model";
 import { MobileNavIcon } from "./MobileNavIcon";
+import { AiReviewCard } from "../AiReviewCard";
 import "./mobile-dashboard.css";
 
 export function StatisticsView({
@@ -155,16 +156,29 @@ export function StatisticsView({
             <p>{total.sessions} 次已结束专注</p>
           </article>
         </div>
-        <article className="pm-stat-insight">
-          <MobileNavIcon name="sparkle" />
-          <p>
-            {period}完成了 <b className="num">{total.completed}</b> 项任务，记录了{" "}
-            <b className="num">{Math.floor(total.focusSeconds / 60)}</b> 分钟专注。
-            {total.completed || total.sessions
+        <AiReviewCard
+          compact
+          facts={{
+            rangeKey: `mobile:${tab}:${tab === "yesterday" ? yesterday : `${dates[0]}:${dates.at(-1)}`}`,
+            rangeTitle: period,
+            rangeLabel:
+              tab === "yesterday" ? yesterday : `${dates[0]} 至 ${dates.at(-1)}`,
+            today,
+            timeZone,
+            completedCount: total.completed,
+            focusMinutes: Math.floor(total.focusSeconds / 60),
+            sessionCount: total.sessions,
+            completedTitles: total.tasks
+              .map((t) => String(t.data.title ?? "").trim())
+              .filter(Boolean),
+            entities,
+          }}
+          localSummary={`${period}完成了 ${total.completed} 项任务，记录了 ${Math.floor(total.focusSeconds / 60)} 分钟专注。${
+            total.completed || total.sessions
               ? "每一次推进都清晰可见。"
-              : "完成任务后，进度会显示在这里。"}
-          </p>
-        </article>
+              : "完成任务后，进度会显示在这里。"
+          }`}
+        />
         <article className="pm-chart-card">
           <h3>{tab === "focus" ? "专注时长趋势" : "任务完成趋势"}</h3>
           <p>

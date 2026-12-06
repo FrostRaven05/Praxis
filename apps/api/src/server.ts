@@ -97,7 +97,31 @@ export function createServer(options: ServerOptions): FastifyInstance {
   });
   const identities = new WeakMap<FastifyRequest, DeviceCredential>();
   const windows = new Map<string, { start: number; count: number }>();
+  type EntityStreamEvent = {
+    cursor: number;
+    generation: string;
+    deviceId: string;
+  };
+  const entityStreams = new Map<
+    string,
+    Set<(event: EntityStreamEvent) => void>
+  >();
+  const activeStreamClosers = new Set<() => void>();
+  function publishEntityChange(ownerId: string, event: EntityStreamEvent) {
+    const listeners = entityStreams.get(ownerId);
+    if (!listeners?.size) return;
+    for (const listener of [...listeners]) {
+      try {
+        listener(event);
+      } catch {
+        /* ignore broken stream listener; close handler cleans up */
+      }
+    }
+  }
   app.addHook("onClose", async () => {
+    for (const closeStream of [...activeStreamClosers]) closeStream();
+    activeStreamClosers.clear();
+    entityStreams.clear();
     await ai.close();
     entities.close();
     store.close();
@@ -391,12 +415,66 @@ export function createServer(options: ServerOptions): FastifyInstance {
         return reply.code(428).send({ error: "GENERATION_REQUIRED" });
       if (request.query.generation !== entities.generation)
         return reply.code(409).send({ error: "GENERATION_CHANGED" });
+      const result = entities.command(identity.ownerId, request.body);
+      publishEntityChange(identity.ownerId, {
+        cursor: result.cursor,
+        generation: entities.generation,
+        deviceId: identity.deviceId,
+      });
       return {
-        ...entities.command(identity.ownerId, request.body),
+        ...result,
         generation: entities.generation,
       };
     },
   );
+  app.get("/v1/entities/stream", async (request, reply) => {
+    const identity = identities.get(request)!;
+    reply.hijack();
+    request.raw.setTimeout(0);
+    reply.raw.setTimeout(0);
+    reply.raw.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    });
+    const send = (chunk: string) => {
+      if (reply.raw.writableEnded || reply.raw.destroyed) return;
+      reply.raw.write(chunk);
+    };
+    send(
+      `event: ready\ndata: ${JSON.stringify({ generation: entities.generation })}\n\n`,
+    );
+    const listener = (event: EntityStreamEvent) => {
+      send(`event: change\ndata: ${JSON.stringify(event)}\n\n`);
+    };
+    let set = entityStreams.get(identity.ownerId);
+    if (!set) {
+      set = new Set();
+      entityStreams.set(identity.ownerId, set);
+    }
+    set.add(listener);
+    const heartbeat = setInterval(() => {
+      send(": keepalive\n\n");
+    }, 25000);
+    heartbeat.unref?.();
+    let closed = false;
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(heartbeat);
+      activeStreamClosers.delete(cleanup);
+      const current = entityStreams.get(identity.ownerId);
+      current?.delete(listener);
+      if (current && current.size === 0) entityStreams.delete(identity.ownerId);
+      if (!reply.raw.writableEnded && !reply.raw.destroyed) {
+        reply.raw.end();
+      }
+    };
+    activeStreamClosers.add(cleanup);
+    request.raw.on("close", cleanup);
+    request.raw.on("error", cleanup);
+  });
   app.get<{ Querystring: { after?: string; limit?: string } }>(
     "/v1/entities/changes",
     {

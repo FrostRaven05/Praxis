@@ -61,6 +61,7 @@ export interface PersonalAgentPanelProps {
   onRefined?: (value: { title: string; notes: string }) => void;
   onOpenTask?: (id: string) => void;
   onOpenProject?: (id: string) => void;
+  allowFocus?: boolean | undefined;
   onStartPomodoro?: (task: { id: string; title: string }) => void;
   onStartedPomodoro?: () => void;
   onScheduleToday?: (taskId: string) => void | Promise<void>;
@@ -73,6 +74,7 @@ export function PersonalAgentPanel(props: PersonalAgentPanelProps) {
       <PersonalAgentTaskMode
         taskId={props.taskId}
         {...(props.portal ? { portal: true } : {})}
+        allowFocus={Boolean(props.allowFocus)}
         onClose={props.onClose}
         {...(props.onChanged ? { onChanged: props.onChanged } : {})}
         {...(props.onRefined ? { onRefined: props.onRefined } : {})}
@@ -104,7 +106,6 @@ function PersonalAgentWorkspacePanel({
   onApplied,
   onOpenTask,
   onOpenProject,
-  onStartPomodoro,
   onScheduleToday,
   port = personalAgentStorage,
 }: Omit<PersonalAgentPanelProps, "mode"> & { mode: PersonalAgentMode }) {
@@ -726,39 +727,21 @@ function PersonalAgentWorkspacePanel({
     );
   };
 
-  const renderNextTaskActions = (taskId: string, title: string) => {
+  const renderNextTaskActions = (taskId: string) => {
+    if (!onScheduleToday) return null;
     const alreadyToday = isTaskToday(taskId);
     return (
       <div className="pa-next-actions">
-        {onStartPomodoro && (
+        {alreadyToday ? (
+          <span className="pa-today-tag">已在今日</span>
+        ) : (
           <button
             type="button"
-            className="pa-btn pa-btn-primary"
+            className="pa-btn pa-btn-primary pa-next-add-btn"
             disabled={working || schedulingId !== null}
-            onClick={() => {
-              if (!alreadyToday && onScheduleToday) {
-                void scheduleNextTask(taskId);
-              }
-              onStartPomodoro({ id: taskId, title });
-              onClose();
-            }}
-          >
-            <TaskPanelIcon name="play" />
-            <span>开始专注</span>
-          </button>
-        )}
-        {onScheduleToday && (
-          <button
-            type="button"
-            className="pa-btn"
-            disabled={working || schedulingId !== null || alreadyToday}
             onClick={() => void scheduleNextTask(taskId)}
           >
-            {schedulingId === taskId
-              ? "加入中…"
-              : alreadyToday
-                ? "已在今日"
-                : "+ 今日"}
+            {schedulingId === taskId ? "加入中…" : "+ 加入今日"}
           </button>
         )}
       </div>
@@ -1128,18 +1111,19 @@ function PersonalAgentWorkspacePanel({
                 </p>
               )}
 
-              <div className="ai-well pa-ai-well">
-                <div className="ai-card-head">
-                  <span className="ai-head-label">
-                    <TaskPanelIcon name="spark" />
-                    <span>行动建议</span>
-                  </span>
+              <section
+                className="pa-next-hero"
+                aria-label="下一步建议"
+                aria-live="polite"
+              >
+                <div className="pa-next-head">
+                  <span className="pa-next-kicker">推荐先做</span>
                   {snapshot.suggestions.length > 1 &&
                     !proposal &&
                     !unresolved && (
                       <button
                         type="button"
-                        className="mini-toggle"
+                        className="pa-next-swap"
                         disabled={schedulingId !== null}
                         onClick={() =>
                           setLocalPick(
@@ -1152,96 +1136,103 @@ function PersonalAgentWorkspacePanel({
                     )}
                 </div>
 
-                <section aria-label="下一步建议" aria-live="polite">
-                  {unresolved ? (
-                    <div className="pa-running-bar">
-                      <span role="status">
-                        {working ? "正在调整建议…" : "上次调整还没有返回结果。"}
-                      </span>
-                      {!working && (
-                        <button
-                          type="button"
-                          className="pa-btn"
-                          onClick={() => void generate()}
-                        >
-                          重试
-                        </button>
-                      )}
+                {unresolved ? (
+                  <div className="pa-running-bar">
+                    <span role="status">
+                      {working ? "正在调整建议…" : "上次调整还没有返回结果。"}
+                    </span>
+                    {!working && (
                       <button
                         type="button"
-                        className="pa-btn pa-btn-ghost"
-                        disabled={busyRef.current}
-                        onClick={() => void cancel()}
+                        className="pa-btn"
+                        onClick={() => void generate()}
                       >
-                        停止
+                        重试
                       </button>
-                    </div>
-                  ) : suggestedTask || nextText ? (
-                    <div className="pa-ai-pick-card">
-                      {suggestedTask && (
+                    )}
+                    <button
+                      type="button"
+                      className="pa-btn pa-btn-ghost"
+                      disabled={busyRef.current}
+                      onClick={() => void cancel()}
+                    >
+                      停止
+                    </button>
+                  </div>
+                ) : suggestedTask || nextText ? (
+                  <div className="pa-ai-pick-card">
+                    {suggestedTask &&
+                      (onOpenTask ? (
+                        <button
+                          type="button"
+                          className="pa-next-title"
+                          onClick={() => onOpenTask(suggestedTask.id)}
+                        >
+                          {suggestedTask.title}
+                        </button>
+                      ) : (
                         <h3 className="ai-task-name pa-ai-pick-task">
                           {suggestedTask.title}
                         </h3>
-                      )}
-                      {nextText && (
-                        <p className="ai-reason pa-ai-pick-summary">
-                          {nextText}
-                        </p>
-                      )}
-                      {suggestedTask?.deadlineDate && (
-                        <small className="pa-deadline-note num">
-                          截止 {suggestedTask.deadlineDate}
-                        </small>
-                      )}
-                      {suggestedTask &&
-                        renderNextTaskActions(
-                          suggestedTask.id,
-                          suggestedTask.title,
+                      ))}
+                    {(nextText || suggestedTask?.deadlineDate) && (
+                      <div className="pa-next-meta">
+                        {nextText && (
+                          <p className="ai-reason pa-ai-pick-summary">
+                            {nextText}
+                          </p>
                         )}
-                    </div>
-                  ) : (
-                    <div className="pa-cold-start">
-                      <p className="ai-reason pa-empty">
-                        目前没有可直接开始的任务。写下你此刻最想推进的一件事，回车即可创建：
-                      </p>
-                      <form
-                        className="ai-chat-row pa-cold-form"
-                        aria-label="快速创建任务"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void handleColdCreate();
-                        }}
-                      >
-                        <input
-                          aria-label="写下想做的事"
-                          placeholder="写下你现在想做的一件事…"
-                          value={coldTitle}
-                          maxLength={300}
-                          disabled={coldBusy}
-                          onCompositionStart={coldIme.onCompositionStart}
-                          onCompositionEnd={coldIme.onCompositionEnd}
-                          onKeyDown={coldIme.onKeyDown}
-                          onChange={(e) => setColdTitle(e.target.value)}
-                        />
-                        <button
-                          type="submit"
-                          className="pa-btn pa-btn-primary pa-cold-submit"
-                          disabled={coldBusy || !coldTitle.trim()}
-                        >
-                          {coldBusy ? "创建中…" : "创建"}
-                        </button>
-                      </form>
-                      <button
-                        type="button"
-                        className="pa-btn pa-cold-decompose"
+                        {suggestedTask?.deadlineDate && (
+                          <small className="pa-deadline-note num">
+                            截止 {suggestedTask.deadlineDate}
+                          </small>
+                        )}
+                      </div>
+                    )}
+                    {suggestedTask && renderNextTaskActions(suggestedTask.id)}
+                  </div>
+                ) : (
+                  <div className="pa-cold-start">
+                    <p className="ai-reason pa-empty">
+                      目前没有可直接开始的任务，写下一件此刻想做的事：
+                    </p>
+                    <form
+                      className="ai-chat-row pa-cold-form"
+                      aria-label="快速创建任务"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleColdCreate();
+                      }}
+                    >
+                      <input
+                        aria-label="写下想做的事"
+                        placeholder="写下你现在想做的一件事…"
+                        value={coldTitle}
+                        maxLength={300}
                         disabled={coldBusy}
-                        onClick={() => void switchPanelMode("decompose")}
+                        onCompositionStart={coldIme.onCompositionStart}
+                        onCompositionEnd={coldIme.onCompositionEnd}
+                        onKeyDown={coldIme.onKeyDown}
+                        onChange={(e) => setColdTitle(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        className="pa-btn pa-btn-primary pa-cold-submit"
+                        disabled={coldBusy || !coldTitle.trim()}
                       >
-                        或把模糊想法整理成计划
+                        {coldBusy ? "创建中…" : "创建"}
                       </button>
-                    </div>
-                  )}
-                </section>
+                    </form>
+                    <button
+                      type="button"
+                      className="pa-btn pa-cold-decompose"
+                      disabled={coldBusy}
+                      onClick={() => void switchPanelMode("decompose")}
+                    >
+                      或把模糊想法整理成计划
+                    </button>
+                  </div>
+                )}
 
                 {run?.status === "failed" && (
                   <p className="pa-error" role="alert">
@@ -1253,46 +1244,46 @@ function PersonalAgentWorkspacePanel({
                     已停止调整。
                   </p>
                 )}
+              </section>
 
-                {(localSuggestion || proposal?.question) &&
-                  (enabled ? (
-                    <form
-                      className="ai-chat-row pa-clarify-row"
-                      aria-label="对话调整建议"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        sendReply();
-                      }}
+              {(localSuggestion || proposal?.question) &&
+                (enabled ? (
+                  <form
+                    className="ai-chat-row pa-next-chat"
+                    aria-label="对话调整建议"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      sendReply();
+                    }}
+                  >
+                    <input
+                      aria-label="调整建议"
+                      placeholder="换个条件，如「只有 10 分钟」"
+                      value={reply}
+                      maxLength={2000}
+                      disabled={locked || schedulingId !== null}
+                      onCompositionStart={ime.onCompositionStart}
+                      onCompositionEnd={ime.onCompositionEnd}
+                      onKeyDown={ime.onKeyDown}
+                      onChange={(event) => setReply(event.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="pa-chat-submit"
+                      disabled={
+                        locked || schedulingId !== null || !reply.trim()
+                      }
                     >
-                      <input
-                        aria-label="调整建议"
-                        placeholder="告诉我你现在的状态，比如「只有 10 分钟」…"
-                        value={reply}
-                        maxLength={2000}
-                        disabled={locked || schedulingId !== null}
-                        onCompositionStart={ime.onCompositionStart}
-                        onCompositionEnd={ime.onCompositionEnd}
-                        onKeyDown={ime.onKeyDown}
-                        onChange={(event) => setReply(event.target.value)}
-                      />
-                      <button
-                        type="submit"
-                        className="pa-chat-submit"
-                        disabled={
-                          locked || schedulingId !== null || !reply.trim()
-                        }
-                      >
-                        发送
-                      </button>
-                    </form>
-                  ) : (
-                    !loading && (
-                      <p className="pa-muted-hint">
-                        连接 AI 后可对话调整建议。
-                      </p>
-                    )
-                  ))}
-              </div>
+                      发送
+                    </button>
+                  </form>
+                ) : (
+                  !loading && (
+                    <p className="pa-muted-hint">
+                      连接 AI 后可按当前状态调整建议。
+                    </p>
+                  )
+                ))}
 
               {candidateRows.length > 0 && (
                 <section
@@ -1300,7 +1291,11 @@ function PersonalAgentWorkspacePanel({
                   aria-label="待安排候选"
                 >
                   <div className="section-label">
-                    <span>待安排候选</span>
+                    <span>
+                      {unscheduledCandidates.length > 0
+                        ? "待安排候选"
+                        : "其他候选"}
+                    </span>
                     <span className="num">{candidateRows.length}</span>
                   </div>
                   <div className="pa-candidate-list">
@@ -1319,27 +1314,29 @@ function PersonalAgentWorkspacePanel({
                       const alreadyToday = isTaskToday(c.id);
 
                       return (
-                        <div className="backlog-item" key={c.id}>
-                          {onOpenTask ? (
-                            <button
-                              type="button"
-                              className="pa-candidate-title"
-                              onClick={() => onOpenTask(c.id)}
-                            >
-                              {c.title}
-                            </button>
-                          ) : (
-                            <div className="pa-candidate-title-text">
-                              {c.title}
-                            </div>
-                          )}
-                          <div className="pa-candidate-meta-row">
+                        <div className="pa-candidate-row" key={c.id}>
+                          <div className="pa-candidate-main">
+                            {onOpenTask ? (
+                              <button
+                                type="button"
+                                className="pa-candidate-title"
+                                onClick={() => onOpenTask(c.id)}
+                              >
+                                {c.title}
+                              </button>
+                            ) : (
+                              <div className="pa-candidate-title-text">
+                                {c.title}
+                              </div>
+                            )}
                             <span className="pa-candidate-source">
                               {projectName ? (
                                 <>
                                   <span
                                     className="proj-swatch"
-                                    style={{ background: swatchColor ?? undefined }}
+                                    style={{
+                                      background: swatchColor ?? undefined,
+                                    }}
                                     aria-hidden="true"
                                   />
                                   <span>{projectName}</span>
@@ -1348,48 +1345,23 @@ function PersonalAgentWorkspacePanel({
                                 <span>独立杂事</span>
                               )}
                             </span>
-                            <div className="backlog-actions">
-                              {onScheduleToday && (
+                          </div>
+                          {onScheduleToday && (
+                            <div className="pa-candidate-action">
+                              {alreadyToday ? (
+                                <span className="pa-today-tag">已在今日</span>
+                              ) : (
                                 <button
                                   type="button"
                                   className="chip-btn"
-                                  disabled={
-                                    working ||
-                                    schedulingId !== null ||
-                                    alreadyToday
-                                  }
+                                  disabled={working || schedulingId !== null}
                                   onClick={() => void scheduleNextTask(c.id)}
                                 >
-                                  {schedulingId === c.id
-                                    ? "加入中…"
-                                    : alreadyToday
-                                      ? "已在今日"
-                                      : "+ 今日"}
-                                </button>
-                              )}
-                              {onStartPomodoro && (
-                                <button
-                                  type="button"
-                                  className="focus-whisper-btn is-visible"
-                                  title="专注"
-                                  aria-label={`专注：${c.title}`}
-                                  disabled={working || schedulingId !== null}
-                                  onClick={() => {
-                                    if (!alreadyToday && onScheduleToday) {
-                                      void scheduleNextTask(c.id);
-                                    }
-                                    onStartPomodoro({
-                                      id: c.id,
-                                      title: c.title,
-                                    });
-                                    onClose();
-                                  }}
-                                >
-                                  <TaskPanelIcon name="play" />
+                                  {schedulingId === c.id ? "加入中…" : "+ 今日"}
                                 </button>
                               )}
                             </div>
-                          </div>
+                          )}
                         </div>
                       );
                     })}

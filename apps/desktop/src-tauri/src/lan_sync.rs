@@ -313,9 +313,14 @@ async fn pull_changes(
 }
 pub struct LanRuntime {
     pub workspace_read: tokio::sync::Notify,
+    pub sync_trigger: tokio::sync::Notify,
     pub pairing_path: PathBuf,
     pub cycle_lock: tokio::sync::Mutex<()>,
     pub status: tokio::sync::RwLock<Value>,
+}
+#[tauri::command]
+pub fn lan_sync_poke(runtime: tauri::State<'_, LanRuntime>) {
+    runtime.sync_trigger.notify_one();
 }
 #[tauri::command]
 pub async fn lan_sync_now(app: tauri::AppHandle) -> Value {
@@ -339,7 +344,98 @@ pub async fn lan_sync_now(app: tauri::AppHandle) -> Value {
     let _ = app.emit("praxis-lan-sync", &status);
     status
 }
+async fn stream_changes(app: tauri::AppHandle) {
+    let mut backoff = Duration::from_secs(2);
+    loop {
+        let runtime = app.state::<LanRuntime>();
+        let Ok(p) = pairing(&runtime.pairing_path) else {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            continue;
+        };
+        let base = p.base_url.trim_end_matches('/');
+        let mut builder = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(10));
+        if !p.ca_pem.is_empty() {
+            if let Ok(cert) = reqwest::Certificate::from_pem(p.ca_pem.as_bytes()) {
+                builder = builder
+                    .tls_built_in_root_certs(false)
+                    .add_root_certificate(cert);
+            } else {
+                tokio::time::sleep(Duration::from_secs(15)).await;
+                continue;
+            }
+        }
+        let Ok(client) = builder.build() else {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            continue;
+        };
+        let response = match client
+            .get(format!("{base}/v1/entities/stream"))
+            .bearer_auth(&p.token)
+            .header("Accept", "text/event-stream")
+            .send()
+            .await
+        {
+            Ok(res) => res,
+            Err(_) => {
+                tokio::time::sleep(backoff).await;
+                backoff = (backoff * 2).min(Duration::from_secs(15));
+                continue;
+            }
+        };
+        if response.status().as_u16() == 404 || response.status().as_u16() == 405 {
+            // Older server without SSE stream; fall back quietly to scheduled polling.
+            tokio::time::sleep(Duration::from_secs(60)).await;
+            continue;
+        }
+        if !response.status().is_success() {
+            tokio::time::sleep(backoff).await;
+            backoff = (backoff * 2).min(Duration::from_secs(15));
+            continue;
+        }
+        backoff = Duration::from_secs(2);
+        let mut response = response;
+        let mut buf = String::new();
+        let mut current_event = String::new();
+        loop {
+            let next = tokio::time::timeout(Duration::from_secs(45), response.chunk()).await;
+            let Ok(Ok(Some(chunk))) = next else {
+                break;
+            };
+            if buf.len() + chunk.len() > 65536 {
+                break;
+            }
+            buf.push_str(&String::from_utf8_lossy(&chunk));
+            while let Some(pos) = buf.find('\n') {
+                let line = buf[..pos].trim_end_matches('\r').to_string();
+                buf.drain(..=pos);
+                if line.is_empty() {
+                    current_event.clear();
+                } else if let Some(ev) = line.strip_prefix("event:") {
+                    current_event = ev.trim().to_string();
+                } else if let Some(data) = line.strip_prefix("data:") {
+                    if current_event.is_empty() || current_event == "change" {
+                        if let Ok(parsed) = serde_json::from_str::<Value>(data.trim()) {
+                            let sender = parsed.get("deviceId").and_then(|v| v.as_str());
+                            if sender != Some(p.device_id.as_str()) {
+                                runtime.sync_trigger.notify_one();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+}
 pub fn start(app: tauri::AppHandle) {
+    let stream_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let runtime = stream_app.state::<LanRuntime>();
+        let _ = tokio::time::timeout(Duration::from_secs(5), runtime.workspace_read.notified()).await;
+        stream_changes(stream_app).await;
+    });
     tauri::async_runtime::spawn(async move {
         // Let the first workspace read use the single database connection before
         // a recovery snapshot takes it. Other startup views still sync on schedule.
@@ -347,7 +443,12 @@ pub fn start(app: tauri::AppHandle) {
         let _ = tokio::time::timeout(Duration::from_secs(5), runtime.workspace_read.notified()).await;
         loop {
             lan_sync_now(app.clone()).await;
-            tokio::time::sleep(Duration::from_secs(5)).await;
+            tokio::select! {
+                _ = runtime.sync_trigger.notified() => {
+                    tokio::time::sleep(Duration::from_millis(150)).await;
+                }
+                _ = tokio::time::sleep(Duration::from_secs(3)) => {}
+            }
         }
     });
 }

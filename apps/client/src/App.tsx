@@ -610,7 +610,7 @@ export function App() {
   })[] {
     return items
         .filter((task) =>
-          ["todo", "in_progress", "blocked"].includes(task.status),
+          ["todo", "in_progress", "blocked", "waiting"].includes(task.status),
         )
         .map((task) => ({
           key: task.planId,
@@ -726,7 +726,7 @@ export function App() {
   }
 
   async function acceptSuggestion(task: WorkTask, zone: string, targetDate = displayedDate) {
-    if (suggestionSaving.current || planWriteBusy || (inboxBusy && !personalAgent))
+    if (suggestionSaving.current || planWriteBusy)
       throw Error("正在保存其他更改，请稍后再试。");
     suggestionSaving.current = true;
     setPlanningBusy(true);
@@ -777,6 +777,7 @@ export function App() {
           }
         }
       }
+      window.dispatchEvent(new Event("praxis-lan-sync"));
       workChanged();
     } catch (error) {
       setChangeError(message(error));
@@ -1684,7 +1685,13 @@ export function App() {
           onBusyChange={setInboxBusy}
           onOpenProject={openProject}
           focusRevision={captureFocusRevision}
-          onChanged={projectsChanged}
+          onChanged={workChanged}
+          {...(desktopAvailable
+            ? {
+                onScheduleToday: (task) =>
+                  acceptSuggestion(task, day.timeZone, localDay(day.timeZone).date),
+              }
+            : {})}
           agentActive={personalAgent?.mode === "next"}
           {...(desktopAvailable
             ? {
@@ -1702,11 +1709,11 @@ export function App() {
           onSnapshot={setDayWorkspace}
           renderToday={renderDailyView}
           dailyDate={displayedDate}
-          dailyRevision={loadedDate.current ? items
+          dailyRevision={loadedDate.current ? `${projectRevision}|${items
             .map((task) =>
               [task.taskId, task.version, task.status, task.isFocus].join(":"),
             )
-            .join("|") : undefined}
+            .join("|")}` : undefined}
           externalBusy={
             planningBusy ||
             saving ||
@@ -1739,7 +1746,10 @@ export function App() {
           onBusyChange={setProjectBusy}
           selectedId={projectId}
           onSelect={setProjectId}
-          onProjectsChanged={projectsChanged}
+          onProjectsChanged={workChanged}
+          onScheduleToday={(task) =>
+            acceptSuggestion(task, day.timeZone, localDay(day.timeZone).date)
+          }
           onSettings={openSettings}
         />
       ) : (
@@ -1808,6 +1818,7 @@ export function App() {
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
+          allowFocus={view === "day"}
           onClose={() => setPersonalAgent(null)}
           onApplied={() => {
             projectsChanged();
@@ -1833,9 +1844,15 @@ export function App() {
             setProjectId(id);
             setView("projects");
           }}
-          onStartPomodoro={(task) => {
-            writePomodoroState(assignPomodoroTask(readPomodoroState(), task, Date.now()));
-          }}
+          {...(view === "day"
+            ? {
+                onStartPomodoro: (task) => {
+                  writePomodoroState(
+                    assignPomodoroTask(readPomodoroState(), task, Date.now()),
+                  );
+                },
+              }
+            : {})}
           onScheduleToday={scheduleTaskForDay}
         />
       )}
@@ -1843,10 +1860,11 @@ export function App() {
         <ProductivityView
           key={workTaskId}
           editorOnly
+          allowFocus={view === "day"}
           initialTaskId={workTaskId}
           onEditorClosed={() => {
             setWorkTaskId(null);
-            projectsChanged();
+            workChanged();
             window.dispatchEvent(new Event("praxis-task-editor-closed"));
             window.dispatchEvent(new Event("praxis-lan-sync"));
           }}
@@ -1854,7 +1872,7 @@ export function App() {
           onBusyChange={setDetailBusy}
         />
       )}
-      <PomodoroDock />
+      <PomodoroDock visible={view === "day"} />
       {taskMenu &&
         createPortal(
           <div

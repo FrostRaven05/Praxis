@@ -876,6 +876,7 @@ pub fn run() {
             });
             app.manage(lan_sync::LanRuntime {
                 workspace_read: tokio::sync::Notify::new(),
+                sync_trigger: tokio::sync::Notify::new(),
                 pairing_path: workspace_dir.join("lan-sync.dpapi"),
                 cycle_lock: tokio::sync::Mutex::new(()),
                 status: tokio::sync::RwLock::new(serde_json::json!({"state":"starting"})),
@@ -906,6 +907,7 @@ pub fn run() {
             lan_entity_edit,
             lan_sync_status,
             lan_sync::lan_sync_now,
+            lan_sync::lan_sync_poke,
             lan_sync_conflicts,
             lan_sync_resolve,
             lan_capture_edit,

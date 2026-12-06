@@ -20,6 +20,131 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.net.ssl.*;
 @CapacitorPlugin(name="LanSync") public class LanSyncPlugin extends Plugin {
   private final java.util.concurrent.ExecutorService executor=java.util.concurrent.Executors.newSingleThreadExecutor();
+  private final Object streamLock = new Object();
+  private volatile boolean streamActive = false;
+  private Thread streamThread = null;
+  private volatile HttpsURLConnection streamConnection = null;
+
+  @Override protected void handleOnDestroy() {
+    stopStreamInternal();
+    super.handleOnDestroy();
+  }
+
+  private void stopStreamInternal() {
+    Thread thread;
+    HttpsURLConnection conn;
+    synchronized (streamLock) {
+      streamActive = false;
+      thread = streamThread;
+      streamThread = null;
+      conn = streamConnection;
+      streamConnection = null;
+    }
+    if (conn != null) {
+      try { conn.disconnect(); } catch (Exception ignored) {}
+    }
+    if (thread != null) {
+      thread.interrupt();
+    }
+  }
+
+  @PluginMethod public void startStream(PluginCall call) {
+    final String expectedDb = call.getString("databaseName", "praxis");
+    synchronized (streamLock) {
+      if (streamActive && streamThread != null && streamThread.isAlive()) {
+        call.resolve();
+        return;
+      }
+      streamActive = true;
+      streamThread = new Thread(() -> runStreamLoop(expectedDb), "praxis-sync-stream");
+      streamThread.setDaemon(true);
+      streamThread.start();
+    }
+    call.resolve();
+  }
+
+  @PluginMethod public void stopStream(PluginCall call) {
+    stopStreamInternal();
+    call.resolve();
+  }
+
+  private void runStreamLoop(String expectedDb) {
+    long backoffMs = 2000L;
+    while (streamActive && !Thread.currentThread().isInterrupted()) {
+      HttpsURLConnection connection = null;
+      try {
+        JSONObject c = config();
+        if (c == null || !databaseName(c).equals(expectedDb)) {
+          Thread.sleep(5000L);
+          continue;
+        }
+        String localDeviceId = c.getString("deviceId");
+        connection = (HttpsURLConnection) new URL(c.getString("baseUrl") + "/v1/entities/stream").openConnection();
+        streamConnection = connection;
+        trust(connection, c.optString("caPem", ""));
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(45000);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("Authorization", "Bearer " + c.getString("token"));
+        connection.setRequestProperty("Accept", "text/event-stream");
+        int code = connection.getResponseCode();
+        if (code == 404 || code == 405) {
+          Thread.sleep(60000L);
+          continue;
+        }
+        if (code != 200) {
+          Thread.sleep(backoffMs);
+          backoffMs = Math.min(backoffMs * 2L, 15000L);
+          continue;
+        }
+        backoffMs = 2000L;
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+          String currentEvent = "";
+          String line;
+          while (streamActive && (line = reader.readLine()) != null) {
+            if (line.isEmpty()) {
+              currentEvent = "";
+            } else if (line.startsWith("event:")) {
+              currentEvent = line.substring(6).trim();
+            } else if (line.startsWith("data:")) {
+              if (currentEvent.isEmpty() || "change".equals(currentEvent)) {
+                try {
+                  JSONObject payload = new JSONObject(line.substring(5).trim());
+                  String sender = payload.optString("deviceId", "");
+                  if (!localDeviceId.equals(sender)) {
+                    JSObject event = new JSObject();
+                    if (payload.has("cursor")) event.put("cursor", payload.optLong("cursor"));
+                    if (payload.has("generation")) event.put("generation", payload.optString("generation"));
+                    notifyListeners("remoteChange", event);
+                  }
+                } catch (Exception ignored) {}
+              }
+            }
+          }
+        }
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        break;
+      } catch (Exception ignored) {
+        if (!streamActive) break;
+        try {
+          Thread.sleep(backoffMs);
+          backoffMs = Math.min(backoffMs * 2L, 15000L);
+        } catch (InterruptedException ie) {
+          Thread.currentThread().interrupt();
+          break;
+        }
+      } finally {
+        if (connection != null) {
+          try { connection.disconnect(); } catch (Exception ignored) {}
+        }
+        if (streamConnection == connection) {
+          streamConnection = null;
+        }
+      }
+    }
+  }
   private JSONObject decodeConfig(String encoded) throws Exception {
     String[] parts=encoded.split(":");
     Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");

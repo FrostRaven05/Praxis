@@ -9,8 +9,6 @@ import {
   type WorkspaceAction,
 } from "@praxis/application";
 import { projectStorage, workspace } from "./storage";
-import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
-import { ProjectIcon } from "./ProjectIcon";
 import { PraxisIcon } from "./PersonalTaskComposer";
 import { TaskDetailsButton } from "./TaskDetailsButton";
 import { TaskCompletionButton } from "./TaskCompletionButton";
@@ -200,16 +198,6 @@ export function KanbanView({
     }
   }
 
-  function focusTask(task: ProjectTask) {
-    writePomodoroState(
-      assignPomodoroTask(
-        readPomodoroState(),
-        { id: task.taskId, title: task.title },
-        Date.now(),
-      ),
-    );
-  }
-
   function card(task: ProjectTask) {
     const parent = tasks.find(
       (candidate) => candidate.taskId === task.parentTaskId,
@@ -228,23 +216,15 @@ export function KanbanView({
       !!task.important;
 
     const hasActions =
-      task.status !== "cancelled" && task.status !== "completed";
+      task.status === "todo" ||
+      task.status === "in_progress" ||
+      task.status === "blocked";
     const showFooter = hasMeta || hasActions;
     const actions = hasActions ? (
       <div
         className={`kanban-card-actions${hasMeta ? "" : " is-quiet"}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          className="focus-whisper-btn is-visible kanban-focus-btn"
-          disabled={locked}
-          title="开始专注"
-          aria-label={`专注：${task.title}`}
-          onClick={() => focusTask(task)}
-        >
-          <ProjectIcon name="play" />
-        </button>
         {task.status === "todo" && (
           <button
             type="button"

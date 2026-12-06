@@ -6,7 +6,7 @@ import {
 } from "@praxis/application";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
 
-const ACTIVE_STATUSES = new Set(["todo", "in_progress", "blocked"]);
+const ACTIVE_STATUSES = new Set(["todo", "in_progress", "blocked", "waiting"]);
 
 function isDayPeriod(value: unknown): value is DayPeriod {
   return (

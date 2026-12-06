@@ -27,6 +27,12 @@ const native = registerPlugin<{
     body?: unknown;
     databaseName: string;
   }): Promise<{ status: number; body: unknown }>;
+  startStream?(options: { databaseName: string }): Promise<void>;
+  stopStream?(): Promise<void>;
+  addListener?(
+    eventName: "remoteChange",
+    listener: (data: { cursor?: number; generation?: string }) => void,
+  ): Promise<{ remove(): Promise<void> }>;
 }>("LanSync");
 const accountRequest = async (options: {
   method: string;
@@ -44,6 +50,8 @@ export function LanSyncPanel({
   const [message, setMessage] = useState(""),
     [state, setState] = useState<State | null>(null);
   const running = useRef<Promise<string> | null>(null),
+    pushQueued = useRef(false),
+    lastRevision = useRef(""),
     refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const resolution = useRef<Parameters<
@@ -130,12 +138,11 @@ export function LanSyncPanel({
       }
       await mobileStorage.lanBind({ ...config, workspaceId: "local" });
       let current = await mobileStorage.entityState();
+      const beforeRevision = `${current.generation ?? ""}:${current.cursor}:${current.conflicts.length}:${current.rejected ? 1 : 0}`;
       setState(current);
       if (!current.active) {
         return "当前工作空间未接入同步";
       }
-      // Pulls commit page by page. Show committed pages even if a later upload fails.
-      refreshNeeded = true;
       await pull();
       let recoveredGeneration = false;
       // A manual pass also drains offline edits spanning more than ten projects.
@@ -160,6 +167,7 @@ export function LanSyncPanel({
             code === "INVALID_GRAPH" ? code : undefined,
           );
           await pull();
+          refreshNeeded = true;
           throw Error("远端内容或关联已变化，已保留本机内容，请处理冲突后重试");
         }
         if (r.status !== 200) throw Error(`服务返回 ${r.status}`);
@@ -174,45 +182,105 @@ export function LanSyncPanel({
       await pull();
       current = await mobileStorage.entityState();
       setState(current);
+      const afterRevision = `${current.generation ?? ""}:${current.cursor}:${current.conflicts.length}:${current.rejected ? 1 : 0}`;
+      if (afterRevision !== beforeRevision || afterRevision !== lastRevision.current) {
+        lastRevision.current = afterRevision;
+        refreshNeeded = true;
+      }
       return current.rejected
         ? "有一批修改需要修复"
         : current.conflicts.length
           ? `已刷新，${current.conflicts.length} 批修改有冲突`
           : "同步完成";
     } catch (e) {
-      setState(await mobileStorage.entityState().catch(() => null));
+      const nextState = await mobileStorage.entityState().catch(() => null);
+      setState(nextState);
+      if (nextState) {
+        const afterRevision = `${nextState.generation ?? ""}:${nextState.cursor}:${nextState.conflicts.length}:${nextState.rejected ? 1 : 0}`;
+        if (afterRevision !== lastRevision.current) {
+          lastRevision.current = afterRevision;
+          refreshNeeded = true;
+        }
+      }
       return feedbackMessage(e);
     } finally {
       if (refreshNeeded) await refreshRef.current();
     }
   }
-  function sync(manual = false): Promise<string> {
-    if (!manual && (running.current || document.visibilityState === "hidden"))
-      return running.current ?? Promise.resolve("");
+  function sync(manual = false, forceQueue = false): Promise<string> {
+    if (!manual && running.current) {
+      if (forceQueue) pushQueued.current = true;
+      return running.current;
+    }
+    if (!manual && !forceQueue && document.visibilityState === "hidden")
+      return Promise.resolve("");
     const next = (running.current ?? Promise.resolve())
       .then(() => runSync(manual))
       .catch(feedbackMessage);
     running.current = next;
     void next.then((result) => {
       setMessage(result);
-      if (running.current === next) running.current = null;
+      if (running.current === next) {
+        running.current = null;
+        if (pushQueued.current) {
+          pushQueued.current = false;
+          void sync(false, false);
+        }
+      }
     });
     return next;
   }
   useEffect(() => {
     void sync();
     if (!Capacitor.isNativePlatform()) return;
-    const timer = setInterval(() => void sync(), 5000);
-    const resume = () => void sync();
+    let active = true;
+    let pushTimer: ReturnType<typeof setTimeout> | null = null;
+    const schedulePush = () => {
+      if (!active) return;
+      if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => {
+        pushTimer = null;
+        void sync(false, true);
+      }, 250);
+    };
+    const startNativeStream = async () => {
+      try {
+        const databaseName = await mobileDatabaseName();
+        if (active) await native.startStream?.({ databaseName });
+      } catch {
+        /* older APK without SSE stream falls back to polling */
+      }
+    };
+    void startNativeStream();
+    const timer = setInterval(() => void sync(), 3000);
+    const resume = () => {
+      if (document.visibilityState === "hidden") return;
+      void startNativeStream();
+      void sync(false, true);
+    };
+    window.addEventListener("praxis-local-mutation", schedulePush);
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", resume);
+    const remoteListener = native.addListener?.("remoteChange", () => {
+      if (active) void sync(false, true);
+    });
     const listener = App.addListener("appStateChange", ({ isActive }) => {
-      if (isActive) void sync();
+      if (isActive) {
+        void startNativeStream();
+        void sync(false, true);
+      } else {
+        void native.stopStream?.().catch(() => undefined);
+      }
     });
     return () => {
+      active = false;
+      if (pushTimer) clearTimeout(pushTimer);
       clearInterval(timer);
+      window.removeEventListener("praxis-local-mutation", schedulePush);
       window.removeEventListener("online", resume);
       document.removeEventListener("visibilitychange", resume);
+      void native.stopStream?.().catch(() => undefined);
+      void remoteListener?.then((h) => h.remove()).catch(() => undefined);
       void listener.then((h) => h.remove());
     };
   }, []);

@@ -5,14 +5,16 @@ import {
   calendarDate,
   deadlineFromLocal,
   deadlineToLocal,
+  defaultPeriodForDate,
   parseMinutes,
+  taskPeriod,
   validCalendarDate,
   type InboxTask,
   type TaskDetails,
   type TaskDetailFields,
 } from "@praxis/application";
-import { taskDetailsStorage } from "./storage";
-import { planning } from "./storage";
+import { planning, taskDetailsStorage, taskStorage } from "./storage";
+import { createDayPlanRequest, saveDayPlan } from "./day-planning";
 import { DatePicker } from "./DatePicker";
 import { TaskPanelIcon } from "./TaskPanelIcon";
 import { shiftCalendarDate } from "./calendar-controls";
@@ -201,15 +203,45 @@ export function InboxTaskPanel({
             return;
           }
           setScheduling(true);
-          await planning.schedule(
-            {
-              ...task,
-              version: operation.saved.version,
-              title: operation.saved.title,
-            },
+          const scheduleTarget = {
+            ...task,
+            version: operation.saved.version,
+            title: operation.saved.title,
+          };
+          try {
+            await planning.acceptSuggestion(scheduleTarget, operation.date, zone);
+          } catch {
+            await planning.schedule(scheduleTarget, operation.date, zone);
+          }
+          const preferredPeriod = defaultPeriodForDate(
             operation.date,
+            today,
+            new Date(),
             zone,
+            operation.saved.title,
           );
+          if (preferredPeriod !== "morning") {
+            const snapshot = await taskStorage.listDay(operation.date).catch(() => []);
+            const accepted = snapshot.find((item) => item.taskId === task.taskId);
+            if (accepted && preferredPeriod !== taskPeriod(accepted)) {
+              const moveRequest = createDayPlanRequest(
+                operation.date,
+                {
+                  type: "move",
+                  key: accepted.planId,
+                  period: preferredPeriod,
+                  position: "after",
+                },
+                { tasks: snapshot },
+              );
+              if (moveRequest && moveRequest.changes.length) {
+                await saveDayPlan(moveRequest, {
+                  write: (d, changes) => planning.update(d, changes),
+                  read: async (d) => ({ tasks: await taskStorage.listDay(d) }),
+                }).catch(() => undefined);
+              }
+            }
+          }
           operation.scheduled = true;
           appliedDate.current = operation.date;
         }
@@ -410,6 +442,7 @@ export function InboxTaskPanel({
       )}
       <TaskPanelActions
         taskId={task.taskId}
+        allowFocus={false}
         disabled={locked}
         {...(onDelete ? { onDelete } : {})}
         onClose={onClose}

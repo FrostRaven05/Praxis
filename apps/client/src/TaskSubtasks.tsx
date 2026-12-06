@@ -184,7 +184,8 @@ export function TaskSubtasks({
   useEffect(() => {
     if (!flushRef) return;
     flushRef.current = () => {
-      if (skipAutoCommitRef?.current) return Promise.resolve(false);
+      if (skipAutoCommitRef?.current) return Promise.resolve(true);
+      if (!titleDraftRef.current.trim()) return Promise.resolve(true);
       return commitRef.current(titleDraftRef.current, false);
     };
     return () => {

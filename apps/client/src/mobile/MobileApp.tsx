@@ -1075,8 +1075,8 @@ export function MobileApp() {
     const execDate = text(task, "executionDate");
     const showJoinToday =
       !completed &&
-      ((mode === "todos" && execDate !== date) ||
-        (mode === "project" && execDate !== date));
+      ((mode === "todos" && execDate !== today) ||
+        (mode === "project" && execDate !== today));
 
     const metaTokens: { label: string; tone?: "warn" | "accent" }[] = [];
     if (task.data.priority && Number(task.data.priority) > 0 && Number(task.data.priority) < 4) {
@@ -1161,7 +1161,7 @@ export function MobileApp() {
             </span>
           )}
         </button>
-        {!completed && (
+        {!completed && (showJoinToday || mode === "today") && (
           <div className="m-task-actions">
             {showJoinToday && (
               <button
@@ -1173,27 +1173,29 @@ export function MobileApp() {
                   Boolean(pending.current) ||
                   acceptingId === task.id
                 }
-                aria-label={`加入${date === today ? "今日" : date}：${text(task, "title")}`}
-                onClick={() => void scheduleTaskIdForDate(task.id, date)}
+                aria-label={`加入今日：${text(task, "title")}`}
+                onClick={() => void scheduleTaskIdForDate(task.id, today)}
               >
                 {acceptingId === task.id ? "…" : "+ 今日"}
               </button>
             )}
-            <button
-              type="button"
-              className="m-row-focus-btn"
-              aria-label={`专注执行：${text(task, "title")}`}
-              title="开始专注"
-              disabled={busy || childBusy || Boolean(pending.current)}
-              onClick={() =>
-                startPomodoroFor({
-                  id: task.id,
-                  title: text(task, "title") || "未命名任务",
-                })
-              }
-            >
-              <MobileNavIcon name="play" size={13} />
-            </button>
+            {mode === "today" && (
+              <button
+                type="button"
+                className="m-row-focus-btn"
+                aria-label={`专注执行：${text(task, "title")}`}
+                title="开始专注"
+                disabled={busy || childBusy || Boolean(pending.current)}
+                onClick={() =>
+                  startPomodoroFor({
+                    id: task.id,
+                    title: text(task, "title") || "未命名任务",
+                  })
+                }
+              >
+                <MobileNavIcon name="play" size={13} />
+              </button>
+            )}
           </div>
         )}
       </li>
@@ -1222,6 +1224,7 @@ export function MobileApp() {
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
+          allowFocus={section === "tasks"}
           onClose={() => setPersonalAgent(null)}
           onApplied={() => void refresh()}
           onChanged={() => void refresh()}
@@ -1234,15 +1237,19 @@ export function MobileApp() {
             setProjectFilter(id);
             setSection("projects");
           }}
-          onStartPomodoro={(task) => {
-            setPersonalAgent(null);
-            startPomodoroFor(task);
-          }}
-          onStartedPomodoro={() => {
-            setPersonalAgent(null);
-            setPomodoroState(readPomodoroState());
-            setSection("focus");
-          }}
+          {...(section === "tasks"
+            ? {
+                onStartPomodoro: (task) => {
+                  setPersonalAgent(null);
+                  startPomodoroFor(task);
+                },
+                onStartedPomodoro: () => {
+                  setPersonalAgent(null);
+                  setPomodoroState(readPomodoroState());
+                  setSection("focus");
+                },
+              }
+            : {})}
           onScheduleToday={async (taskId) => {
             if (!(await scheduleTaskIdForDate(taskId, today)))
               throw Error("未能确认已加入今日，请重试。");
@@ -1587,9 +1594,6 @@ export function MobileApp() {
                   <NextStepBanner
                     handoff={dayHandoff}
                     disabled={busy || Boolean(pending.current)}
-                    onStartPomodoro={(task) =>
-                      startPomodoroFor({ id: task.id, title: task.title })
-                    }
                     onScheduleToday={async (task) => {
                       if (!(await scheduleTaskIdForDate(task.id, date)))
                         throw Error("未能加入日程");
@@ -2430,7 +2434,7 @@ export function MobileApp() {
             toggleTaskCompletion(sub, { keepEditing: true })
           }
           onAddSubtask={addSubtaskInline}
-          onStartPomodoro={startPomodoroFor}
+          {...(section === "tasks" ? { onStartPomodoro: startPomodoroFor } : {})}
           onOpenInspiration={(taskId) => {
             setEditing(null);
             setPersonalAgent({ mode: "task", taskId });
@@ -2451,11 +2455,14 @@ export function MobileApp() {
               mobileScheduleTaskPatch(actionTask, date, period),
             );
           }}
-          onStartPomodoro={() =>
-            startPomodoroFor({
-              id: actionTask.id,
-              title: text(actionTask, "title") || "未命名任务",
-            })
+          onStartPomodoro={
+            section === "tasks"
+              ? () =>
+                  startPomodoroFor({
+                    id: actionTask.id,
+                    title: text(actionTask, "title") || "未命名任务",
+                  })
+              : undefined
           }
           onOpenInspiration={() => {
             const targetId = actionTask.id;

@@ -58,6 +58,7 @@ function toHistory(entries: TaskTurnEntry[]): InspirationTurn[] {
 export function PersonalAgentTaskMode({
   taskId,
   portal = false,
+  allowFocus = false,
   onClose,
   onChanged,
   onRefined,
@@ -66,6 +67,7 @@ export function PersonalAgentTaskMode({
 }: {
   taskId: string;
   portal?: boolean;
+  allowFocus?: boolean;
   onClose: () => void;
   onChanged?: () => Promise<unknown> | void;
   onRefined?: (value: { title: string; notes: string }) => void;
@@ -549,15 +551,17 @@ export function PersonalAgentTaskMode({
           ) : (
             steps.length > 0 && (
               <div className="pa-footer-actions">
-                <button
-                  type="button"
-                  className="pa-btn pa-btn-ghost"
-                  disabled={loading || busy !== null || selectedSteps.length === 0}
-                  onClick={() => void focusFirstStep()}
-                >
-                  <TaskPanelIcon name="play" />
-                  <span>{busy === "focus" ? "启动中…" : "专注第一步"}</span>
-                </button>
+                {allowFocus && (
+                  <button
+                    type="button"
+                    className="pa-btn pa-btn-ghost"
+                    disabled={loading || busy !== null || selectedSteps.length === 0}
+                    onClick={() => void focusFirstStep()}
+                  >
+                    <TaskPanelIcon name="play" />
+                    <span>{busy === "focus" ? "启动中…" : "专注第一步"}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   className="pa-btn pa-btn-primary"

@@ -19,7 +19,6 @@ import { PersonalTaskDetails } from "./PersonalTaskDetails";
 import { currentSubtask } from "./current-subtask";
 import { noteSubtitle } from "./task-note";
 import { desktopAvailable } from "./storage";
-import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import {
   computeNextStepHandoff,
   parentToAutoComplete,
@@ -92,8 +91,6 @@ export function PersonalTodoHome({
   onOpenProject,
   onChanged,
   onScheduleToday,
-  onStartPomodoro,
-  onPomodoroStarted,
   onOpenTaskEditor,
   focusRevision,
   onOpenAgent,
@@ -416,15 +413,6 @@ export function PersonalTodoHome({
   function rooted<T extends { id: string; parentId: string | null }>(tasks: readonly T[]) {
     return tasks.filter((task) => !task.parentId);
   }
-  function startFocusForTask(task: { id: string; title: string }) {
-    if (onStartPomodoro) {
-      onStartPomodoro(task);
-    } else {
-      writePomodoroState(
-        assignPomodoroTask(readPomodoroState(), task, Date.now()),
-      );
-    }
-  }
   function openDetails(task: WorkTask) {
     if (useDailyActions) setSelectedId(selectedId === task.id ? null : task.id);
     else if (onOpenTaskEditor) onOpenTaskEditor(task);
@@ -439,7 +427,6 @@ export function PersonalTodoHome({
     const isOverdue = Boolean(
       query?.groups.overdue.some((item) => item.id === task.id),
     );
-    const showDesktopFocus = !isCompleted && (useDailyActions || !embedded);
     const zone =
       base?.query.timeZone ??
       base?.fallbackZone ??
@@ -452,6 +439,8 @@ export function PersonalTodoHome({
         ),
       ) ||
       (task.plan?.kind === "date" && task.plan.date === todayDay);
+    const showJoinToday =
+      useDailyActions && !isCompleted && !isScheduledToday && Boolean(base);
     return (
       <li
         className={`personal-todo-row${useDailyActions ? " uses-daily-actions" : ""}${isCompleted ? " completed is-done" : ""}${selectedId === task.id ? " selected" : ""}`}
@@ -545,21 +534,9 @@ export function PersonalTodoHome({
             )}
           </div>
         ) : null}
-        {(showDesktopFocus || !useDailyActions) && (
+        {(showJoinToday || !useDailyActions) && (
           <div className="row-actions">
-            {showDesktopFocus && (
-              <button
-                type="button"
-                className="focus-whisper-btn"
-                disabled={locked}
-                title="专注此任务"
-                aria-label={`专注此任务：${task.title}`}
-                onClick={() => startFocusForTask({ id: task.id, title: task.title })}
-              >
-                <PraxisIcon name="play" size={13} />
-              </button>
-            )}
-            {useDailyActions && !isCompleted && !isScheduledToday && base && (
+            {showJoinToday && (
               <button
                 type="button"
                 className="chip-btn row-join-today"
@@ -715,10 +692,6 @@ export function PersonalTodoHome({
         <NextStepBanner
           handoff={handoff}
           disabled={locked}
-          onStartPomodoro={(task) => {
-            startFocusForTask({ id: task.id, title: task.title });
-            setHandoff(null);
-          }}
           {...(onScheduleToday
             ? {
                 onScheduleToday: async (task) => {
@@ -924,17 +897,6 @@ export function PersonalTodoHome({
           >
             {menuTask.status !== "completed" && (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    const target = { id: menuTask.id, title: menuTask.title };
-                    setRowMenu(null);
-                    startFocusForTask(target);
-                  }}
-                >
-                  用番茄钟执行
-                </button>
                 {!useDailyActions && onScheduleToday && (
                   <button
                     type="button"
@@ -1026,10 +988,9 @@ export function PersonalTodoHome({
         <PersonalAgentPanel
           mode="task"
           taskId={inspireTaskId}
+          allowFocus={false}
           onClose={() => setInspireTaskId(null)}
           onChanged={() => refreshFromDetails()}
-          {...(onStartPomodoro ? { onStartPomodoro } : {})}
-          {...(onPomodoroStarted ? { onStartedPomodoro: onPomodoroStarted } : {})}
         />
       )}
       {useDailyActions && selectedTask && base && (

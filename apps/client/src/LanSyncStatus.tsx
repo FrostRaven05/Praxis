@@ -1,6 +1,7 @@
 import { ConflictChoices } from "./ConflictChoices";
 import { feedbackMessage } from "./feedback-message";
 import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { invoke, isTauri } from "./native-recovery";
 import { SyncButton } from "./SyncButton";
 type Status = {
@@ -59,34 +60,42 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
     if (!isTauri()) return;
     let active = true;
     let polling = false;
+    let pushTimer: ReturnType<typeof setTimeout> | null = null;
+    let pushing = false;
+    let queuedPush = false;
+
+    const applyStatus = async (s: Status, revisionAtStart: number) => {
+      if (!active || revisionAtStart !== manualRevision.current) return;
+      setStatus(s);
+      const revision = dataRevision(s);
+      if (s.lastSuccess && revision !== lastRevision.current) {
+        lastRevision.current = revision;
+        onRefresh();
+      }
+      if (!s.entityConflicts) {
+        setConflicts([]);
+        setOpen(false);
+      } else if (open) {
+        try {
+          const c = await invoke<Conflict[]>("lan_entity_conflicts");
+          if (active && revisionAtStart === manualRevision.current) {
+            setConflicts(c);
+            setReadError("");
+          }
+        } catch {
+          if (active && revisionAtStart === manualRevision.current)
+            setReadError("冲突详情读取失败，正在重试。");
+        }
+      }
+    };
+
     const poll = async () => {
       if (polling) return;
       polling = true;
       const revisionAtStart = manualRevision.current;
       try {
         const s = await invoke<Status>("lan_sync_status");
-        if (!active || revisionAtStart !== manualRevision.current) return;
-        setStatus(s);
-        const revision = dataRevision(s);
-        if (s.lastSuccess && revision !== lastRevision.current) {
-          lastRevision.current = revision;
-          onRefresh();
-        }
-        if (!s.entityConflicts) {
-          setConflicts([]);
-          setOpen(false);
-        } else if (open) {
-          try {
-            const c = await invoke<Conflict[]>("lan_entity_conflicts");
-            if (active && revisionAtStart === manualRevision.current) {
-              setConflicts(c);
-              setReadError("");
-            }
-          } catch {
-            if (active && revisionAtStart === manualRevision.current)
-              setReadError("冲突详情读取失败，正在重试。");
-          }
-        }
+        await applyStatus(s, revisionAtStart);
       } catch {
         if (active && revisionAtStart === manualRevision.current)
           setStatus((previous) => ({
@@ -98,11 +107,72 @@ export function LanSyncStatus({ onRefresh }: { onRefresh: () => void }) {
         polling = false;
       }
     };
+
+    const runPush = async () => {
+      if (!active) return;
+      if (pushing) {
+        queuedPush = true;
+        return;
+      }
+      pushing = true;
+      try {
+        try {
+          await invoke("lan_sync_poke");
+        } catch {
+          const s = await invoke<Status>("lan_sync_now");
+          await applyStatus(s, manualRevision.current);
+        }
+      } catch {
+        /* offline or unpaired; scheduled loop will retry */
+      } finally {
+        pushing = false;
+        if (queuedPush && active) {
+          queuedPush = false;
+          void runPush();
+        }
+      }
+    };
+
+    const schedulePush = () => {
+      if (!active) return;
+      if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = setTimeout(() => {
+        pushTimer = null;
+        void runPush();
+      }, 250);
+    };
+
+    const triggerImmediateSync = () => {
+      if (!active || document.visibilityState === "hidden") return;
+      void runPush();
+    };
+
+    let unlisten: (() => void) | undefined;
+    void listen<Status>("praxis-lan-sync", (event) => {
+      if (!active || !event.payload) return;
+      void applyStatus(event.payload, manualRevision.current);
+    })
+      .then((stop) => {
+        if (active) unlisten = stop;
+        else stop();
+      })
+      .catch(() => undefined);
+
     void poll();
     const timer = setInterval(() => void poll(), 3000);
+    window.addEventListener("praxis-local-mutation", schedulePush);
+    window.addEventListener("online", triggerImmediateSync);
+    window.addEventListener("focus", triggerImmediateSync);
+    document.addEventListener("visibilitychange", triggerImmediateSync);
     return () => {
       active = false;
+      if (pushTimer) clearTimeout(pushTimer);
       clearInterval(timer);
+      unlisten?.();
+      window.removeEventListener("praxis-local-mutation", schedulePush);
+      window.removeEventListener("online", triggerImmediateSync);
+      window.removeEventListener("focus", triggerImmediateSync);
+      document.removeEventListener("visibilitychange", triggerImmediateSync);
     };
   }, [onRefresh, open]);
   async function syncNow() {

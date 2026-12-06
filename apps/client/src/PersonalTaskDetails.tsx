@@ -100,6 +100,7 @@ export function PersonalTaskDetails({
     <TaskDetailPanel
       key={`${task.id}:${revision}`}
       task={dailyTask}
+      allowFocus={false}
       scheduleTimeZone={zone}
       onSaved={async (receipt) => {
         setDailyTask(receipt.after);

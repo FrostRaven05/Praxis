@@ -21,6 +21,7 @@ export function ProjectsView({
   selectedId,
   onSelect: setSelectedId,
   onProjectsChanged,
+  onScheduleToday,
   navigationRevision,
   onBusyChange,
   form,
@@ -32,6 +33,7 @@ export function ProjectsView({
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onProjectsChanged: () => void;
+  onScheduleToday?: (task: import("@praxis/application").WorkTask) => void | Promise<void>;
   navigationRevision: number;
   onBusyChange: (busy: boolean) => void;
   form: "new" | "edit" | null;
@@ -469,7 +471,11 @@ export function ProjectsView({
                         }
                         onBusyChange={setTaskBusy}
                         onOpenProject={setSelectedId}
-                        onChanged={() => void refresh(selected.id)}
+                        {...(onScheduleToday ? { onScheduleToday } : {})}
+                        onChanged={() => {
+                          void refresh(selected.id);
+                          onProjectsChanged();
+                        }}
                       />
                     )}
                   </div>

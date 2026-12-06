@@ -9,6 +9,7 @@ const text = (error: unknown) =>
 export function TaskPanelActions({
   taskId,
   disabled = false,
+  allowFocus = true,
   onDelete,
   onBeforeDelete,
   onDeleteFailed,
@@ -18,6 +19,7 @@ export function TaskPanelActions({
 }: {
   taskId: string;
   disabled?: boolean;
+  allowFocus?: boolean;
   onDelete?: (() => Promise<void>) | undefined;
   onBeforeDelete?: (() => void) | undefined;
   onDeleteFailed?: (() => void) | undefined;
@@ -58,6 +60,7 @@ export function TaskPanelActions({
         <PersonalAgentPanel
           mode="task"
           taskId={taskId}
+          allowFocus={allowFocus}
           portal
           onClose={() => setInspiring(false)}
           onChanged={onChanged}

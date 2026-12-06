@@ -22,6 +22,9 @@ import {
   deadlineToLocal,
   deadlineFromLocal,
   dayRows,
+  defaultPeriodForDate,
+  taskPeriod,
+  timeDay,
   timeLabel,
   subtree,
   terminal,
@@ -30,6 +33,8 @@ import {
   type WorkProject,
   type TimeValue,
 } from "@praxis/application";
+import { desktopAvailable, planning, taskStorage } from "./storage";
+import { createDayPlanRequest, saveDayPlan } from "./day-planning";
 import { RetriableCommands } from "../../../packages/application/src/retriable-commands";
 import { PraxisIcon } from "./PersonalTaskComposer";
 import { reminderLabel, specificDateLabel } from "./TaskPanelFields";
@@ -138,6 +143,7 @@ export function ProductivityView({
   onZoneChange,
   editorOnly = false,
   settingsOnly = false,
+  allowFocus = true,
   onEditorClosed,
   onTaskCreated,
 }: {
@@ -158,6 +164,7 @@ export function ProductivityView({
   onZoneChange?: (zone: string) => void;
   editorOnly?: boolean;
   settingsOnly?: boolean;
+  allowFocus?: boolean;
   onEditorClosed?: () => void;
   onTaskCreated?: (title: string, plan: TimeValue | null) => void;
 }) {
@@ -177,6 +184,7 @@ export function ProductivityView({
   const [readFailure, setReadFailure] = useState("");
   const shownError = error || readFailure;
   const savingRef = useRef(false);
+  const overlayCloseRef = useRef<(() => Promise<void>) | null>(null);
   const [confirmedAction, setConfirmedAction] = useState<Action | null>(null);
   const [dirtyEditors, setDirtyEditors] = useState<Set<string>>(
     () => new Set(),
@@ -396,7 +404,7 @@ export function ProductivityView({
           )}
         </div>
         <div className="work-row-actions">
-          {!done && (
+          {!done && allowFocus && tab === "today" && (
             <button
               type="button"
               className="focus-whisper-btn"
@@ -462,10 +470,17 @@ export function ProductivityView({
           role="dialog"
           aria-modal="true"
           aria-label={edit === "new" ? "添加任务" : "任务详情"}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              void (overlayCloseRef.current?.() ?? Promise.resolve(closeEditor()));
+            }
+          }}
         >
           <TaskEditor
             key={edit === "new" ? "new" : edit.id}
             task={currentEditTask}
+            allowFocus={allowFocus && (editorOnly || tab === "today")}
+            closeRequestRef={overlayCloseRef}
             initialPlan={
               renderToday && tab === "today"
                 ? { kind: "date", date }
@@ -737,6 +752,8 @@ function TaskEditor({
   initialPlan,
   onCreated,
   error = "",
+  allowFocus = true,
+  closeRequestRef,
 }: {
   task: WorkTask | null;
   data: WorkSnapshot;
@@ -747,25 +764,42 @@ function TaskEditor({
   initialPlan?: TimeValue | null;
   onCreated?: ((title: string, plan: TimeValue | null) => void) | undefined;
   error?: string;
+  allowFocus?: boolean;
+  closeRequestRef?: { current: (() => Promise<void>) | null };
 }) {
+  const quickToday = calendarDate(new Date(), zone);
+  const quickTomorrow = shiftCalendarDate(quickToday, 1);
+  const effectiveTaskPlan: TimeValue | null = (() => {
+    if (!task) return initialPlan ?? null;
+    if (task.plan) return task.plan;
+    const legacyDates = data.legacyPlans
+      .filter((item) => item.taskId === task.id)
+      .map((item) => item.date)
+      .sort();
+    const fallbackDate = legacyDates.includes(quickToday)
+      ? quickToday
+      : (legacyDates.at(-1) ?? null);
+    return fallbackDate ? { kind: "date", date: fallbackDate } : null;
+  })();
   const [id] = useState(() => task?.id ?? crypto.randomUUID()),
     [title, setTitle] = useState(task?.title ?? ""),
     [notes, setNotes] = useState(task?.notes ?? ""),
-    [plan, setPlan] = useState(task ? task.plan : (initialPlan ?? null)),
+    [plan, setPlan] = useState<TimeValue | null>(effectiveTaskPlan),
     [deadline, setDeadline] = useState(task?.deadline ?? null),
     [project, setProject] = useState(task?.projectId ?? ""),
     [saving, setSaving] = useState(false),
+    [composing, setComposing] = useState(false),
     [localError, setLocalError] = useState(""),
     [subtaskRevision, setSubtaskRevision] = useState(0);
   const submitting = useRef(false);
+  const immediateSave = useRef(false);
+  const autosaveFailed = useRef(false);
   const editorRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const originRef = useRef(document.activeElement as HTMLElement | null);
   const subtaskFlushRef = useRef<(() => Promise<boolean>) | null>(null);
   const skipSubtaskCommitRef = useRef(false);
   const isCompleted = task?.status === "completed";
-  const quickToday = calendarDate(new Date(), zone);
-  const quickTomorrow = shiftCalendarDate(quickToday, 1);
   const planDate =
     plan?.kind === "date"
       ? plan.date
@@ -803,7 +837,7 @@ function TaskEditor({
     (title.trim() !== task.title ||
       notes !== task.notes ||
       JSON.stringify([plan, deadline]) !==
-        JSON.stringify([task.plan, task.deadline]));
+        JSON.stringify([effectiveTaskPlan, task.deadline]));
   useLayoutEffect(() => {
     const input = titleRef.current;
     if (!input) return;
@@ -812,6 +846,12 @@ function TaskEditor({
     input.style.height = Math.min(contentHeight, 160) + "px";
     input.style.overflowY = contentHeight > 160 ? "auto" : "hidden";
   }, [title]);
+
+  const markEdited = (discrete = false) => {
+    immediateSave.current = discrete;
+    autosaveFailed.current = false;
+    if (localError) setLocalError("");
+  };
 
   const flushAttributes = useCallback(async () => {
     if (submitting.current) return false;
@@ -823,16 +863,135 @@ function TaskEditor({
       setLocalError("标题不能为空");
       return false;
     }
+    const prevPlanDate = timeDay(effectiveTaskPlan, zone);
+    const nextPlanDate = timeDay(plan, zone);
     submitting.current = true;
     setSaving(true);
     setLocalError("");
     try {
-      return await save(action);
+      const ok = await save(action);
+      if (!ok) {
+        autosaveFailed.current = true;
+        return false;
+      }
+      if (desktopAvailable && !task.parentId && nextPlanDate !== prevPlanDate) {
+        try {
+          if (
+            nextPlanDate &&
+            ["todo", "in_progress", "blocked", "waiting"].includes(task.status)
+          ) {
+            const latestRead = await personalTasks.read();
+            const latestTask = latestRead.query.task(task.id);
+            if (latestTask) {
+              await planning.acceptSuggestion(
+                {
+                  taskId: latestTask.id,
+                  title: latestTask.title,
+                  version: latestTask.version,
+                  createdAt: latestTask.createdAt,
+                },
+                nextPlanDate,
+                zone,
+              );
+              const preferredPeriod = defaultPeriodForDate(
+                nextPlanDate,
+                quickToday,
+                new Date(),
+                zone,
+                latestTask.title,
+              );
+              if (preferredPeriod !== "morning") {
+                const dayRowsSnapshot = await taskStorage.listDay(nextPlanDate);
+                const accepted = dayRowsSnapshot.find(
+                  (item) => item.taskId === task.id,
+                );
+                if (accepted && preferredPeriod !== taskPeriod(accepted)) {
+                  const moveRequest = createDayPlanRequest(
+                    nextPlanDate,
+                    {
+                      type: "move",
+                      key: accepted.planId,
+                      period: preferredPeriod,
+                      position: "after",
+                    },
+                    { tasks: dayRowsSnapshot },
+                  );
+                  if (moveRequest && moveRequest.changes.length) {
+                    await saveDayPlan(moveRequest, {
+                      write: (d, changes) => planning.update(d, changes),
+                      read: async (d) => ({ tasks: await taskStorage.listDay(d) }),
+                    }).catch(() => undefined);
+                  }
+                }
+              }
+            }
+          }
+          if (prevPlanDate && prevPlanDate !== nextPlanDate) {
+            const oldDayRows = await taskStorage.listDay(prevPlanDate);
+            const oldItem = oldDayRows.find(
+              (item) => item.taskId === task.id && item.status !== "completed",
+            );
+            if (oldItem && oldItem.version !== undefined) {
+              await invoke("unschedule_task", {
+                command: {
+                  operationId: crypto.randomUUID(),
+                  occurredAt: new Date().toISOString(),
+                  taskId: oldItem.taskId,
+                  planId: oldItem.planId,
+                  executionDate: oldItem.executionDate,
+                  expectedVersion: oldItem.version,
+                },
+              });
+            }
+          }
+          await onRefreshed();
+        } catch (syncError) {
+          autosaveFailed.current = true;
+          setLocalError(errorText(syncError));
+          return false;
+        }
+      }
+      autosaveFailed.current = false;
+      return true;
     } finally {
       submitting.current = false;
       setSaving(false);
     }
-  }, [task, attributesDirty, title, save, action]);
+  }, [
+    task,
+    attributesDirty,
+    title,
+    effectiveTaskPlan,
+    plan,
+    zone,
+    quickToday,
+    save,
+    action,
+    onRefreshed,
+  ]);
+
+  const flushAttributesRef = useRef(flushAttributes);
+  flushAttributesRef.current = flushAttributes;
+  const draftKey = JSON.stringify([title.trim(), notes, plan, deadline]);
+
+  useEffect(() => {
+    if (
+      !task ||
+      !attributesDirty ||
+      saving ||
+      composing ||
+      autosaveFailed.current ||
+      !title.trim()
+    ) {
+      return;
+    }
+    const delay = immediateSave.current ? 0 : 500;
+    const timer = window.setTimeout(() => {
+      immediateSave.current = false;
+      void flushAttributesRef.current();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [task, attributesDirty, saving, composing, draftKey, title]);
 
   const handleClose = useCallback(async () => {
     if (submitting.current) return;
@@ -845,6 +1004,14 @@ function TaskEditor({
 
   const handleCloseRef = useRef(handleClose);
   handleCloseRef.current = handleClose;
+
+  useEffect(() => {
+    if (!closeRequestRef) return;
+    closeRequestRef.current = () => handleCloseRef.current();
+    return () => {
+      closeRequestRef.current = null;
+    };
+  }, [closeRequestRef]);
 
   useEffect(() => {
     const origin = originRef.current;
@@ -985,6 +1152,8 @@ function TaskEditor({
           className="task-panel-form"
           aria-label={task ? "编辑任务" : "添加任务"}
           onSubmit={(e) => void handleSubmit(e)}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
           onKeyDown={(e) => {
             if (
               (e.ctrlKey || e.metaKey) &&
@@ -992,7 +1161,11 @@ function TaskEditor({
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault();
-              e.currentTarget.requestSubmit();
+              if (task) {
+                void flushAttributes();
+              } else {
+                e.currentTarget.requestSubmit();
+              }
             }
           }}
         >
@@ -1012,8 +1185,8 @@ function TaskEditor({
                 value={title}
                 maxLength={1000}
                 onChange={(e) => {
+                  markEdited(false);
                   setTitle(e.target.value);
-                  if (localError) setLocalError("");
                 }}
                 onKeyDown={(e) => {
                   if (
@@ -1030,14 +1203,20 @@ function TaskEditor({
               <TaskSubtitle
                 value={notes}
                 disabled={saving}
-                onChange={setNotes}
+                onChange={(next) => {
+                  markEdited(false);
+                  setNotes(next);
+                }}
               />
               <div className="task-date-options" aria-label="安排日期快捷选项">
                 <button
                   type="button"
                   aria-pressed={planDate === quickToday}
                   disabled={saving || isCompleted}
-                  onClick={() => setPlan({ kind: "date", date: quickToday })}
+                  onClick={() => {
+                    markEdited(true);
+                    setPlan({ kind: "date", date: quickToday });
+                  }}
                 >
                   今天
                 </button>
@@ -1045,13 +1224,19 @@ function TaskEditor({
                   type="button"
                   aria-pressed={planDate === quickTomorrow}
                   disabled={saving || isCompleted}
-                  onClick={() => setPlan({ kind: "date", date: quickTomorrow })}
+                  onClick={() => {
+                    markEdited(true);
+                    setPlan({ kind: "date", date: quickTomorrow });
+                  }}
                 >
                   明天
                 </button>
                 <DatePicker
                   value={planDate}
-                  onChange={(d) => setPlan(d ? { kind: "date", date: d } : null)}
+                  onChange={(d) => {
+                    markEdited(true);
+                    setPlan(d ? { kind: "date", date: d } : null);
+                  }}
                   label="安排日期"
                   disabled={saving || isCompleted}
                   className={
@@ -1073,7 +1258,10 @@ function TaskEditor({
                   type="button"
                   aria-pressed={!planDate}
                   disabled={saving || isCompleted}
-                  onClick={() => setPlan(null)}
+                  onClick={() => {
+                    markEdited(true);
+                    setPlan(null);
+                  }}
                 >
                   没有日期
                 </button>
@@ -1091,6 +1279,7 @@ function TaskEditor({
                 disabled={saving}
                 display={deadlineDisplay}
                 onChange={(local) => {
+                  markEdited(true);
                   if (!local) {
                     setDeadline(null);
                     return;
@@ -1118,7 +1307,10 @@ function TaskEditor({
             <TaskDescription
               value={notes}
               disabled={saving}
-              onChange={setNotes}
+              onChange={(next) => {
+                markEdited(false);
+                setNotes(next);
+              }}
             />
           </fieldset>
         </form>
@@ -1128,56 +1320,52 @@ function TaskEditor({
           </p>
         )}
       </div>
-      {task && (saving || attributesDirty) && (
+      {task && (saving || shownError || attributesDirty) && (
         <footer className="task-panel-footer" role="status" aria-live="polite">
           <span>
             <span className="status-dot" />
-            {saving ? "正在保存…" : "关闭时自动保存 · Ctrl+Enter 立即保存"}
+            {saving
+              ? "正在保存…"
+              : shownError
+                ? "保存未完成，修改已保留"
+                : "等待自动保存…"}
           </span>
         </footer>
       )}
-      <div className="task-panel-bottom-bar">
+      <div className={`task-panel-bottom-bar${allowFocus ? "" : " no-focus"}`}>
         {task ? (
           <>
-            <button
-              type="button"
-              className="task-panel-focus-btn"
-              disabled={saving || isCompleted}
-              onClick={() => {
-                void flushAttributes();
-                writePomodoroState(
-                  assignPomodoroTask(
-                    readPomodoroState(),
-                    { id: task.id, title: title.trim() || task.title },
-                    Date.now(),
-                  ),
-                );
-              }}
-            >
-              <TaskPanelIcon name="play" />
-              <span>用番茄钟专注</span>
-            </button>
-            {attributesDirty ? (
-              <button
-                type="submit"
-                form="work-task-editor-form"
-                className="task-panel-complete-btn task-panel-save-btn"
-                disabled={saving || !title.trim()}
-              >
-                {saving ? "保存中…" : "保存修改"}
-              </button>
-            ) : (
+            {allowFocus && (
               <button
                 type="button"
-                className="task-panel-complete-btn"
-                disabled={saving}
-                onClick={() => void toggleComplete()}
+                className="task-panel-focus-btn"
+                disabled={saving || isCompleted}
+                onClick={() => {
+                  void flushAttributes();
+                  writePomodoroState(
+                    assignPomodoroTask(
+                      readPomodoroState(),
+                      { id: task.id, title: title.trim() || task.title },
+                      Date.now(),
+                    ),
+                  );
+                }}
               >
-                {isCompleted ? "标为未完成" : "完成"}
+                <TaskPanelIcon name="play" />
+                <span>用番茄钟专注</span>
               </button>
             )}
+            <button
+              type="button"
+              className="task-panel-complete-btn"
+              disabled={saving}
+              onClick={() => void toggleComplete()}
+            >
+              {isCompleted ? "标为未完成" : "完成"}
+            </button>
             <TaskPanelActions
               taskId={task.id}
+              allowFocus={allowFocus}
               disabled={saving}
               onBeforeDelete={() => {
                 skipSubtaskCommitRef.current = true;

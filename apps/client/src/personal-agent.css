@@ -422,11 +422,51 @@
   padding: 0;
 }
 
-/* Next-Step View & Candidate List */
+/* Next-Step View & Candidate List (Simplified) */
 .personal-agent .pa-next-view {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
+}
+.personal-agent .pa-next-hero {
+  background: var(--paper-well, var(--surface-secondary));
+  border-radius: var(--radius-card, 12px);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.personal-agent .pa-next-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.personal-agent .pa-next-kicker {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-3, var(--text-tertiary));
+}
+.personal-agent .pa-shell button.pa-next-swap {
+  border: 0;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2, var(--text-secondary));
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), color var(--dur-micro, 120ms) var(--ease-out);
+}
+.personal-agent .pa-shell button.pa-next-swap:hover:not(:disabled) {
+  background: var(--paper-raised, var(--surface));
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-shell button.pa-next-swap:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .personal-agent .pa-user-message {
   align-self: flex-end;
@@ -441,17 +481,46 @@
 .personal-agent .pa-ai-pick-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+}
+.personal-agent .pa-shell button.pa-next-title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: 600 15px/1.4 var(--font-ui);
+  color: var(--ink, var(--text-primary));
+  cursor: pointer;
+}
+.personal-agent .pa-shell button.pa-next-title:hover {
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-next-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.personal-agent .pa-next-meta .pa-deadline-note {
+  margin-top: 2px;
 }
 .personal-agent .pa-next-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
   margin-top: 4px;
 }
-.personal-agent .pa-next-actions .pa-btn-primary {
-  flex: 1;
+.personal-agent .pa-shell button.pa-next-add-btn {
+  min-height: 30px;
+  padding: 4px 12px;
+  font-size: 12.5px;
+}
+.personal-agent .pa-today-tag {
+  font-size: 12px;
+  color: var(--ink-3, var(--text-tertiary));
+  white-space: nowrap;
+}
+.personal-agent .pa-next-chat {
+  background: var(--paper-raised, var(--surface));
 }
 .personal-agent .pa-running-bar {
   display: flex;
@@ -461,31 +530,39 @@
   font-size: 13px;
   color: var(--ink-2, var(--text-secondary));
 }
+.personal-agent .pa-candidates {
+  margin-top: 2px;
+}
 .personal-agent .section-label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-3, var(--text-tertiary));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .personal-agent .pa-candidate-list {
   display: flex;
   flex-direction: column;
 }
-.personal-agent .backlog-item {
-  padding: 12px 0;
-  border: 0;
+.personal-agent .pa-candidate-row {
+  padding: 9px 0;
   border-bottom: 1px solid var(--rule, var(--line));
-  border-radius: 0;
-  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.personal-agent .pa-candidate-row:last-child {
+  border-bottom: 0;
+}
+.personal-agent .pa-candidate-main {
+  min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.personal-agent .backlog-item:last-child {
-  border-bottom: 0;
+  gap: 2px;
 }
 .personal-agent .pa-shell button.pa-candidate-title {
   padding: 0;
@@ -494,9 +571,14 @@
   text-align: left;
   font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--ink, var(--text-primary));
   cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .personal-agent .pa-shell button.pa-candidate-title:hover {
   color: var(--accent, var(--primary-text));
@@ -504,43 +586,36 @@
 .personal-agent .pa-candidate-title-text {
   font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--ink, var(--text-primary));
 }
-.personal-agent .pa-candidate-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
 .personal-agent .pa-candidate-source {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ink-3, var(--text-tertiary));
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .personal-agent .proj-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2.5px;
   flex-shrink: 0;
 }
-.personal-agent .backlog-actions {
+.personal-agent .pa-candidate-action {
   display: flex;
   align-items: center;
-  gap: 6px;
   flex-shrink: 0;
 }
 .personal-agent .pa-shell button.chip-btn {
   border: 1px solid var(--rule, var(--line));
   background: var(--paper-raised, var(--surface));
   color: var(--ink-2, var(--text-secondary));
-  padding: 4px 10px;
+  padding: 3px 9px;
   min-height: 26px;
   border-radius: var(--radius-ctl, 8px);
   font-size: 12px;
@@ -555,29 +630,6 @@
 .personal-agent .pa-shell button.chip-btn:disabled {
   opacity: 0.5;
   cursor: default;
-}
-.personal-agent .pa-shell button.focus-whisper-btn {
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
-  border-radius: var(--radius-pill, 999px);
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-3, var(--text-tertiary));
-  display: grid;
-  place-items: center;
-  opacity: 0.85;
-  cursor: pointer;
-}
-.personal-agent .pa-shell button.focus-whisper-btn:hover:not(:disabled) {
-  opacity: 1;
-  background: var(--accent-tint, var(--selected));
-  color: var(--accent, var(--primary-text));
-}
-.personal-agent .pa-shell button.focus-whisper-btn svg {
-  width: 11px;
-  height: 11px;
 }
 
 /* Decompose View */

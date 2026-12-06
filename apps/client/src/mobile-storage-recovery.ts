@@ -15,6 +15,19 @@ const reads = new Set([
   "lanState",
 ]);
 const replayable = new Set(["workspaceCommand", "saveCapture", "capture"]);
+const localMutations = new Set([
+  "workspaceCommand",
+  "saveCapture",
+  "capture",
+  "entityResolve",
+  "entityRepair",
+]);
+
+function notifyLocalMutation() {
+  if (typeof window !== "undefined" && typeof Event === "function") {
+    window.dispatchEvent(new Event("praxis-local-mutation"));
+  }
+}
 
 export function createRecoveringMobileStorage<
   T extends { workspaceList(): Promise<{ id: string; active: boolean }[]> },
@@ -26,20 +39,27 @@ export function createRecoveringMobileStorage<
       if (typeof value !== "function") return value;
       if (!methods.has(key))
         methods.set(key, async (...args: unknown[]) => {
+          const name = String(key);
           const call = () => value.apply(target, args);
-          if (reads.has(String(key))) return recoverRead(call);
-          if (!replayable.has(String(key)) || !operationId(args[0]))
-            return call();
-          const frozen = structuredClone(args);
-          const scope = async () =>
-            (await target.workspaceList()).find((workspace) => workspace.active)
-              ?.id;
-          const workspace = await scope().catch(() => undefined);
-          return replayOperation(
-            () => value.apply(target, frozen),
-            async () =>
-              workspace !== undefined && (await scope()) === workspace,
-          );
+          if (reads.has(name)) return recoverRead(call);
+          const result =
+            !replayable.has(name) || !operationId(args[0])
+              ? await call()
+              : await (async () => {
+                  const frozen = structuredClone(args);
+                  const scope = async () =>
+                    (await target.workspaceList()).find(
+                      (workspace) => workspace.active,
+                    )?.id;
+                  const workspace = await scope().catch(() => undefined);
+                  return replayOperation(
+                    () => value.apply(target, frozen),
+                    async () =>
+                      workspace !== undefined && (await scope()) === workspace,
+                  );
+                })();
+          if (localMutations.has(name)) notifyLocalMutation();
+          return result;
         });
       return methods.get(key);
     },

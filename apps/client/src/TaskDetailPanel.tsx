@@ -49,6 +49,7 @@ export function TaskDetailPanel({
   onBusyChange,
   onDirtyChange,
   scheduleTimeZone,
+  allowFocus = true,
 }: {
   task: DailyTask;
   isFocus?: boolean;
@@ -65,6 +66,7 @@ export function TaskDetailPanel({
   onBusyChange: (busy: boolean) => void;
   onDirtyChange: (dirty: boolean) => void;
   scheduleTimeZone?: string;
+  allowFocus?: boolean;
 }) {
   const [base, setBase] = useState<TaskDetails | null>(null);
   const [scheduleBase, setScheduleBase] = useState(task);
@@ -623,26 +625,28 @@ export function TaskDetailPanel({
           </span>
         </footer>
       )}
-      <div className="task-panel-bottom-bar">
-        <button
-          type="button"
-          className="task-panel-focus-btn"
-          disabled={loading || !base || task.status === "completed"}
-          onClick={() => {
-            void subtaskFlushRef.current?.();
-            void flushRef.current();
-            writePomodoroState(
-              assignPomodoroTask(
-                readPomodoroState(),
-                { id: task.taskId, title: title.trim() || task.title },
-                Date.now(),
-              ),
-            );
-          }}
-        >
-          <TaskPanelIcon name="play" />
-          <span>用番茄钟专注</span>
-        </button>
+      <div className={`task-panel-bottom-bar${allowFocus ? "" : " no-focus"}`}>
+        {allowFocus && (
+          <button
+            type="button"
+            className="task-panel-focus-btn"
+            disabled={loading || !base || task.status === "completed"}
+            onClick={() => {
+              void subtaskFlushRef.current?.();
+              void flushRef.current();
+              writePomodoroState(
+                assignPomodoroTask(
+                  readPomodoroState(),
+                  { id: task.taskId, title: title.trim() || task.title },
+                  Date.now(),
+                ),
+              );
+            }}
+          >
+            <TaskPanelIcon name="play" />
+            <span>用番茄钟专注</span>
+          </button>
+        )}
         <button
           type="button"
           className="task-panel-complete-btn"
@@ -657,6 +661,7 @@ export function TaskDetailPanel({
         </button>
         <TaskPanelActions
           taskId={task.taskId}
+          allowFocus={allowFocus}
           disabled={loading || !base || busy}
           {...(onDelete ? { onDelete } : {})}
           onBeforeDelete={() => {

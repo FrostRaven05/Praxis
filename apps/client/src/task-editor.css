@@ -664,6 +664,10 @@ button.task-subtask-add-btn:hover:not(:disabled) {
   background: var(--paper-well, var(--surface-secondary));
   color: var(--ink, var(--text-primary));
 }
+.workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar.no-focus button.task-panel-complete-btn,
+.reference-task-panel.right-pane .task-panel-bottom-bar.no-focus button.task-panel-complete-btn {
+  flex: 1;
+}
 .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions,
 .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions {
   display: inline-flex;

@@ -202,3 +202,46 @@ it("mobile storage does not replay into a changed workspace or retry imports", a
   expect(writes).toBe(1);
   expect(imports).toBe(1);
 });
+
+it("emits praxis-local-mutation after desktop and mobile write operations", async () => {
+  const events: string[] = [];
+  const originalWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = {
+    dispatchEvent: (event: Event) => {
+      events.push(event.type);
+      return true;
+    },
+  };
+  try {
+    const invoke = createRecoveringInvoke(
+      invokePort((name) => {
+        if (name === "account_status")
+          return { baseUrl: "https://fixture.test", user: { id: "owner" } };
+        return "ok";
+      }),
+    );
+    await invoke("list_day", { date: "2026-12-06" });
+    expect(events).toEqual([]);
+    await invoke("capture_task", { command: { operationId: "op-1" } });
+    await invoke("update_plan", { command: { operationId: "op-2" } });
+    expect(events).toEqual(["praxis-local-mutation", "praxis-local-mutation"]);
+
+    const storage = createRecoveringMobileStorage({
+      workspaceList: async () => [{ id: "local", active: true }],
+      workspaceSnapshot: async () => ({ entities: [] }),
+      workspaceCommand: async (_command: { operationId: string }) => ({
+        ok: true,
+      }),
+    });
+    await storage.workspaceSnapshot();
+    expect(events).toHaveLength(2);
+    await storage.workspaceCommand({ operationId: "op-3" });
+    expect(events).toHaveLength(3);
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  }
+});
