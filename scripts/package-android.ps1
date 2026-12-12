@@ -14,9 +14,13 @@ try {
         .\gradlew.bat assembleRelease --no-daemon
         if ($LASTEXITCODE -ne 0) { throw 'Android release build failed.' }
     } finally { Pop-Location }
-    $version = (Get-Content 'apps/desktop/src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json).version
     $source = Join-Path $praxisRoot 'apps/mobile/android/app/build/outputs/apk/release/app-release.apk'
     if (-not (Test-Path -LiteralPath $source)) { throw 'Signed Android APK was not generated.' }
+    $metadata = Join-Path (Split-Path $source) 'output-metadata.json'
+    $artifact = (Get-Content -LiteralPath $metadata -Raw | ConvertFrom-Json).elements |
+        Where-Object { $_.outputFile -eq 'app-release.apk' }
+    $version = $artifact.versionName
+    if ($version -isnot [string] -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Android APK version.' }
     $output = Join-Path $praxisRoot ".tools/releases/$version"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $destination = Join-Path $output "Praxis-$version-android.apk"

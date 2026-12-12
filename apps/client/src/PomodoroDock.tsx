@@ -1,3 +1,4 @@
+import { StartFocusButton } from "./StartFocusButton";
 import { useEffect, useRef, useState } from "react";
 import {
   formatPomodoroClock,
@@ -179,6 +180,7 @@ export function PomodoroDock({
   const remaining = pomodoroRemainingMs(state, now);
   const clock = formatPomodoroClock(remaining);
   const running = state.phase.kind === "running";
+  const startFocus = state.phase.kind === "idle" && state.mode === "focus";
   const locked = state.phase.kind !== "idle";
   const activeMode =
     state.phase.kind === "idle" ? state.mode : state.phase.mode;
@@ -357,17 +359,24 @@ export function PomodoroDock({
           </div>
 
           <div className="pomodoro-overlay-actions">
-            <button
-              type="button"
-              className="pomodoro-overlay-primary"
-              onClick={() => {
+            {startFocus ? (
+              <StartFocusButton onClick={() => {
                 setSettingsOpen(false);
                 begin();
-              }}
-            >
-              {running ? <PauseIcon /> : <PlayIcon />}
-              {barLabel(state)}
-            </button>
+              }} />
+            ) : (
+              <button
+                type="button"
+                className="pomodoro-overlay-primary"
+                onClick={() => {
+                  setSettingsOpen(false);
+                  begin();
+                }}
+              >
+                {running ? <PauseIcon /> : <PlayIcon />}
+                {barLabel(state)}
+              </button>
+            )}
             {locked && (
               <div className="pomodoro-overlay-secondary-row">
                 <button
@@ -516,10 +525,14 @@ export function PomodoroDock({
                 结束
               </button>
             )}
-            <button type="button" className="pomodoro-go" onClick={begin}>
-              {running ? <PauseIcon /> : <PlayIcon />}
-              <span>{barLabel(state)}</span>
-            </button>
+            {startFocus ? (
+              <StartFocusButton onClick={begin} />
+            ) : (
+              <button type="button" className="pomodoro-go" onClick={begin}>
+                {running ? <PauseIcon /> : <PlayIcon />}
+                <span>{barLabel(state)}</span>
+              </button>
+            )}
           </div>
           <div className="pomodoro-noise-wrap">
             {soundsOpen && <SoundMenu sound={sound} onChoose={chooseSound} />}

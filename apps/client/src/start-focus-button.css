@@ -1,0 +1,22 @@
+button.start-focus-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+button.start-focus-button svg { color: inherit; }
+button.start-focus-button:disabled { opacity: .5; cursor: default; }
+button.start-focus-button:enabled:active { transform: scale(.95); }
+.pm-app button.start-focus-button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+}

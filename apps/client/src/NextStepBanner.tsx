@@ -1,3 +1,4 @@
+import { StartFocusButton } from "./StartFocusButton";
 import { useState } from "react";
 import type { WorkTask } from "@praxis/application";
 import type { NextStepHandoff } from "./next-step-handoff";
@@ -71,9 +72,7 @@ export function NextStepBanner({
         ) : (
           <>
             {onStartPomodoro && (
-              <button
-                type="button"
-                className="btn-primary primary"
+              <StartFocusButton
                 disabled={busy || disabled}
                 onClick={() =>
                   void run(
@@ -81,10 +80,7 @@ export function NextStepBanner({
                     "已启动番茄钟",
                   )
                 }
-              >
-                <PraxisIcon name="play" size={12} />
-                <span>开始专注</span>
-              </button>
+              />
             )}
             {!handoff.alreadyOnToday && doneNotice !== "已加入今日" && onScheduleToday && (
               <button

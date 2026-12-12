@@ -1,3 +1,4 @@
+import { StartFocusButton } from "./StartFocusButton";
 import { feedbackMessage } from "./feedback-message";
 import { cleanAiProse } from "./ai-prose";
 import { useImeSubmit } from "./useImeSubmit";
@@ -738,14 +739,10 @@ function PersonalAgentWorkspacePanel({
     return (
       <div className="pa-next-actions">
         {task && onStartPomodoro && (
-          <button
-            type="button"
-            className="pa-btn pa-btn-primary"
+          <StartFocusButton
             disabled={working || schedulingId !== null}
             onClick={() => onStartPomodoro({ id: task.id, title: task.title })}
-          >
-            开始专注
-          </button>
+          />
         )}
         {alreadyToday ? (
           <span className="pa-today-tag">已在今日</span>

@@ -249,7 +249,7 @@ import javax.net.ssl.*;
       String base="https://todo.frostraven05.com";
       String version="0.1.0";
       try { version=getContext().getPackageManager().getPackageInfo(getContext().getPackageName(),0).versionName; } catch(Exception ignored){}
-      connection=(HttpsURLConnection)new URL(base+"/app/release").openConnection();
+      connection=(HttpsURLConnection)new URL(base+"/app/release?platform=android").openConnection();
 
       connection.setInstanceFollowRedirects(false);connection.setConnectTimeout(10000);connection.setReadTimeout(15000);connection.setRequestMethod("GET");
       int code=connection.getResponseCode();

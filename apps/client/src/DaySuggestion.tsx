@@ -1,3 +1,4 @@
+import { StartFocusButton } from "./StartFocusButton";
 import type { WorkTask } from "@praxis/application";
 import { PraxisIcon } from "./PersonalTaskComposer";
 
@@ -27,16 +28,11 @@ export function DaySuggestion({
         <PraxisIcon name="plus" size={14} />
         今日
       </button>
-      <button
-        type="button"
-        className="chip-btn"
+      <StartFocusButton
         aria-label={`开始专注：${task.title}`}
         disabled={disabled}
         onClick={onFocus}
-      >
-        <PraxisIcon name="play" size={14} />
-        开始专注
-      </button>
+      />
     </section>
   );
 }

@@ -141,3 +141,22 @@ it("serves the same installer manifest to clients and the authenticated admin pa
     await app.close();
   }
 });
+
+it("keeps desktop on the shared version during an Android-only release", async () => {
+  const release = { version: "2.0.7", notes: "", minimumVersion: "0.1.0" };
+  const androidRelease = { ...release, version: "2.0.8" };
+  const app = createServer({ databasePath: ":memory:", devices: [], release, androidRelease });
+  try {
+    for (const [query, agent, expected] of [
+      ["", "", "2.0.7"],
+      ["", "Dalvik/2.1.0 (Linux; Android 14)", "2.0.8"],
+      ["?platform=windows", "Android", "2.0.7"],
+      ["?platform=android", "", "2.0.8"],
+    ] as const) {
+      const result = await app.inject({ url: "/app/release" + query, headers: { "user-agent": agent } });
+      expect(result.json().version).toBe(expected);
+    }
+  } finally {
+    await app.close();
+  }
+});

@@ -65,6 +65,7 @@ try {
     devices,
     ...(adminTokenHash ? { adminTokenHash } : {}),
     ...(release ? { release } : {}),
+    androidRelease: (c.release as { androidOverride?: unknown } | undefined)?.androidOverride,
     ...(typeof c.releaseDirectory === "string"
       ? { releaseDirectory: resolve(root, c.releaseDirectory) }
       : {}),

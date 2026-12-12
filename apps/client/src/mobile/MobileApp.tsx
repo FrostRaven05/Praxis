@@ -75,7 +75,7 @@ const labels: Record<string, string> = {
   tasks: "今日",
   todos: "杂事",
   projects: "项目",
-  settings: "设置与恢复",
+  settings: "我的",
 };
 
 const periodTitles: Record<DayPeriod, string> = {
@@ -1178,7 +1178,7 @@ export function MobileApp() {
       <header className="pm-header">
         <div className="pm-top pm-top-bar">
           <div className="pm-top-leading">
-            {section === "projects" && projectFilter ? (
+            {section === "projects" && projectFilter && (
               <button
                 type="button"
                 aria-label="返回项目列表"
@@ -1189,16 +1189,6 @@ export function MobileApp() {
                 }}
               >
                 <MobileNavIcon name="back" size={18} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                aria-label={section === "settings" ? "返回今日" : "设置与恢复"}
-                className="pm-icon"
-                disabled={loading || busy || !!pending.current || !!editing || childBusy}
-                onClick={() => navigate(section === "settings" ? "tasks" : "settings")}
-              >
-                <MobileNavIcon name={section === "settings" ? "back" : "settings"} size={20} />
               </button>
             )}
             <div ref={setSyncSlot} />
@@ -2016,6 +2006,7 @@ export function MobileApp() {
             ["tasks", "今日", "sun"],
             ["todos", "杂事", "todos"],
             ["projects", "项目", "projects"],
+            ["settings", "我的", "settings"],
           ] as [string, string, MobileIconName][]
         ).map(([key, label, icon]) => {
           const isActive = section === key;

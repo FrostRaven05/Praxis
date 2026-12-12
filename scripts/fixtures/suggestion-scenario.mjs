@@ -7,9 +7,15 @@ export async function runSuggestionScenario(page, mode, evidence) {
       "今日",
       "杂事",
       "项目",
+      "我的",
     ]);
-    await page.getByRole("button", { name: "设置与恢复" }).click();
-    await page.getByRole("button", { name: "返回今日" }).click();
+    const nav = page.getByRole("navigation", { name: "主导航" });
+    const mine = nav.getByRole("button", { name: "我的" });
+    await mine.click();
+    await expect(mine).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".pm-top-heading")).toHaveText("我的");
+    await expect(page.locator(".mobile-extras")).toBeVisible();
+    await nav.getByRole("button", { name: "今日" }).click();
   }
   if (desktop) {
     await expect(page.locator(".today-content")).toContainText(
@@ -235,7 +241,13 @@ export async function runSuggestionScenario(page, mode, evidence) {
     "个人项目甲",
   );
   await dialog.getByRole("tab", { name: "现在做什么" }).click();
-  await dialog.getByRole("button", { name: "开始专注" }).click();
+  const start = dialog.getByRole("button", { name: "开始专注" });
+  await expect(start).toHaveText("");
+  await expect(start.locator("svg")).toBeVisible();
+  await expect(start).toHaveCSS("border-radius", "50%");
+  const bounds = await start.boundingBox();
+  expect(bounds.width).toBe(bounds.height);
+  await start.click();
   await expect(dialog).toHaveCount(0);
   if (!desktop) await page.setViewportSize({ width: 360, height: 740 });
   const timer = page.locator(".focus-bar");

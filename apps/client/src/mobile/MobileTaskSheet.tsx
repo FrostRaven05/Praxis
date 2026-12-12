@@ -1,3 +1,4 @@
+import { StartFocusButton } from "../StartFocusButton";
 import { useEffect, useRef, useState } from "react";
 import { dayPeriods, defaultPeriodForDate, type DayPeriod } from "@praxis/application";
 import type { WorkspaceEntity } from "@praxis/storage-mobile";
@@ -642,15 +643,11 @@ export function MobileTaskSheet({
             <div className="pm-sheet-action-bar">
               <div className="pm-sheet-action-left">
                 {!isCompleted && onStartPomodoro && (
-                  <button
-                    type="button"
-                    className="pm-sheet-action-pill is-focus"
+                  <StartFocusButton
+                    aria-label={actionBusy ? "保存中…" : "开始专注"}
                     disabled={isBusy || !field("title").trim()}
                     onClick={() => void handleStartPomodoro()}
-                  >
-                    <MobileNavIcon name="clock" size={15} />
-                    <span>{actionBusy ? "保存中…" : "开始专注"}</span>
-                  </button>
+                  />
                 )}
                 {!isCompleted && !data.parentId && onOpenInspiration && (
                   <button

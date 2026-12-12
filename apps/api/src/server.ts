@@ -24,6 +24,7 @@ export interface ServerOptions {
   adminTokenHash?: string;
   https?: { key: string | Buffer; cert: string | Buffer };
   release?: unknown;
+  androidRelease?: unknown;
   releaseDirectory?: string;
   allowRegistration?: boolean;
 }
@@ -319,9 +320,18 @@ export function createServer(options: ServerOptions): FastifyInstance {
       return reply.code(204).header("Cache-Control", "no-store").send();
     },
   );
-  app.get("/app/release", async (_request, reply) =>
-    reply.header("Cache-Control", "no-store").send(release),
-  );
+  const androidRelease = options.androidRelease
+    ? readRelease(options.androidRelease)
+    : release;
+  app.get<{ Querystring: { platform?: string } }>("/app/release", async (request, reply) => {
+    // Older Android builds use the default HttpURLConnection user agent.
+    const platform = request.query.platform;
+    const android = platform === "android" ||
+      (!platform && /Android|Dalvik/i.test(request.headers["user-agent"] ?? ""));
+    return reply.header("Cache-Control", "no-store")
+      .header("Vary", "User-Agent")
+      .send(android ? androidRelease : release);
+  });
   registerReleaseDownloads(app, options.releaseDirectory);
   app.post<{ Body: CaptureCommand }>(
     "/v1/captures/commands",
