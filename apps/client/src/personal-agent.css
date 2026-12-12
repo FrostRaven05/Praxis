@@ -530,6 +530,34 @@
   font-size: 13px;
   color: var(--ink-2, var(--text-secondary));
 }
+.personal-agent .pa-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.personal-agent .pa-shell .pa-shortcuts button.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  color: var(--accent, var(--primary-text));
+}
+.personal-agent .pa-shortcuts svg {
+  width: 14px;
+  height: 14px;
+}
+.personal-agent .pa-candidates summary {
+  cursor: pointer;
+  min-height: 36px;
+  gap: 6px;
+}
+.personal-agent .pa-candidates summary::after {
+  content: "展开";
+  margin-left: auto;
+}
+.personal-agent .pa-candidates[open] summary::after {
+  content: "收起";
+}
 .personal-agent .pa-candidates {
   margin-top: 2px;
 }

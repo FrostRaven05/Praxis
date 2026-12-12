@@ -31,7 +31,7 @@ export function checkAppRelease() {
     );
   if (Capacitor.isNativePlatform()) return native.appReleaseCheck();
   return Promise.resolve({
-    current: "2.0.5",
+    current: "2.0.6",
     release: null as AppRelease | null,
   });
 }

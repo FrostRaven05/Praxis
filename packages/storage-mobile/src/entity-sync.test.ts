@@ -744,3 +744,107 @@ it("merges concurrent task tag membership without blocking the batch", async () 
     db.close();
   }
 });
+
+it("recovers a lost upload receipt before merging later desktop changes", async () => {
+  const { db, storage } = setup();
+  try {
+    await storage.lanBind(binding);
+    const t = entity("task", { title: "Sent", status: "todo", priority: 0 });
+    await save(storage, t);
+    const sent = (await storage.entityPrepare())!;
+    await save(storage, { ...t, data: { ...t.data, title: "New edit" } }, 1);
+    const echo = page([t]);
+    Object.assign(echo.changes[0]!, {
+      operationId: sent.operationId,
+      deviceId: sent.deviceId,
+    });
+    await storage.entityPull(echo);
+    expect((await storage.entityState()).conflicts).toHaveLength(0);
+    await storage.entityPull(
+      page([{ ...t, version: 2, data: { ...t.data, priority: 2 } }], 2),
+    );
+    expect((await storage.entityPrepare())?.changes[0]).toMatchObject({
+      expectedVersion: 2,
+      data: { title: "New edit", priority: 2 },
+    });
+  } finally {
+    db.close();
+  }
+});
+
+it("still uploads independent tasks while a rejected batch awaits repair", async () => {
+  const { db, storage } = setup();
+  try {
+    await storage.lanBind(binding);
+    const tasks = ["A", "B"].map((title) =>
+      entity("task", { title, status: "todo" }),
+    );
+    for (const task of tasks) await save(storage, task);
+    const first = (await storage.entityPrepare())!;
+    await storage.entityReject("INVALID_GRAPH");
+    const other = tasks.find((t) => t.id !== first.changes[0]!.id)!;
+    const next = await storage.entityPrepare();
+    expect(next?.changes.map((c) => c.id)).toEqual([other.id]);
+    await storage.entityAck(next!, [other]);
+    expect(await storage.entityPrepare()).toBeNull();
+    expect((await storage.entityState()).rejected?.error).toBe("INVALID_GRAPH");
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps multiple rejected tasks available while retrying a corrected task", async () => {
+  const { db, storage } = setup();
+  try {
+    await storage.lanBind(binding);
+    const tasks = ["A", "B", "C"].map((title) =>
+      entity("task", { title, status: "todo" }),
+    );
+    for (const task of tasks) await save(storage, task);
+    const rejected: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      rejected.push((await storage.entityPrepare())!.changes[0]!.id);
+      await storage.entityReject("INVALID_GRAPH");
+    }
+    const next = (await storage.entityPrepare())!;
+    expect(rejected).not.toContain(next.changes[0]!.id);
+    await storage.entityAck(next, [
+      tasks.find((t) => t.id === next.changes[0]!.id)!,
+    ]);
+    expect(await storage.entityPrepare()).toBeNull();
+    const fixed = tasks.find((t) => t.id === rejected[0])!;
+    await save(
+      storage,
+      { ...fixed, data: { ...fixed.data, title: "Fixed" } },
+      1,
+    );
+    expect((await storage.entityPrepare())?.changes[0]?.id).toBe(fixed.id);
+    const remaining = JSON.parse(
+      String((await storage.entityState()).rejected?.payload),
+    );
+    expect(remaining.changes).toMatchObject([{ id: rejected[1] }]);
+  } finally {
+    db.close();
+  }
+});
+
+it("does not acknowledge a mismatched feed receipt or advance its cursor", async () => {
+  const { db, storage } = setup();
+  try {
+    await storage.lanBind(binding);
+    await save(storage, entity("task", { title: "Pending", status: "todo" }));
+    const sent = (await storage.entityPrepare())!;
+    const wrong = page([entity("task", { title: "Other", status: "todo" })]);
+    Object.assign(wrong.changes[0]!, {
+      operationId: sent.operationId,
+      deviceId: sent.deviceId,
+    });
+    await expect(storage.entityPull(wrong)).rejects.toThrow(
+      "上传确认条目不一致",
+    );
+    expect((await storage.entityState()).cursor).toBe(0);
+    expect(await storage.entityPrepare()).toEqual(sent);
+  } finally {
+    db.close();
+  }
+});

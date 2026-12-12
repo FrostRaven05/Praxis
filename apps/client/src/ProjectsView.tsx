@@ -420,11 +420,11 @@ export function ProjectsView({
                             className="btn-iris-soft ai-planner-launch"
                             disabled={locked || loading || !canModifySelected}
                             onClick={() =>
-                              onOpenPersonalAgent("decompose", selected.id)
+                              onOpenPersonalAgent(progress.done < progress.total ? "next" : "decompose", selected.id)
                             }
                           >
                             <ProjectIcon name="spark" />
-                            <span>拆成步骤</span>
+                            <span>{progress.done < progress.total ? "现在做什么" : "拆成步骤"}</span>
                           </button>
                         </div>
                       )}

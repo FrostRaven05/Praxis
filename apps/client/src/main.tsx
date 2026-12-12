@@ -2,7 +2,6 @@ import { TitleBar } from "./TitleBar";
 import { isTauri } from "@tauri-apps/api/core";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
 import { isMobileSurface } from "./mobile-surface";
 import { lazy, Suspense } from "react";
 import "./theme.css";
@@ -26,6 +25,7 @@ import { initializeTheme } from "./theme-preferences";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
+const App = lazy(() => import("./App").then(({ App }) => ({ default: App })));
 const MobileApp = lazy(() =>
   import("./mobile/MobileApp").then((module) => ({
     default: module.MobileApp,
@@ -34,18 +34,18 @@ const MobileApp = lazy(() =>
 initializeTheme();
 createRoot(root).render(
   <StrictMode>
-    {isTauri() ? (
-      <div className="desktop-shell">
-        <TitleBar />
-        <DesktopUpdateNotice />
-        <App />
-      </div>
-    ) : isMobileSurface() ? (
-      <Suspense fallback={<p role="status">正在打开本机工作空间…</p>}>
+    <Suspense fallback={<p role="status">正在打开本机工作空间…</p>}>
+      {isTauri() ? (
+        <div className="desktop-shell">
+          <TitleBar />
+          <DesktopUpdateNotice />
+          <App />
+        </div>
+      ) : isMobileSurface() ? (
         <MobileApp />
-      </Suspense>
-    ) : (
-      <App />
-    )}
+      ) : (
+        <App />
+      )}
+    </Suspense>
   </StrictMode>,
 );

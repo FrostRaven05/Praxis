@@ -25,7 +25,7 @@ import {
   type NextStepHandoff,
 } from "./next-step-handoff";
 import { NextStepBanner } from "./NextStepBanner";
-import { PersonalAgentPanel } from "./PersonalAgentPanel";
+import { PersonalAgentPanel } from "./LazyPersonalAgentPanel";
 import { planning } from "./storage";
 import { calendarDate } from "@praxis/application";
 import type {

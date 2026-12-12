@@ -3,7 +3,7 @@ import "../personal-shell.css";
 import "../feedback.css";
 import { AccountPage } from "../AccountPanel";
 import { PersonalProjectForm } from "../PersonalProjectForm";
-import { PersonalAgentPanel } from "../PersonalAgentPanel";
+import { PersonalAgentPanel } from "../LazyPersonalAgentPanel";
 import { TaskDeadlinePicker } from "../DatePicker";
 import {
   PersonalProjectList,
@@ -165,6 +165,7 @@ export function MobileApp() {
     projectId?: string | undefined;
     taskId?: string | undefined;
     initialInput?: string | undefined;
+    independentOnly?: boolean;
   } | null>(null);
   const [agentTask, setAgentTask] = useState<string | null>(null);
   const [pomodoroState, setPomodoroState] = useState<PomodoroState>(() =>
@@ -744,7 +745,7 @@ export function MobileApp() {
     if (ime.blocked()) return;
     const trimmed = todosCaptureTitle.trim();
     if (!trimmed || busy || saving.current || pending.current) return;
-    const targetExecutionDate = todosCaptureJoinToday ? date : null;
+    const targetExecutionDate = todosCaptureJoinToday ? today : null;
     const freshEntity: WorkspaceEntity = {
       id: crypto.randomUUID(),
       kind: "task",
@@ -791,7 +792,7 @@ export function MobileApp() {
     if (ime.blocked() || !projectFilter) return;
     const trimmed = projectCaptureTitle.trim();
     if (!trimmed || busy || saving.current || pending.current) return;
-    const targetExecutionDate = projectCaptureJoinToday ? date : null;
+    const targetExecutionDate = projectCaptureJoinToday ? today : null;
     const freshEntity: WorkspaceEntity = {
       id: crypto.randomUUID(),
       kind: "task",
@@ -852,10 +853,10 @@ export function MobileApp() {
         const handoff = computeNextStepHandoff(
           task.id,
           personalWork,
-          date,
+          today,
           timeZone,
         );
-        if (handoff && handoff.kind !== "complete_parent") setDayHandoff(handoff);
+        setDayHandoff(handoff?.kind === "complete_parent" ? null : handoff);
       } else if (ok && !completing) {
         setDayHandoff(null);
       }
@@ -991,6 +992,7 @@ export function MobileApp() {
     setActionTask(null);
     setPersonalAgent(null);
     setDayHandoff(null);
+    setProjectFilter("");
     setSection("focus");
   }
 
@@ -1024,7 +1026,7 @@ export function MobileApp() {
   const activeProjectIds = new Set(activeProjectsList.map((p) => p.id));
 
   const { active: activeTodoTasks, completed: completedTodoTasks } =
-    mobileTodoTasks(entities, today, date);
+    mobileTodoTasks(entities, today);
 
   const { active: activeProjectTasks, completed: completedProjectTasks } =
     mobileProjectTasks(entities, projectFilter);
@@ -1099,7 +1101,7 @@ export function MobileApp() {
           ? { label: `已排入 ${execDate}`, tone: "accent" }
           : { label: "未排期" },
       );
-    } else if (mode === "todos" && execDate && execDate !== date && execDate !== today) {
+    } else if (mode === "todos" && execDate && execDate !== today) {
       metaTokens.push({ label: `已排入 ${execDate}` });
     }
 
@@ -1224,7 +1226,7 @@ export function MobileApp() {
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
-          allowFocus={section === "tasks"}
+          allowFocus
           onClose={() => setPersonalAgent(null)}
           onApplied={() => void refresh()}
           onChanged={() => void refresh()}
@@ -1237,19 +1239,12 @@ export function MobileApp() {
             setProjectFilter(id);
             setSection("projects");
           }}
-          {...(section === "tasks"
-            ? {
-                onStartPomodoro: (task) => {
-                  setPersonalAgent(null);
-                  startPomodoroFor(task);
-                },
-                onStartedPomodoro: () => {
-                  setPersonalAgent(null);
-                  setPomodoroState(readPomodoroState());
-                  setSection("focus");
-                },
-              }
-            : {})}
+          onStartPomodoro={startPomodoroFor}
+          onStartedPomodoro={() => {
+            setPersonalAgent(null);
+            setPomodoroState(readPomodoroState());
+            setSection("focus");
+          }}
           onScheduleToday={async (taskId) => {
             if (!(await scheduleTaskIdForDate(taskId, today)))
               throw Error("未能确认已加入今日，请重试。");
@@ -1330,22 +1325,10 @@ export function MobileApp() {
           </div>
 
           <div className="pm-top-actions">
-            {section === "projects" && projectFilter && (
+            {isDailySection && (
               <button
                 type="button"
-                className="pm-header-add-btn"
-                aria-label="新建项目任务"
-                disabled={busy || childBusy || Boolean(pending.current)}
-                onClick={() => create("task")}
-              >
-                <MobileNavIcon name="plus" size={14} />
-                <span>新建</span>
-              </button>
-            )}
-            {(isDailySection || section === "projects") && (
-              <button
-                type="button"
-                className="pm-icon pm-ai-trigger"
+                className="pm-ai-trigger"
                 aria-label="现在做什么"
                 title="行动助手 · 现在做什么"
                 disabled={
@@ -1360,11 +1343,12 @@ export function MobileApp() {
                   if (canNavigate())
                     setPersonalAgent({
                       mode: "next",
-                      projectId: projectFilter || undefined,
+                      independentOnly: section === "todos",
                     });
                 }}
               >
-                <MobileNavIcon name="sparkle" size={17} />
+                <MobileNavIcon name="sparkle" size={15} />
+                <span>下一步</span>
               </button>
             )}
           </div>
@@ -1481,6 +1465,28 @@ export function MobileApp() {
       )}
 
       <main className="pm-main">
+        {dayHandoff && (
+          <NextStepBanner
+            handoff={dayHandoff}
+            disabled={busy || Boolean(pending.current)}
+            onStartPomodoro={(task) =>
+              startPomodoroFor({ id: task.id, title: task.title })
+            }
+            onScheduleToday={async (task) => {
+              if (!(await scheduleTaskIdForDate(task.id, today)))
+                throw Error("未能加入日程");
+            }}
+            onCompleteParent={async (task) => {
+              const parent = tasks.find((t) => t.id === task.id);
+              if (parent) await toggleTaskCompletion(parent);
+            }}
+            onOpenTask={(task) => {
+              setDayHandoff(null);
+              void openTodoTask(task.id);
+            }}
+            onDismiss={() => setDayHandoff(null)}
+          />
+        )}
         {loading ? (
           <p className="pm-empty">正在读取本机数据…</p>
         ) : (
@@ -1589,26 +1595,6 @@ export function MobileApp() {
                     </div>
                   )}
                 </div>
-
-                {dayHandoff && (
-                  <NextStepBanner
-                    handoff={dayHandoff}
-                    disabled={busy || Boolean(pending.current)}
-                    onScheduleToday={async (task) => {
-                      if (!(await scheduleTaskIdForDate(task.id, date)))
-                        throw Error("未能加入日程");
-                    }}
-                    onCompleteParent={async (task) => {
-                      const parent = tasks.find((t) => t.id === task.id);
-                      if (parent) await toggleTaskCompletion(parent);
-                    }}
-                    onOpenTask={(task) => {
-                      setDayHandoff(null);
-                      void openTodoTask(task.id);
-                    }}
-                    onDismiss={() => setDayHandoff(null)}
-                  />
-                )}
 
                 <div className="m-section-label">
                   <span>杂事</span>
@@ -1754,29 +1740,6 @@ export function MobileApp() {
                     </div>
                   </form>
                 </div>
-
-                {dayHandoff && (
-                  <NextStepBanner
-                    handoff={dayHandoff}
-                    disabled={busy || Boolean(pending.current)}
-                    onStartPomodoro={(task) =>
-                      startPomodoroFor({ id: task.id, title: task.title })
-                    }
-                    onScheduleToday={async (task) => {
-                      if (!(await scheduleTaskIdForDate(task.id, date)))
-                        throw Error("未能加入日程");
-                    }}
-                    onCompleteParent={async (task) => {
-                      const parent = tasks.find((t) => t.id === task.id);
-                      if (parent) await toggleTaskCompletion(parent);
-                    }}
-                    onOpenTask={(task) => {
-                      setDayHandoff(null);
-                      void openTodoTask(task.id);
-                    }}
-                    onDismiss={() => setDayHandoff(null)}
-                  />
-                )}
 
                 {recommendations.length > 0 && (() => {
                   const row = recommendations[0]!;
@@ -2086,13 +2049,13 @@ export function MobileApp() {
                           onClick={() => {
                             if (canNavigate())
                               setPersonalAgent({
-                                mode: "decompose",
+                                mode: activeProjectTasks.length ? "next" : "decompose",
                                 projectId: projectFilter,
                               });
                           }}
                         >
                           <MobileNavIcon name="sparkle" size={14} />
-                          <span>拆成步骤</span>
+                          <span>{activeProjectTasks.length ? "现在做什么" : "拆成步骤"}</span>
                         </button>
                         <button
                           type="button"
@@ -2304,7 +2267,9 @@ export function MobileApp() {
         )}
       </main>
 
-      {["todos", "tasks", "calendar", "projects"].includes(section) &&
+      {(["todos", "tasks", "calendar"].includes(section) ||
+        (section === "projects" && projectFilter)) &&
+        !personalAgent &&
         !editing &&
         !actionTask &&
         !childBusy && (
@@ -2312,14 +2277,8 @@ export function MobileApp() {
             type="button"
             className="pm-fab"
             disabled={busy || childBusy || pending.current !== null}
-            aria-label={
-              section === "projects" && !projectFilter ? "新建项目" : "新建任务"
-            }
-            onClick={() =>
-              create(
-                section === "projects" && !projectFilter ? "project" : "task",
-              )
-            }
+            aria-label="新建任务"
+            onClick={() => create("task")}
           >
             <MobileNavIcon name="plus" size={22} />
           </button>

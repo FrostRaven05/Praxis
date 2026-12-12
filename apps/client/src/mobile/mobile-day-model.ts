@@ -191,7 +191,6 @@ export function mobileUnscheduleTaskPatch(
 export function mobileTodoTasks(
   entities: readonly WorkspaceEntity[],
   today: string,
-  selectedDate: string,
 ): { active: WorkspaceEntity[]; completed: WorkspaceEntity[] } {
   const active: WorkspaceEntity[] = [];
   const completed: WorkspaceEntity[] = [];
@@ -205,7 +204,7 @@ export function mobileTodoTasks(
       typeof entity.data.executionDate === "string"
         ? entity.data.executionDate
         : "";
-    if (execDate && (execDate === today || execDate === selectedDate)) continue;
+    if (execDate === today) continue;
     if (status === "completed") completed.push(entity);
     else active.push(entity);
   }

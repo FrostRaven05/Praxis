@@ -352,7 +352,11 @@ export async function prepareEntities(
         createdAt: remote?.createdAt ?? e.createdAt,
       });
     }
-    if (!changes.length) return null;
+    if (!changes.length) {
+      if (state.rejected)
+        await run(db, "DELETE FROM mobile_entity_sync_rejected");
+      return null;
+    }
     // Keep graph mutations atomic without putting independent projects into one
     // conflict unit. Include both baselines and current references: moving a task
     // between projects must include cleanup in the former project as well.
@@ -360,24 +364,42 @@ export async function prepareEntities(
       (await db.query("SELECT remote FROM mobile_entity_sync_shadow")).values ??
       []
     ).map((r) => JSON.parse(String(r.remote)) as WorkspaceEntity);
-    const component = connectedIds(
-      [...snapshot.entities, ...baselines],
-      [snapshot.entities.find((e) => e.id === changes[0]!.id)!],
-    );
+    const graph = [...snapshot.entities, ...baselines];
+    // Skip unchanged rejected components, keeping unrelated work eligible.
+    if (state.rejected) {
+      const rejected = JSON.parse(
+        String(state.rejected.payload),
+      ) as EntityCommand;
+      const waiting = new Map(rejected.changes.map((c) => [c.id, c]));
+      const dirty = new Map(changes.map((c) => [c.id, c]));
+      const retry = new Set<string>();
+      for (const [id, change] of dirty) {
+        if (!equal(change, waiting.get(id))) retry.add(id);
+      }
+      for (const id of waiting.keys()) {
+        if (!dirty.has(id)) retry.add(id);
+      }
+      const affected = connectedIds(
+        graph,
+        graph.filter((e) => retry.has(e.id)),
+      );
+      rejected.changes = rejected.changes.filter(
+        (c) => !affected.has(c.id) && dirty.has(c.id),
+      );
+      if (rejected.changes.length !== waiting.size) {
+        if (rejected.changes.length)
+          await run(db, "UPDATE mobile_entity_sync_rejected SET payload=?", [
+            JSON.stringify(rejected),
+          ]);
+        else await run(db, "DELETE FROM mobile_entity_sync_rejected");
+      }
+      changes = changes.filter((c) => affected.has(c.id));
+      if (!changes.length) return null;
+    }
+    const component = connectedIds(graph, [
+      snapshot.entities.find((e) => e.id === changes[0]!.id)!,
+    ]);
     changes = changes.filter((c) => component.has(c.id));
-    const rejected = await one(
-      db,
-      "SELECT payload FROM mobile_entity_sync_rejected",
-    );
-    if (
-      rejected &&
-      equal(
-        (JSON.parse(String(rejected.payload)) as EntityCommand).changes,
-        changes,
-      )
-    )
-      return null;
-    if (rejected) await run(db, "DELETE FROM mobile_entity_sync_rejected");
     if (changes.length > 10000)
       throw Error("同步批次超过 10000 项，请联系维护者");
     const command = {
@@ -575,28 +597,36 @@ export async function ackEntities(
     );
     if (!pending || !equal(JSON.parse(String(pending.payload)), command))
       throw Error("上传确认与冻结批次不一致");
-    if (
-      entities.length !== command.changes.length ||
-      entities.some(
-        (e) => !command.changes.some((c) => c.id === e.id && c.kind === e.kind),
-      )
-    )
-      throw Error("上传确认条目不一致");
-    await applyBatch(
-      db,
-      {
-        entities,
-        cursor: 0,
-        operationId: command.operationId,
-        deviceId: command.deviceId,
-      },
-      command,
-    );
-    await run(db, "DELETE FROM mobile_entity_sync_pending");
-    for (const entity of entities)
-      if (entity.kind === "capture")
-        await run(db, "DELETE FROM mobile_lan_pending WHERE id=?", [entity.id]);
+    await applyReceipt(db, command, entities);
   });
+}
+
+async function applyReceipt(
+  db: Connection,
+  command: EntityCommand,
+  entities: WorkspaceEntity[],
+) {
+  if (
+    entities.length !== command.changes.length ||
+    entities.some(
+      (e) => !command.changes.some((c) => c.id === e.id && c.kind === e.kind),
+    )
+  )
+    throw Error("上传确认条目不一致");
+  await applyBatch(
+    db,
+    {
+      entities,
+      cursor: 0,
+      operationId: command.operationId,
+      deviceId: command.deviceId,
+    },
+    command,
+  );
+  await run(db, "DELETE FROM mobile_entity_sync_pending");
+  for (const entity of entities)
+    if (entity.kind === "capture")
+      await run(db, "DELETE FROM mobile_lan_pending WHERE id=?", [entity.id]);
 }
 export async function pullEntities(db: Connection, page: EntityPage) {
   return tx(db, async () => {
@@ -629,7 +659,25 @@ export async function pullEntities(db: Connection, page: EntityPage) {
       cursor = batch.cursor;
     }
     if (page.cursor !== cursor) throw Error("同步页游标无效");
-    for (const batch of page.changes) await applyBatch(db, batch);
+    // A committed POST can lose its response. Recover it before merging later edits.
+    const row = page.changes.length
+      ? await one(db, "SELECT payload FROM mobile_entity_sync_pending")
+      : null;
+    let pending: EntityCommand | null = row
+      ? JSON.parse(String(row.payload))
+      : null;
+    for (const batch of page.changes) {
+      if (
+        pending &&
+        batch.operationId === pending.operationId &&
+        batch.deviceId === pending.deviceId
+      ) {
+        await applyReceipt(db, pending, batch.entities);
+        pending = null;
+      } else {
+        await applyBatch(db, batch);
+      }
+    }
     await run(
       db,
       "UPDATE mobile_entity_sync_state SET cursor=?,last_success=?,generation=COALESCE(?,generation)",
@@ -644,12 +692,22 @@ export async function rejectEntities(db: Connection, error?: string) {
         db,
         "SELECT payload FROM mobile_entity_sync_pending",
       );
-      if (pending)
+      if (pending) {
+        const previous = await one(
+          db,
+          "SELECT payload FROM mobile_entity_sync_rejected",
+        );
+        const command = JSON.parse(String(pending.payload)) as EntityCommand;
+        if (previous) {
+          const waiting = JSON.parse(String(previous.payload)) as EntityCommand;
+          command.changes = [...waiting.changes, ...command.changes];
+        }
         await run(
           db,
           "INSERT OR REPLACE INTO mobile_entity_sync_rejected VALUES(1,?,?)",
-          [pending.payload, error],
+          [JSON.stringify(command), error],
         );
+      }
     }
     await run(db, "DELETE FROM mobile_entity_sync_pending");
   });

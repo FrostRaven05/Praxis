@@ -34,7 +34,6 @@ import {
   type PersonalAgentTask,
   type NextMessage,
 } from "./personal-agent-model";
-import "./personal-agent.css";
 
 const PROJECT_SWATCH_VARS = [
   "var(--proj-1, var(--accent))",
@@ -50,6 +49,7 @@ export interface PersonalAgentPanelProps {
   taskId?: string | undefined;
   initialInput?: string | undefined;
   source?: AiSource | null | undefined;
+  independentOnly?: boolean;
   defaultCreateProject?: boolean | undefined;
   portal?: boolean | undefined;
   onClose: () => void;
@@ -100,7 +100,9 @@ function PersonalAgentWorkspacePanel({
   projectId,
   initialInput,
   source: launchSource,
-  defaultCreateProject = true,
+  independentOnly = false,
+  defaultCreateProject = !independentOnly,
+  onStartPomodoro,
   portal = false,
   onClose,
   onApplied,
@@ -247,6 +249,13 @@ function PersonalAgentWorkspacePanel({
     }
   }
 
+  function readSnapshot(newGoal = false) {
+    return port.read(projectId, {
+      independentOnly,
+      ...(newGoal ? { newProject: true, source: launchSource ?? null } : {}),
+    });
+  }
+
   async function loadMode(targetMode: PersonalAgentMode, seedInput?: string) {
     const forNewGoal = targetMode === "decompose" && !projectId;
     setLoading(true);
@@ -254,14 +263,14 @@ function PersonalAgentWorkspacePanel({
     setNotice("");
     setStale(false);
     stopPoll();
+    const token = epoch.current;
+    setLocalPick(0);
+    setSnapshot(null);
+    setDraft(null);
+    draftRef.current = null;
     try {
-      const fresh = await port.read(
-        projectId,
-        forNewGoal
-          ? { newProject: true, source: launchSource ?? null }
-          : undefined,
-      );
-      if (!alive.current) return;
+      const fresh = await readSnapshot(forNewGoal);
+      if (!alive.current || token !== epoch.current) return;
       setSnapshot(fresh);
       key.current = personalAgentKey(fresh, targetMode);
       const raw = localStorage.getItem(key.current),
@@ -303,17 +312,12 @@ function PersonalAgentWorkspacePanel({
       ) {
         setStale(true);
       }
-      void loadProjectMetadata();
-      try {
-        const service = await port.status();
-        if (alive.current) setEnabled(service.enabled);
-      } catch {
-        /* 未连接时不额外提示 */
-      }
+      if (targetMode === "next" && !independentOnly && !projectId)
+        void loadProjectMetadata();
     } catch (e) {
-      if (alive.current) setError(fail(e));
+      if (alive.current && token === epoch.current) setError(fail(e));
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && token === epoch.current) setLoading(false);
     }
   }
 
@@ -325,6 +329,12 @@ function PersonalAgentWorkspacePanel({
         ? document.activeElement
         : null;
     void loadMode(mode, initialInput);
+    // Local suggestions and actions remain usable while the model is offline.
+    let disposed = false;
+    void port.status().then(
+      (service) => { if (!disposed) setEnabled(service.enabled); },
+      () => { if (!disposed) setEnabled(false); },
+    );
     const onKey = (event: KeyboardEvent) => {
       if (
         event.key !== "Escape" ||
@@ -340,6 +350,7 @@ function PersonalAgentWorkspacePanel({
     };
     window.addEventListener("keydown", onKey);
     return () => {
+      disposed = true;
       alive.current = false;
       stopPoll();
       window.removeEventListener("keydown", onKey);
@@ -351,10 +362,10 @@ function PersonalAgentWorkspacePanel({
         previous.focus();
       }
     };
-  }, [mode, projectId, initialInput, launchSource?.id, launchSource?.version, defaultCreateProject]);
+  }, [mode, projectId, initialInput, launchSource?.id, launchSource?.version, defaultCreateProject, independentOnly]);
 
   async function switchPanelMode(targetMode: PersonalAgentMode, seedInput?: string) {
-    if (working || coldBusy) return;
+    if (working || coldBusy || loading || schedulingId) return;
     setActiveMode(targetMode);
     await loadMode(targetMode, seedInput);
   }
@@ -383,12 +394,7 @@ function PersonalAgentWorkspacePanel({
         (!current.run || current.run.status === "running");
       const fresh = unresolved
         ? snapshot
-        : await port.read(
-            projectId,
-            planningNewGoal
-              ? { newProject: true, source: launchSource ?? null }
-              : undefined,
-          );
+        : await readSnapshot(planningNewGoal);
       if (fresh.scopeKey !== current.scopeKey)
         throw Error("账号已变化，请重新打开。");
       const nextInput = (overrideInput ?? current.input).trim();
@@ -402,7 +408,9 @@ function PersonalAgentWorkspacePanel({
             constraints:
               activeMode === "next"
                 ? "结合先前对话和用户最新要求，从当前可执行任务中推荐一项，考虑截止日期。若没有合适的任务，问一个简短问题。不新建或修改任务，回复中不出现 ID 或系统术语。"
-                : planningNewGoal
+                : planningNewGoal && independentOnly
+                  ? "把每件杂事各整理成一项独立、简短的行动，保留用户明确给出的日期。不增加无关任务、前置依赖或子任务。"
+                  : planningNewGoal
                   ? "用自然简洁的助理口吻把想法整理成清晰可执行的步骤（简单事项给平铺任务，较复杂目标给两级结构与依赖），并给出简短的项目名称；不配置估时或奖励，文字中不要出现任务ID或系统术语。"
                   : "用自然简洁的助理口吻拆成两级或平铺任务与依赖；不配置估时或奖励，文字中不要出现任务ID或系统术语。",
             context: fresh.context,
@@ -493,12 +501,7 @@ function PersonalAgentWorkspacePanel({
       await checkScope();
       let current = draftRef.current;
       if (!current.pending) {
-        const fresh = await port.read(
-          projectId,
-          planningNewGoal
-            ? { newProject: true, source: launchSource ?? null }
-            : undefined,
-        );
+        const fresh = await readSnapshot(planningNewGoal);
         if (!planningNewGoal && !fresh.canDecompose)
           throw Error(
             fresh.facts.truncated
@@ -588,15 +591,17 @@ function PersonalAgentWorkspacePanel({
     setSchedulingId(taskId);
     setError("");
     try {
+      await checkScope();
       await onScheduleToday(taskId);
       if (alive.current) {
         setScheduledIds((prev) => new Set([...prev, taskId]));
+        setNotice("已加入今日");
       }
       try {
-        const refreshed = await port.read(projectId);
+        const refreshed = await readSnapshot();
         if (alive.current) {
           setSnapshot(refreshed);
-          void loadProjectMetadata();
+          if (!independentOnly && !projectId) void loadProjectMetadata();
         }
       } catch {
         /* 安排已写入，忽略刷新波动 */
@@ -615,6 +620,7 @@ function PersonalAgentWorkspacePanel({
     setError("");
     setNotice("");
     try {
+      await checkScope();
       const base = await personalTasks.read();
       const taskId = crypto.randomUUID();
       await personalTasks.create(base, {
@@ -624,22 +630,24 @@ function PersonalAgentWorkspacePanel({
         deadline: null,
         projectId: projectId ?? null,
       });
+      // A failed second write must never offer to create the same task again.
+      if (alive.current) {
+        setColdTitle("");
+        setNotice("已创建任务");
+      }
+      window.dispatchEvent(new Event("praxis-lan-sync"));
       if (onScheduleToday) {
         await onScheduleToday(taskId);
         if (alive.current) {
           setScheduledIds((prev) => new Set([...prev, taskId]));
         }
       }
-      window.dispatchEvent(new Event("praxis-lan-sync"));
-      if (alive.current) {
-        setColdTitle("");
-        setNotice("已创建任务并加入今日");
-      }
-      const refreshed = await port.read(projectId);
+      if (alive.current && onScheduleToday) setNotice("已创建任务并加入今日");
+      const refreshed = await readSnapshot();
       if (alive.current) {
         setSnapshot(refreshed);
         setLocalPick(0);
-        void loadProjectMetadata();
+        if (!independentOnly && !projectId) void loadProjectMetadata();
       }
     } catch (e) {
       if (alive.current) setError(fail(e));
@@ -728,16 +736,27 @@ function PersonalAgentWorkspacePanel({
   };
 
   const renderNextTaskActions = (taskId: string) => {
-    if (!onScheduleToday) return null;
+    const task = snapshot?.context.tasks.find((item) => item.id === taskId);
+    if (!onScheduleToday && !onStartPomodoro) return null;
     const alreadyToday = isTaskToday(taskId);
     return (
       <div className="pa-next-actions">
-        {alreadyToday ? (
-          <span className="pa-today-tag">已在今日</span>
-        ) : (
+        {task && onStartPomodoro && (
           <button
             type="button"
-            className="pa-btn pa-btn-primary pa-next-add-btn"
+            className="pa-btn pa-btn-primary"
+            disabled={working || schedulingId !== null}
+            onClick={() => onStartPomodoro({ id: task.id, title: task.title })}
+          >
+            开始专注
+          </button>
+        )}
+        {alreadyToday ? (
+          <span className="pa-today-tag">已在今日</span>
+        ) : onScheduleToday && (
+          <button
+            type="button"
+            className="pa-btn pa-next-add-btn"
             disabled={working || schedulingId !== null}
             onClick={() => void scheduleNextTask(taskId)}
           >
@@ -991,13 +1010,13 @@ function PersonalAgentWorkspacePanel({
       : candidatePool.filter((t) => t.id !== suggestedId)
   ).slice(0, 4);
 
-  function sendReply() {
-    if (!reply.trim() || !enabled || locked || ime.blocked() || schedulingId)
+  function sendReply(message = reply) {
+    if (!message.trim() || !enabled || locked || ime.blocked() || schedulingId)
       return;
     const previous = [suggestedTask?.title, nextText]
       .filter(Boolean)
       .join("\n");
-    const turn = nextConversation(history, previous, reply);
+    const turn = nextConversation(history, previous, message);
     void generate(turn.input, turn.messages);
   }
 
@@ -1022,7 +1041,7 @@ function PersonalAgentWorkspacePanel({
               <TaskPanelIcon name="spark" />
             </span>
             <h2>
-              {planningNewGoal
+              {independentOnly ? "杂事助手" : planningNewGoal
                 ? "整理成计划"
                 : activeMode === "decompose"
                   ? "拆成步骤"
@@ -1035,7 +1054,7 @@ function PersonalAgentWorkspacePanel({
             )}
           </div>
           <div className="pa-header-actions">
-            {mode === "next" && activeMode === "decompose" && !projectId && (
+            {mode === "next" && activeMode === "decompose" && !projectId && !independentOnly && (
               <button
                 type="button"
                 className="pa-icon-btn"
@@ -1057,26 +1076,26 @@ function PersonalAgentWorkspacePanel({
           </div>
         </header>
 
-        {projectId && !draft?.receipt && !draft?.pending && (
+        {(projectId || independentOnly) && !draft?.receipt && !draft?.pending && (
           <div className="pa-mode-switch" role="tablist" aria-label="行动助手模式">
             <button
               type="button"
               role="tab"
               aria-selected={activeMode === "decompose"}
               className={activeMode === "decompose" ? "is-active" : ""}
-              disabled={working || loading}
+              disabled={working || loading || coldBusy || schedulingId !== null}
               onClick={() => {
                 if (activeMode !== "decompose") void switchPanelMode("decompose");
               }}
             >
-              拆成步骤
+              {independentOnly ? "整理杂事" : "拆成步骤"}
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeMode === "next"}
               className={activeMode === "next" ? "is-active" : ""}
-              disabled={working || loading}
+              disabled={working || loading || coldBusy || schedulingId !== null}
               onClick={() => {
                 if (activeMode !== "next") void switchPanelMode("next");
               }}
@@ -1117,7 +1136,7 @@ function PersonalAgentWorkspacePanel({
                 aria-live="polite"
               >
                 <div className="pa-next-head">
-                  <span className="pa-next-kicker">推荐先做</span>
+                  <span className="pa-next-kicker">{proposal ? "AI 建议" : "推荐先做"}</span>
                   {snapshot.suggestions.length > 1 &&
                     !proposal &&
                     !unresolved && (
@@ -1220,17 +1239,19 @@ function PersonalAgentWorkspacePanel({
                         className="pa-btn pa-btn-primary pa-cold-submit"
                         disabled={coldBusy || !coldTitle.trim()}
                       >
-                        {coldBusy ? "创建中…" : "创建"}
+                        {coldBusy ? "创建中…" : onScheduleToday ? "加入今日" : "创建"}
                       </button>
                     </form>
-                    <button
-                      type="button"
-                      className="pa-btn pa-cold-decompose"
-                      disabled={coldBusy}
-                      onClick={() => void switchPanelMode("decompose")}
-                    >
-                      或把模糊想法整理成计划
-                    </button>
+                    {!projectId && !independentOnly && (
+                      <button
+                        type="button"
+                        className="pa-btn pa-cold-decompose"
+                        disabled={coldBusy}
+                        onClick={() => void switchPanelMode("decompose", coldTitle || undefined)}
+                      >
+                        把想法整理成计划
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -1246,6 +1267,26 @@ function PersonalAgentWorkspacePanel({
                 )}
               </section>
 
+              {enabled && suggestedTask && !unresolved && !reply.trim() && (
+                <div className="pa-shortcuts" role="group" aria-label="请 AI 帮忙">
+                  {([
+                    ["只有 10 分钟", "我只有 10 分钟。选一件能推进的事，告诉我这 10 分钟具体做到哪一步。"],
+                    ["帮我开个头", "就这件事，给我一个两分钟内能动手的具体动作和停止条件。"],
+                  ] as const).map(([label, prompt]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="chip-btn"
+                      disabled={locked || schedulingId !== null}
+                      onClick={() => sendReply(prompt)}
+                    >
+                      <TaskPanelIcon name="spark" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {(localSuggestion || proposal?.question) &&
                 (enabled ? (
                   <form
@@ -1258,7 +1299,7 @@ function PersonalAgentWorkspacePanel({
                   >
                     <input
                       aria-label="调整建议"
-                      placeholder="换个条件，如「只有 10 分钟」"
+                      placeholder="告诉 AI 你的时间或困难…"
                       value={reply}
                       maxLength={2000}
                       disabled={locked || schedulingId !== null}
@@ -1286,18 +1327,15 @@ function PersonalAgentWorkspacePanel({
                 ))}
 
               {candidateRows.length > 0 && (
-                <section
-                  className="pa-candidates"
-                  aria-label="待安排候选"
-                >
-                  <div className="section-label">
+                <details className="pa-candidates">
+                  <summary className="section-label">
                     <span>
                       {unscheduledCandidates.length > 0
                         ? "待安排候选"
                         : "其他候选"}
                     </span>
                     <span className="num">{candidateRows.length}</span>
-                  </div>
+                  </summary>
                   <div className="pa-candidate-list">
                     {candidateRows.map((c) => {
                       const resolvedProjectId =
@@ -1366,7 +1404,7 @@ function PersonalAgentWorkspacePanel({
                       );
                     })}
                   </div>
-                </section>
+                </details>
               )}
             </div>
           )}
@@ -1403,7 +1441,7 @@ function PersonalAgentWorkspacePanel({
                       aria-label="项目目标"
                       placeholder={
                         planningNewGoal
-                          ? "写下模糊想法或想实现的目标，整理成可执行步骤…"
+                          ? independentOnly ? "例如：取快递、约洗牙、给猫买粮…" : "写下模糊想法或想实现的目标，整理成可执行步骤…"
                           : "写下这一阶段想推进的目标，自动拆成清晰步骤…"
                       }
                       rows={3}

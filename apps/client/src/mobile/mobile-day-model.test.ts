@@ -191,7 +191,7 @@ describe("mobile-day-model", () => {
       projDone,
     ];
 
-    const todos = mobileTodoTasks(all, "2026-11-23", "2026-11-23");
+    const todos = mobileTodoTasks(all, "2026-11-23");
     expect(todos.active.map((t) => t.id)).toEqual(["todo-1"]);
     expect(todos.completed.map((t) => t.id)).toEqual(["todo-3"]);
 

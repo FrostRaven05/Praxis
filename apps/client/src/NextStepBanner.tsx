@@ -83,10 +83,10 @@ export function NextStepBanner({
                 }
               >
                 <PraxisIcon name="play" size={12} />
-                <span>番茄钟开干</span>
+                <span>开始专注</span>
               </button>
             )}
-            {!handoff.alreadyOnToday && onScheduleToday && (
+            {!handoff.alreadyOnToday && doneNotice !== "已加入今日" && onScheduleToday && (
               <button
                 type="button"
                 className="chip-btn"

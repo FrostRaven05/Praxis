@@ -542,3 +542,42 @@ async fn concurrent_tag_edits_merge_membership_without_conflict() {
     assert_eq!(get(&store,&task.id).await.data["tags"], json!(["local","remote"]));
     assert_eq!(store.entities_conflicts().await.unwrap(),json!([]));
 }
+
+#[tokio::test]
+async fn lost_upload_receipt_preserves_later_edits() {
+    let (_dir, s) = setup().await;
+    let mut task = entity("task", json!({"title":"Initial","status":"todo"}));
+    s.entities_pull(&feed(vec![task.clone()], 1), "device")
+        .await
+        .unwrap();
+    edit(&s, &task.id, "title", json!("Sent")).await;
+    let command = s
+        .entities_prepare("device")
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|c| c.changes.iter().any(|e| e.id == task.id))
+        .unwrap();
+    edit(&s, &task.id, "title", json!("New edit")).await;
+    task.version = 2;
+    task.data = command
+        .changes
+        .iter()
+        .find(|e| e.id == task.id)
+        .unwrap()
+        .data
+        .clone();
+    let mut echo = feed(vec![task.clone()], 2);
+    echo.changes[0].operation_id = command.operation_id;
+    echo.changes[0].device_id = command.device_id;
+    s.entities_pull(&echo, "device").await.unwrap();
+    assert_eq!(s.entities_status().await.unwrap()["entityConflicts"], 0);
+    assert_eq!(get(&s, &task.id).await.data["title"], "New edit");
+    assert!(s
+        .entities_prepare("device")
+        .await
+        .unwrap()
+        .iter()
+        .flat_map(|c| &c.changes)
+        .any(|e| e.id == task.id && e.expected_version == Some(2)));
+}

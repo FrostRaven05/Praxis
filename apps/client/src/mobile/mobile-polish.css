@@ -125,10 +125,6 @@
 }
 
 .pm-app button.pm-ai-trigger {
-  color: var(--m-accent);
-}
-
-.pm-app button.pm-header-add-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -143,7 +139,7 @@
   flex-shrink: 0;
 }
 
-.pm-app button.pm-header-add-btn svg {
+.pm-app button.pm-ai-trigger svg {
   flex-shrink: 0;
 }
 

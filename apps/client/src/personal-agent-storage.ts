@@ -15,16 +15,20 @@ export const personalAgentStorage = {
   scope: async () => (await personalTasks.read()).scopeKey,
   async read(
     projectId?: string,
-    options?: { newProject?: boolean; source?: AiSource | null },
+    options?: { independentOnly?: boolean; newProject?: boolean; source?: AiSource | null },
   ) {
     const base = await personalTasks.read();
     if (options?.newProject && !projectId) {
       return personalAgentSnapshot(base, [], undefined, new Date(), {
         newProject: true,
+        independentOnly: Boolean(options.independentOnly),
         source: options.source ?? null,
       });
     }
-    let metadata: AiContextTask[] = [];
+    if (!projectId && options?.independentOnly) {
+      return personalAgentSnapshot(base, independentAgentMetadata(base.work), undefined, new Date(), options);
+    }
+    const metadata: AiContextTask[] = [];
     if (isMobileSurface()) {
       const raw = await mobileStorage.workspaceSnapshot();
       const ids = projectId ? [projectId] : base.work.projects.map((p) => p.id);

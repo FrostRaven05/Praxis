@@ -4,7 +4,7 @@ import praxisMark from "../landing/mark.svg";
 import "./personal-shell.css";
 import "./feedback.css";
 import { AccountButton, AccountPage, type SettingsSection } from "./AccountPanel";
-import { PersonalAgentPanel } from "./PersonalAgentPanel";
+import { PersonalAgentPanel } from "./LazyPersonalAgentPanel";
 import { PersonalTodoHome } from "./PersonalTodoHome";
 import { PraxisIcon, type PraxisIconName } from "./PersonalTaskComposer";
 import { LanSyncStatus } from "./LanSyncStatus";
@@ -130,7 +130,7 @@ function message(error: unknown): string {
 }
 
 export function App() {
-  const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next"|"task";projectId?:string|undefined;taskId?:string|undefined;initialInput?:string|undefined}|null>(null);
+  const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next"|"task";projectId?:string|undefined;taskId?:string|undefined;initialInput?:string|undefined;independentOnly?:boolean}|null>(null);
   const [workTaskId, setWorkTaskId] = useState<string | null>(null);
   const [workProjectId, setWorkProjectId] = useState<string | null>(null);
   const [workTabRevision, setWorkTabRevision] = useState(0);
@@ -857,7 +857,7 @@ export function App() {
           const handoff = computeNextStepHandoff(
             item.taskId,
             personal.work,
-            displayedDate,
+            day.date,
             day.timeZone,
           );
           setDayHandoff(
@@ -1327,7 +1327,7 @@ export function App() {
               );
               setDayHandoff(null);
             }}
-            onScheduleToday={(task) => acceptSuggestion(task, day.timeZone)}
+            onScheduleToday={(task) => acceptSuggestion(task, day.timeZone, day.date)}
             onCompleteParent={completeHandoffParent}
             onOpenTask={(task) => {
               setDayHandoff(null);
@@ -1698,7 +1698,7 @@ export function App() {
                 onOpenAgent: () => {
                   setSelectedId(null);
                   setPersonalAgent((current) =>
-                    current?.mode === "next" ? null : { mode: "next" },
+                    current?.mode === "next" ? null : { mode: "next", independentOnly: true },
                   );
                 },
               }
@@ -1818,7 +1818,7 @@ export function App() {
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
-          allowFocus={view === "day"}
+          allowFocus
           onClose={() => setPersonalAgent(null)}
           onApplied={() => {
             projectsChanged();
@@ -1844,15 +1844,10 @@ export function App() {
             setProjectId(id);
             setView("projects");
           }}
-          {...(view === "day"
-            ? {
-                onStartPomodoro: (task) => {
-                  writePomodoroState(
-                    assignPomodoroTask(readPomodoroState(), task, Date.now()),
-                  );
-                },
-              }
-            : {})}
+          onStartPomodoro={(task) => {
+            writePomodoroState(assignPomodoroTask(readPomodoroState(), task, Date.now()));
+            setPersonalAgent(null);
+          }}
           onScheduleToday={scheduleTaskForDay}
         />
       )}
@@ -1872,7 +1867,7 @@ export function App() {
           onBusyChange={setDetailBusy}
         />
       )}
-      <PomodoroDock visible={view === "day"} />
+      <PomodoroDock visible={view !== "review"} />
       {taskMenu &&
         createPortal(
           <div

@@ -1,7 +1,7 @@
 import { feedbackMessage } from "./feedback-message";
 import { useState } from "react";
 import { personalTasks } from "./personal-task-storage";
-import { PersonalAgentPanel } from "./PersonalAgentPanel";
+import { PersonalAgentPanel } from "./LazyPersonalAgentPanel";
 
 const text = (error: unknown) =>
   error instanceof Error ? error.message : String(error);

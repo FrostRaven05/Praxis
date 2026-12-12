@@ -2048,6 +2048,17 @@ impl Store {
         Ok(result)
     }
     pub async fn entities_ack(&self, c: &Command, entities: &[Entity]) -> StoreResult<()> {
+        let mut tx = self.pool.begin().await.map_err(err)?;
+        self.apply_receipt(&mut tx, c, entities).await?;
+        tx.commit().await.map_err(err)
+    }
+
+    async fn apply_receipt(
+        &self,
+        tx: &mut Transaction<'_, Sqlite>,
+        c: &Command,
+        entities: &[Entity],
+    ) -> StoreResult<()> {
         if entities.len() != c.changes.len()
             || entities
                 .iter()
@@ -2055,8 +2066,7 @@ impl Store {
         {
             return Err("同步回执与操作不匹配".into());
         }
-        let mut tx = self.pool.begin().await.map_err(err)?;
-        let current = snapshot(&mut tx).await?;
+        let current = snapshot(tx).await?;
         let mut merged = Vec::new();
         for e in entities {
             check(e)?;
@@ -2070,18 +2080,18 @@ impl Store {
             }
             merged.push(next);
         }
-        apply(&mut tx, entities, &self.owner_id).await?;
-        stamp(&mut tx, &entities.iter().map(|e| e.id.clone()).collect()).await?;
-        apply(&mut tx, &merged, &self.owner_id).await?;
+        apply(tx, entities, &self.owner_id).await?;
+        stamp(tx, &entities.iter().map(|e| e.id.clone()).collect()).await?;
+        apply(tx, &merged, &self.owner_id).await?;
         for e in entities {
-            save_mirror(&mut tx, e).await?;
+            save_mirror(tx, e).await?;
         }
         for e in entities.iter().filter(|e| e.kind == "capture") {
-            sqlx::query("DELETE FROM lan_pending WHERE id=? AND json_extract(payload,'$.rawText')=? AND json_extract(payload,'$.deleted')=?").bind(&e.id).bind(s(&e.data,"rawText")).bind(e.deleted).execute(&mut *tx).await.map_err(err)?;
+            sqlx::query("DELETE FROM lan_pending WHERE id=? AND json_extract(payload,'$.rawText')=? AND json_extract(payload,'$.deleted')=?").bind(&e.id).bind(s(&e.data,"rawText")).bind(e.deleted).execute(&mut **tx).await.map_err(err)?;
         }
         sqlx::query("DELETE FROM lan_entity_pending WHERE operation_id=?")
             .bind(&c.operation_id)
-            .execute(&mut *tx)
+            .execute(&mut **tx)
             .await
             .map_err(err)?;
         sqlx::query(
@@ -2090,10 +2100,10 @@ impl Store {
         .bind(&c.operation_id)
         .bind(chrono::Utc::now().to_rfc3339())
         .bind(json!({"kind":"upload","command":c,"entities":entities}).to_string())
-        .execute(&mut *tx)
+        .execute(&mut **tx)
         .await
         .map_err(err)?;
-        tx.commit().await.map_err(err)
+        Ok(())
     }
     pub async fn entities_block(
         &self,
@@ -2125,6 +2135,24 @@ impl Store {
             }
             for e in &batch.entities {
                 check(e)?;
+            }
+            // The feed can confirm a committed upload whose HTTP response was lost.
+            let payload: Option<String> = sqlx::query_scalar(
+                "SELECT payload FROM lan_entity_pending WHERE operation_id=? AND blocked=0",
+            )
+            .bind(&batch.operation_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(err)?;
+            if let Some(payload) = payload {
+                let command: Command =
+                    serde_json::from_str(&payload).map_err(|e| e.to_string())?;
+                if command.device_id == batch.device_id && command.operation_id == batch.operation_id
+                {
+                    self.apply_receipt(&mut tx, &command, &batch.entities).await?;
+                    cursor = batch.cursor;
+                    continue;
+                }
             }
             let old = mirrors(&mut tx).await?;
             let baseline = baselines(&mut tx).await?;
