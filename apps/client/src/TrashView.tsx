@@ -113,7 +113,6 @@ export function TrashView({ onChanged }: { onChanged?: () => void }) {
   }
   return (
     <section className="content-card" aria-label="回收站">
-      <h2>回收站</h2>
       <p>{data?.recoveryPolicy}</p>
       {data && (
         <fieldset disabled={busy}>

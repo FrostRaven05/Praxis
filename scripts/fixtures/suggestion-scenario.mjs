@@ -26,13 +26,14 @@ export async function runSuggestionScenario(page, mode, evidence) {
       window.__todoFixture.current().tasks[0].plan = null;
       window.dispatchEvent(new Event("praxis-lan-sync"));
     });
-    await page.getByRole("button", { name: "更多日程工具" }).click();
-    await page.getByRole("button", { name: "回收站", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "回收站" })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-    await page.getByRole("tab", { name: "今日", exact: true }).click();
+    await expect(page.getByRole("button", { name: "更多日程工具" })).toHaveCount(0);
+    const sidebar = page.locator(".sidebar");
+    const trash = sidebar.getByRole("button", { name: "回收站", exact: true });
+    await trash.click();
+    await expect(trash).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("heading", { name: "回收站", exact: true })).toBeVisible();
+    await page.screenshot({ path: evidence + "/desktop-trash.png" });
+    await sidebar.getByRole("button", { name: /^今日/ }).click();
   }
   await expect(page.getByRole("region", { name: "建议任务" })).toBeVisible();
   await expect(page.locator(".day-periods, .pm-periods")).toHaveCount(0);

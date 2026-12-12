@@ -564,21 +564,23 @@ export function ProductivityView({
                 </span>
               )}
             </div>
-            <div className="seg" role="tablist" aria-label="视图切换">
-              {subTabs.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  className={tab === item.key ? "active" : ""}
-                  aria-selected={tab === item.key}
-                  disabled={locked}
-                  onClick={() => setTab(item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            {!renderToday && (
+              <div className="seg" role="tablist" aria-label="视图切换">
+                {subTabs.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="tab"
+                    className={tab === item.key ? "active" : ""}
+                    aria-selected={tab === item.key}
+                    disabled={locked}
+                    onClick={() => setTab(item.key)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </header>
         </div>
       )}
@@ -1053,27 +1055,6 @@ function TaskEditor({
     }
   }
 
-  async function toggleComplete() {
-    if (!task || submitting.current) return;
-    if (!(await flushAttributes())) return;
-    submitting.current = true;
-    setSaving(true);
-    setLocalError("");
-    try {
-      const base = await personalTasks.read();
-      await personalTasks.change(base, task.id, {
-        type: "status",
-        status: isCompleted ? "todo" : "completed",
-      });
-      await onRefreshed();
-    } catch (caught) {
-      setLocalError(errorText(caught));
-    } finally {
-      submitting.current = false;
-      setSaving(false);
-    }
-  }
-
   const activeProjects = data.projects.filter(
     (p) =>
       !p.archivedAt && !["completed", "cancelled"].includes(p.status),
@@ -1317,34 +1298,6 @@ function TaskEditor({
       <div className={`task-panel-bottom-bar${allowFocus ? "" : " no-focus"}`}>
         {task ? (
           <>
-            {allowFocus && (
-              <button
-                type="button"
-                className="task-panel-focus-btn"
-                disabled={saving || isCompleted}
-                onClick={() => {
-                  void flushAttributes();
-                  writePomodoroState(
-                    assignPomodoroTask(
-                      readPomodoroState(),
-                      { id: task.id, title: title.trim() || task.title },
-                      Date.now(),
-                    ),
-                  );
-                }}
-              >
-                <TaskPanelIcon name="play" />
-                <span>用番茄钟专注</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="task-panel-complete-btn"
-              disabled={saving}
-              onClick={() => void toggleComplete()}
-            >
-              {isCompleted ? "标为未完成" : "完成"}
-            </button>
             <TaskPanelActions
               taskId={task.id}
               allowFocus={allowFocus}

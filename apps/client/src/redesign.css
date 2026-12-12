@@ -583,6 +583,14 @@
   color: var(--accent);
 }
 
+.workspace.modern-workspace .sidebar .nav-item.sidebar-trash {
+  margin-top: auto;
+  flex-shrink: 0;
+}
+.workspace.modern-workspace .sidebar-trash + .sidebar-bottom.sidebar-userbar {
+  margin-top: 6px;
+}
+
 /* Sidebar footer (refined account/settings entry + LAN sync) */
 .workspace.modern-workspace .sidebar-bottom,
 .workspace.modern-workspace .sidebar-bottom.sidebar-userbar {

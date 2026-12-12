@@ -439,7 +439,12 @@
   opacity: 1;
 }
 .workspace.modern-workspace button.focus-whisper-btn {
-  border: 1px solid transparent;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  opacity: 1;
+  color: var(--accent);
+  border: 1px solid currentColor;
   background: transparent;
   padding: 0;
   min-height: 30px;

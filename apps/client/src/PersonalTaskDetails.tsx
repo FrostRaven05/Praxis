@@ -116,7 +116,6 @@ export function PersonalTaskDetails({
         setRevision((value) => value + 1);
       }}
       onClose={onClose}
-      onComplete={onComplete}
       {...(onDelete ? { onDelete } : {})}
       onProject={onOpenProject}
       onBusyChange={setContentBusy}

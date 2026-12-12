@@ -21,7 +21,6 @@ import { TaskDescription, TaskSubtitle } from "./TaskDescription";
 import { TaskProjectControl } from "./TaskProjectControl";
 import { TaskSubtasks } from "./TaskSubtasks";
 import { TaskPanelActions } from "./TaskPanelActions";
-import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import "./task-editor.css";
 
 const scheduleEditor = new EditTask(editStorage);
@@ -44,7 +43,6 @@ export function TaskDetailPanel({
   onUpdated,
   onPersisted,
   onClose,
-  onComplete,
   onDelete,
   onBusyChange,
   onDirtyChange,
@@ -60,7 +58,6 @@ export function TaskDetailPanel({
   onUpdated: () => Promise<void>;
   onPersisted: () => Promise<void>;
   onClose: () => void;
-  onComplete: () => Promise<void>;
   onDelete?: () => Promise<void>;
   onProject: (id: string) => void;
   onBusyChange: (busy: boolean) => void;
@@ -625,40 +622,7 @@ export function TaskDetailPanel({
           </span>
         </footer>
       )}
-      <div className={`task-panel-bottom-bar${allowFocus ? "" : " no-focus"}`}>
-        {allowFocus && (
-          <button
-            type="button"
-            className="task-panel-focus-btn"
-            disabled={loading || !base || task.status === "completed"}
-            onClick={() => {
-              void subtaskFlushRef.current?.();
-              void flushRef.current();
-              writePomodoroState(
-                assignPomodoroTask(
-                  readPomodoroState(),
-                  { id: task.taskId, title: title.trim() || task.title },
-                  Date.now(),
-                ),
-              );
-            }}
-          >
-            <TaskPanelIcon name="play" />
-            <span>用番茄钟专注</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className="task-panel-complete-btn"
-          disabled={loading || !base || busy}
-          onClick={() => {
-            void subtaskFlushRef.current?.();
-            void flushRef.current();
-            void onComplete();
-          }}
-        >
-          {task.status === "completed" ? "标为未完成" : "完成"}
-        </button>
+      <div className="task-panel-bottom-bar">
         <TaskPanelActions
           taskId={task.taskId}
           allowFocus={allowFocus}

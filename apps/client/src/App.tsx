@@ -10,7 +10,6 @@ import { PraxisIcon, type PraxisIconName } from "./PersonalTaskComposer";
 import { LanSyncStatus } from "./LanSyncStatus";
 import { useLanRefresh } from "./useLanRefresh";
 import { ProductivityView, type TodayContent } from "./ProductivityView";
-import { TaskActionMenu } from "./TaskActionMenu";
 import { dayTimeline, recommendBacklog } from "./day-timeline";
 import { createDayPlanRequest, DayPlanSaveError, saveDayPlan, type DayPlanIntent, type DayPlanRequest } from "./day-planning";
 import { DaySuggestion } from "./DaySuggestion";
@@ -1177,13 +1176,13 @@ export function App() {
               {canAutoArrange && (
                 <button
                   type="button"
-                  className="chip-btn"
-                  title="按时间安排早中晚"
+                  className="chip-btn auto-arrange-btn"
+                  aria-label="自动排时段"
+                  title="自动排时段（早、中、晚）"
                   disabled={planLocked}
                   onClick={() => void autoArrangeDay(content)}
                 >
-                  <PraxisIcon name="clock" size={13} />
-                  <span>自动排时段</span>
+                  <PraxisIcon name="clock" size={18} />
                 </button>
               )}
               <button
@@ -1202,27 +1201,6 @@ export function App() {
                 <PraxisIcon name="spark" size={13} />
                 <span>现在做什么</span>
               </button>
-              <TaskActionMenu label="更多日程工具" disabled={planLocked}>
-                {(close) => (
-                  <>
-                    {(["repeat", "trash"] as const).map((tab) => (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => {
-                          close();
-                          setPersonalAgent(null);
-                          setSelectedId(null);
-                          setWorkStartTab(tab);
-                          setWorkTabRevision((n) => n + 1);
-                        }}
-                      >
-                        {tab === "repeat" ? "已有重复规则" : "回收站"}
-                      </button>
-                    ))}
-                  </>
-                )}
-              </TaskActionMenu>
             </div>
           )}
         </header>
@@ -1682,6 +1660,28 @@ export function App() {
           />
         )}
         {desktopAvailable && (
+          <button
+            type="button"
+            className="nav-item sidebar-trash"
+            aria-current={view === "day" && workStartTab === "trash" ? "page" : undefined}
+            disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
+            onClick={() => {
+              setPersonalAgent(null);
+              setSelectedId(null);
+              setWorkTaskId(null);
+              setWorkProjectId(null);
+              setWorkStartTab("trash");
+              setWorkTabRevision((n) => n + 1);
+              setView("day");
+            }}
+          >
+            <span className="nav-left">
+              <PraxisIcon name="trash" size={16} />
+              <span>回收站</span>
+            </span>
+          </button>
+        )}
+        {desktopAvailable && (
           <div className="sidebar-bottom sidebar-userbar">
             <AccountButton
               variant="sidebar"
@@ -1821,11 +1821,6 @@ export function App() {
               }
             }}
             onClose={() => setSelectedId(null)}
-            onComplete={async () => {
-              await changeStatus(selected);
-              setEditBaseline(null);
-              setEditorRevision((revision) => revision + 1);
-            }}
             onProject={openProject}
             onBusyChange={setDetailBusy}
             onDirtyChange={setDetailDirty}

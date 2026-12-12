@@ -98,7 +98,7 @@ try {
     ...(channel ? { channel } : {}),
   });
   for (const mode of ["desktop", "mobile"]) {
-    if (["planning", "misc-layout"].includes(scenario) && mode === "mobile") continue;
+    if (["planning", "misc-layout", "task-detail"].includes(scenario) && mode === "mobile") continue;
     const context = await browser.newContext({
       viewport:
         mode === "mobile"
@@ -112,6 +112,29 @@ try {
     page.setDefaultTimeout(10000);
     if (scenario === "inline" || scenario === "remaining") await page.clock.install({ time: new Date() });
     await page.goto(`${base}__personal-todo?mode=${mode}`);
+    if (scenario === "task-detail") {
+      await page.locator("#root").evaluate((root) => root.classList.add("desktop-shell"));
+      const row = page.locator(".work-row").filter({ has: page.locator(".focus-whisper-btn") }).first();
+      const focus = row.locator(".focus-whisper-btn");
+      await expect(focus).toHaveCSS("border-radius", "50%");
+      await expect(focus).toHaveCSS("opacity", "1");
+      await row.locator(".work-title").click();
+      const panel = page.locator(".reference-task-panel.right-pane");
+      await expect(panel.locator(".task-panel-dismiss")).toBeVisible();
+      await expect(panel.locator(".task-panel-bottom-bar button")).toHaveCount(2);
+      await expect(panel.locator(".task-panel-ai-label")).toBeVisible();
+      for (const width of [1280, 960]) {
+        await page.setViewportSize({ width, height: 760 });
+        expect((await panel.locator(".task-panel-dismiss").boundingBox()).y).toBeGreaterThanOrEqual(32);
+        await panel.screenshot({ path: join(evidence, "detail-" + width + ".png") });
+      }
+      await panel.locator(".task-panel-dismiss").click();
+      await focus.click();
+      await expect(page.locator(".focus-bar")).toBeVisible();
+      checks.push("desktop task detail and row focus");
+      await context.close();
+      continue;
+    }
     if (scenario === "misc-layout") {
       const nav = page.getByRole("button", { name: /^杂事/ });
       await nav.click();

@@ -25,6 +25,12 @@
   cursor: pointer;
 }
 
+.desktop-shell .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-toolbar {
+  padding-top: 40px;
+  height: auto;
+}
+.task-panel-ai-label { display: none; }
+
 /* ---------- Porcelain Right Inspector Drawer ---------- */
 .workspace.modern-workspace .reference-task-panel.right-pane,
 .reference-task-panel.right-pane {
@@ -180,23 +186,32 @@
 }
 .workspace.modern-workspace .reference-task-panel.right-pane .task-date-options,
 .reference-task-panel.right-pane .task-date-options {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr minmax(110px, 1.6fr);
   align-items: center;
-  flex-wrap: wrap;
   gap: 6px;
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options:has(> :nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workspace.modern-workspace .reference-task-panel.right-pane .task-date-options .date-picker-trigger {
+  width: 100%;
+}
 .workspace.modern-workspace .reference-task-panel.right-pane .task-date-options .date-picker,
 .reference-task-panel.right-pane .task-date-options .date-picker {
+  min-width: 0;
+  width: 100%;
   border-radius: var(--radius-ctl, 8px);
 }
 .workspace.modern-workspace .reference-task-panel.right-pane .task-date-options button,
 .reference-task-panel.right-pane .task-date-options button {
-  min-height: 28px;
-  padding: 4px 12px;
+  min-height: 32px;
+  justify-content: center;
+  padding: 4px 6px;
   border: 1px solid var(--rule, var(--line));
   border-radius: var(--radius-ctl, 8px);
   background: var(--paper-raised, var(--surface));
@@ -231,10 +246,12 @@
 }
 .workspace.modern-workspace .reference-task-panel.right-pane button.task-panel-plan-btn,
 .reference-task-panel.right-pane button.task-panel-plan-btn {
+  flex: 1;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 28px;
+  min-height: 32px;
   padding: 4px 10px;
   border: 1px solid var(--rule, var(--line));
   border-radius: var(--radius-ctl, 8px);
@@ -670,6 +687,8 @@ button.task-subtask-add-btn:hover:not(:disabled) {
 }
 .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions,
 .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions {
+  width: 100%;
+  justify-content: space-between;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -690,6 +709,13 @@ button.task-subtask-add-btn:hover:not(:disabled) {
   place-items: center;
 }
 .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding-inline: 12px;
+  background: var(--accent-tint);
+  font-size: 13px;
   color: var(--accent, var(--primary-text));
 }
 .workspace.modern-workspace .reference-task-panel.right-pane .task-panel-bottom-bar .task-panel-actions .task-panel-ai:hover:not(:disabled) {
@@ -954,3 +980,5 @@ button.task-subtask-add-btn:hover:not(:disabled) {
     border-left: 0;
   }
 }
+
+.task-panel-bottom-bar .task-panel-ai-label { display: inline; }
