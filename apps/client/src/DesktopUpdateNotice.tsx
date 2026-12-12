@@ -46,16 +46,18 @@ export function DesktopUpdateNotice() {
   if (!offer) return null;
   return (
     <aside className="update-notice" aria-label="软件更新">
-      <div>
-        <span role="status">
+      <div className="update-notice-body">
+        <span role="status" className={error ? "update-notice-error" : undefined}>
           {error ||
             `Praxis ${offer.version} ${progress ? "正在下载" : busy ? "正在准备更新…" : "已下载"}`}
         </span>
         {progress && <UpdateDownloadProgress {...progress} />}
       </div>
-      {!busy && (
-        <>
+      <div className="update-notice-actions">
+        {!busy && (
           <button
+            type="button"
+            className="update-notice-primary"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -71,11 +73,16 @@ export function DesktopUpdateNotice() {
           >
             {error ? "重试并安装" : "退出并安装"}
           </button>
-        </>
-      )}
-      <button disabled={busy} onClick={() => setOffer(null)}>
-        稍后
-      </button>
+        )}
+        <button
+          type="button"
+          className="update-notice-dismiss"
+          disabled={busy}
+          onClick={() => setOffer(null)}
+        >
+          稍后
+        </button>
+      </div>
     </aside>
   );
 }

@@ -13,8 +13,8 @@
   --m-accent-line: var(--accent-line, oklch(51% 0.175 276 / 0.24));
   --m-accent-ring: var(--accent-ring, oklch(51% 0.175 276 / 0.18));
   --m-ink: var(--ink, var(--text-primary, oklch(21% 0.012 275)));
-  --m-ink-2: var(--ink-2, var(--text-secondary, oklch(44% 0.012 275)));
-  --m-ink-3: var(--ink-3, var(--text-tertiary, oklch(53% 0.010 275)));
+  --m-ink-2: var(--ink-2, var(--text-secondary, oklch(43% 0.012 275)));
+  --m-ink-3: var(--ink-3, var(--text-tertiary, oklch(48.5% 0.011 275)));
   --m-rule: var(--rule, var(--line, oklch(21% 0.012 275 / 0.08)));
   --m-rule-strong: var(--rule-strong, oklch(21% 0.012 275 / 0.14));
   --m-shadow-sm: var(--shadow-sm, 0 1px 2px oklch(21% 0.012 275 / 0.05));
@@ -69,9 +69,10 @@
 
 .pm-app .pm-top-heading {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
   color: var(--m-ink);
   max-width: 100%;
   overflow: hidden;
@@ -79,40 +80,13 @@
   white-space: nowrap;
 }
 
-.pm-app .pm-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 8px;
-  background: var(--m-well);
-}
-
-.pm-app .pm-seg button {
-  min-height: 28px;
-  padding: 3px 14px;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--m-ink-2);
-  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
-}
-
-.pm-app .pm-seg button.active {
-  background: var(--m-raised);
-  color: var(--m-ink);
-  font-weight: 600;
-  box-shadow: var(--m-shadow-sm);
-}
-
 .pm-app button.pm-icon {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
-  min-height: 34px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 8px;
   color: var(--m-ink-2);
@@ -128,12 +102,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: 44px;
   padding: 0 10px;
   border-radius: 999px;
   background: var(--m-accent-tint);
   color: var(--m-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
@@ -163,21 +137,22 @@
 }
 
 .pm-app .pm-week-title button {
-  min-height: 28px;
-  min-width: 28px;
-  padding: 0 6px;
-  border-radius: 6px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  border-radius: 8px;
   display: inline-grid;
   place-items: center;
   color: var(--m-ink-2);
 }
 
 .pm-app .pm-week-title .pm-today-pill {
-  padding: 0 10px;
+  min-height: 36px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--m-accent-tint);
   color: var(--m-accent);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -247,17 +222,8 @@
   padding: 12px 0 calc(116px + env(safe-area-inset-bottom));
 }
 
-.pm-app.has-mini-pomo .pm-main {
+.pm-app:has(.focus-bar) .pm-main {
   padding-bottom: calc(168px + env(safe-area-inset-bottom));
-}
-
-.pm-app.is-focus-tab {
-  padding-bottom: 0;
-}
-
-.pm-app.is-focus-tab .pm-main {
-  max-width: none;
-  padding: 0;
 }
 
 .pm-today-view,
@@ -286,7 +252,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px 6px 12px;
+  padding: 5px 6px;
   border-radius: 12px;
   background: var(--m-raised);
   border: 1px solid var(--m-rule);
@@ -299,11 +265,19 @@
   box-shadow: 0 0 0 3px var(--m-accent-ring);
 }
 
-.m-capture-plus {
+.pm-app button.m-capture-plus {
   display: inline-flex;
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+  min-height: 44px;
   align-items: center;
   color: var(--m-ink-3);
   flex-shrink: 0;
+}
+
+.pm-app .m-capture-bar:has(> input:not(:placeholder-shown)) .m-capture-plus {
+  display: none;
 }
 
 .m-capture-bar:focus-within .m-capture-plus {
@@ -319,7 +293,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--m-ink);
-  font-size: 14.5px;
+  font-size: 16px;
   outline: none;
   box-shadow: none;
 }
@@ -340,12 +314,12 @@
 
 .pm-app button.m-period-mark-btn,
 .pm-app button.m-capture-opt-btn {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   display: inline-grid;
   place-items: center;
   color: var(--m-ink-3);
@@ -433,12 +407,12 @@
 }
 
 .pm-app button.m-capture-submit {
-  min-height: 30px;
+  min-height: 44px;
   padding: 4px 12px;
   border-radius: 8px;
   background: var(--m-accent);
   color: var(--m-accent-ink);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -498,60 +472,26 @@
   accent-color: var(--m-accent);
 }
 
-/* Slim Single-Row Recommendation Strip */
-.m-rec-strip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.pm-app .day-suggestion {
+  margin: 0;
+  gap: 6px;
   padding: 7px 8px 7px 12px;
-  border-radius: 12px;
-  background: var(--m-well);
 }
-
-.m-rec-spark {
-  display: inline-flex;
-  align-items: center;
-  color: var(--m-accent);
+.pm-app .day-suggestion > span {
+  display: none;
+}
+.pm-app .day-suggestion strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pm-app .day-suggestion button.chip-btn {
   flex-shrink: 0;
-}
-
-.m-rec-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--m-ink);
-}
-
-.pm-app button.m-rec-icon-btn {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-radius: 8px;
   background: var(--m-raised);
-  color: var(--m-ink-2);
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.pm-app button.m-rec-focus-btn {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--m-accent-tint);
   color: var(--m-accent);
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
+  min-height: 44px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 8px;
 }
 
 /* Period Controls & De-boxed Period Groups */
@@ -572,13 +512,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 28px;
-  padding: 3px 10px;
-  border: 1px solid var(--m-rule);
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--m-rule-strong);
   border-radius: 999px;
   background: var(--m-raised);
   color: var(--m-ink-2);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 
@@ -658,27 +598,21 @@
 }
 
 .pm-app button.m-period-peek {
-  min-height: 26px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 12px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--m-ink-3);
 }
 
 .m-period-group.is-secondary {
   gap: 4px;
-  opacity: 0.8;
-  transition: opacity 220ms var(--ease-out);
+  opacity: 1;
 }
 
 .m-period-group.is-secondary.is-empty,
 .m-period-group.is-secondary.is-collapsed {
-  opacity: 0.66;
-}
-
-.m-period-group.is-secondary:focus-within,
-.m-period-group.is-secondary:active {
   opacity: 1;
 }
 
@@ -689,12 +623,12 @@
 }
 
 .m-period-group.is-secondary .m-task-sheet {
-  background: color-mix(in oklch, var(--m-raised) 64%, var(--m-paper));
+  background: color-mix(in oklch, var(--m-raised) 76%, var(--m-paper));
   border: 1px solid var(--m-rule);
   box-shadow: none;
   transition:
-    background-color 220ms var(--ease-out),
-    border-color 220ms var(--ease-out);
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out);
 }
 
 .m-period-group.is-secondary .m-task-row {
@@ -723,10 +657,10 @@
 }
 
 .pm-app button.m-period-add {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  min-height: 28px;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
   padding: 0;
   border-radius: 8px;
   color: var(--m-ink-3);
@@ -735,13 +669,13 @@
 }
 
 .pm-app button.m-period-empty-btn {
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   border-radius: 10px;
-  border: 1px dashed var(--m-rule);
+  border: 1px dashed var(--m-rule-strong);
   text-align: left;
-  font-size: 12.5px;
-  color: var(--m-ink-3);
+  font-size: 13px;
+  color: var(--m-ink-2);
 }
 
 .m-section-label {
@@ -778,8 +712,8 @@
 .m-task-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 10px 10px 8px;
+  gap: 6px;
+  padding: 7px 10px 7px 4px;
   transition: background-color var(--dur-micro) var(--ease-out);
 }
 
@@ -794,8 +728,8 @@
 .pm-app button.m-task-main {
   flex: 1;
   min-width: 0;
-  min-height: 36px;
-  padding: 2px 2px;
+  min-height: 44px;
+  padding: 2px;
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -868,23 +802,23 @@
 }
 
 .pm-app button.m-join-today-btn {
-  min-height: 28px;
+  min-height: 44px;
   padding: 0 9px;
   border-radius: 8px;
   border: 1px solid var(--m-rule);
   background: var(--m-paper);
   color: var(--m-ink-2);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 .pm-app button.m-row-focus-btn {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
   background: var(--m-accent-tint);
@@ -902,10 +836,10 @@
 .pm-app button.completion-toggle {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
-  min-height: 34px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -959,12 +893,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 4px 10px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--m-ink-3);
+  color: var(--m-ink-2);
 }
 
 .pm-completed-list {
@@ -1013,14 +947,13 @@
 }
 
 .pm-app button.m-proj-edit-btn {
-  min-height: 32px;
-  padding: 0 11px;
-  border-radius: 8px;
-  border: 1px solid var(--m-rule-strong);
-  background: var(--m-raised);
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--m-ink-2);
-  font-size: 12.5px;
-  font-weight: 500;
 }
 
 .pm-app .personal-project-list {
@@ -1037,94 +970,30 @@
 }
 
 .pm-app .personal-project-list > header button.primary {
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
   background: var(--m-accent);
   color: var(--m-accent-ink);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .pm-app .ai-planner-launch {
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
+  --action-pill-height: 44px;
+  --action-pill-radius: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
   border: 0;
   background: var(--m-accent-tint);
   color: var(--m-accent);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
 .pm-app .personal-project-progress progress {
   accent-color: var(--m-accent);
-}
-
-/* ---------- 4. Floating Mini Pomodoro Capsule & 4-Tab Bottom Bar ---------- */
-.pm-mini-pomo {
-  position: fixed;
-  left: 14px;
-  right: 14px;
-  bottom: calc(74px + env(safe-area-inset-bottom));
-  z-index: 19;
-  max-width: 692px;
-  margin: 0 auto;
-  background: var(--m-raised);
-  color: var(--m-ink);
-  border: 1px solid var(--m-rule);
-  border-radius: 999px;
-  box-shadow: var(--m-shadow-pop);
-  padding: 6px 8px 6px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.pm-app button.pm-mini-pomo-main {
-  flex: 1;
-  min-width: 0;
-  min-height: 34px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-}
-
-.pm-mini-pomo-icon {
-  display: inline-flex;
-  color: var(--m-accent);
-  flex-shrink: 0;
-}
-
-.pm-mini-pomo-clock {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--m-ink);
-  flex-shrink: 0;
-}
-
-.pm-mini-pomo-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  color: var(--m-ink-2);
-}
-
-.pm-app button.pm-mini-pomo-pause {
-  min-height: 30px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--m-accent);
-  color: var(--m-accent-ink);
-  font-size: 12px;
-  font-weight: 600;
-  flex-shrink: 0;
 }
 
 .pm-bottom {
@@ -1134,7 +1003,7 @@
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2px;
   background: color-mix(in oklch, var(--m-nav) 94%, transparent);
   backdrop-filter: blur(14px);
@@ -1144,7 +1013,7 @@
 }
 
 .pm-app nav.pm-bottom button {
-  min-height: 46px;
+  min-height: 52px;
   min-width: 0;
   padding: 4px 2px;
   border-radius: 8px;
@@ -1153,7 +1022,7 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--m-ink-3);
   transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
@@ -1165,38 +1034,10 @@
   flex-shrink: 0;
 }
 
-.pm-app .pm-bottom .active {
-  background: var(--m-accent-tint);
+.pm-app nav.pm-bottom button.active {
+  background: transparent;
   color: var(--m-accent);
   font-weight: 600;
-}
-
-.pm-app button.pm-fab {
-  position: fixed;
-  z-index: 18;
-  right: 16px;
-  bottom: calc(80px + env(safe-area-inset-bottom));
-  width: 50px;
-  min-width: 50px;
-  height: 50px;
-  min-height: 50px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--m-accent);
-  color: var(--m-accent-ink);
-  display: inline-grid;
-  place-items: center;
-  box-shadow: var(--m-shadow-pop);
-  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
-}
-
-.pm-app.has-mini-pomo button.pm-fab {
-  bottom: calc(134px + env(safe-area-inset-bottom));
-}
-
-.pm-app button.pm-fab:active {
-  transform: scale(0.94);
-  background: var(--m-accent-hover);
 }
 
 /* ---------- 5. Task Detail & Action Bottom Sheets ---------- */
@@ -1232,8 +1073,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 30px;
-  padding: 4px 12px;
+  min-height: 36px;
+  padding: 4px 14px;
   border-radius: 999px;
   background: var(--m-well);
   color: var(--m-ink-2);
@@ -1248,8 +1089,8 @@
 }
 
 .pm-app dialog.pm-task-sheet.is-task-detail button.pm-entry-save-text {
-  min-height: 34px;
-  padding: 4px 10px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: 8px;
   color: var(--m-accent);
   font-size: 15px;
@@ -1259,10 +1100,10 @@
 .pm-task-sheet.is-task-detail button.pm-entry-close {
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
   border-radius: 50%;
   background: var(--m-well);
@@ -1299,8 +1140,9 @@
   display: inline-flex !important;
   flex-direction: row !important;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13.5px;
   color: var(--m-ink-2);
   cursor: pointer;
 }
@@ -1365,12 +1207,12 @@
 }
 
 .pm-task-sheet.is-task-detail button.pm-sheet-subtask-add-btn {
-  min-height: 28px;
-  padding: 4px 12px;
+  min-height: 36px;
+  padding: 4px 14px;
   border-radius: 999px;
   background: var(--m-accent-tint);
   color: var(--m-accent);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1413,8 +1255,8 @@
 }
 
 .pm-app .pm-status-pills button {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--m-rule);
   background: var(--m-well);
@@ -1447,10 +1289,10 @@
 }
 
 .pm-app button.pm-sheet-action-pill {
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 8px;
-  font-size: 13.5px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -1470,10 +1312,10 @@
 .pm-app button.pm-sheet-circle-btn {
   display: inline-grid;
   place-items: center;
-  width: 38px;
-  min-width: 38px;
-  height: 38px;
-  min-height: 38px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
   padding: 0;
   border-radius: 50%;
   background: var(--m-well);
@@ -1542,9 +1384,9 @@
 }
 
 .pm-app .pm-period-segment button {
-  min-height: 34px;
+  min-height: 40px;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   color: var(--m-ink-2);
 }
@@ -1619,19 +1461,19 @@
   right: 0;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--m-well);
   color: var(--m-ink-2);
 }
 
 .pm-task-sheet.is-task-detail button.task-description-image svg,
 .pm-task-entry button.task-description-image svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -1641,6 +1483,12 @@
   .pm-app *,
   .pm-app *::before,
   .pm-app *::after {
-    transition: none !important;
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+    transition-duration: 100ms !important;
+  }
+  .pm-app *:not(.completion-spinner):not([data-spinner]) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

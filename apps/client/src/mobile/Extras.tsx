@@ -1,51 +1,23 @@
 import { feedbackMessage } from "../feedback-message";
-import { scheduleId, workspaceSettingsId } from "./sync-identity";
 import { AccountPanel } from "../AccountPanel";
 import { AppUpdate } from "../AppUpdate";
-import { editRecordLinks, firstRecordLink } from "./record-links";
-import {
-  structuredReview,
-  reviewBody,
-  blankReview,
-  type StructuredReview,
-} from "@praxis/storage-mobile";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { WorkspaceRejectedError } from "@praxis/storage-mobile";
 import type {
   WorkspaceEntity,
   WorkspaceSnapshot,
   WorkspaceChange,
   WorkspaceCommand,
-  WorkspaceKind,
 } from "@praxis/storage-mobile";
 import { mobileStorage } from "../mobile-storage";
 import "./extras.css";
-import { FocusView } from "./FocusView";
-import { StatisticsView } from "./StatisticsView";
 import { MobileNavIcon } from "./MobileNavIcon";
-import { ProjectChecks } from "./ReviewHistory";
-import {
-  ruleAt,
-  matchesRule,
-  preserveRuleHistory,
-  futureRuleChanges,
-  type ScheduleRule,
-} from "./schedule-rules";
-export type ExtraSection =
-  | "repeat"
-  | "records"
-  | "templates"
-  | "review"
-  | "trash"
-  | "settings"
-  | "stats"
-  | "focus";
+import { ruleAt, preserveRuleHistory } from "./schedule-rules";
+
 type Props = {
-  section: ExtraSection;
   snapshot: WorkspaceSnapshot;
   refresh: () => Promise<void>;
   onBusyChange?: (busy: boolean) => void;
-  onNavigate?: (section: string) => void;
 };
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const title = (e: WorkspaceEntity) => str(e.data.title) || "未命名";
@@ -76,24 +48,6 @@ const change = (
   data,
   deleted,
 });
-const fresh = (
-  kind: WorkspaceKind,
-  data: Record<string, unknown>,
-): WorkspaceChange => ({
-  id:
-    kind === "task" && data.recurrenceId
-        ? scheduleId(
-            "task",
-            String(data.recurrenceId),
-            String(data.originalDate),
-          )
-        : kind === "settings"
-          ? workspaceSettingsId()
-          : crypto.randomUUID(),
-  kind,
-  expectedVersion: null,
-  data,
-});
 const labels: Record<string, string> = {
   task: "任务",
   project: "项目",
@@ -108,14 +62,10 @@ const labels: Record<string, string> = {
   plan: "安排",
   settings: "设置",
 };
-export function Extras({
-  section,
-  snapshot,
-  refresh,
-  onBusyChange,
-  onNavigate,
-}: Props) {
-  const visibleEntities = snapshot.entities.filter(e => e.kind !== "habit" && e.kind !== "habit_check");
+export function Extras({ snapshot, refresh, onBusyChange }: Props) {
+  const visibleEntities = snapshot.entities.filter(
+    (e) => e.kind !== "habit" && e.kind !== "habit_check",
+  );
   const live = visibleEntities.filter((e) => !e.deleted),
     settings = live.find((e) => e.kind === "settings");
   const timeZone = str(settings?.data.timeZone) || "Asia/Hong_Kong";
@@ -123,56 +73,11 @@ export function Extras({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
-  const [reviewTarget, setReviewTarget] = useState<WorkspaceEntity | null>(
-    null,
-  );
-  const [rulePreview, setRulePreview] = useState<{
-    changes: WorkspaceChange[];
-    preserved: number;
-  } | null>(null);
-  const [effectiveDate, setEffectiveDate] = useState(addDay(day(), 1));
-  const [projectId, setProjectId] = useState(""),
-    [taskId, setTaskId] = useState("");
   const [pending, setPending] = useState<WorkspaceCommand | null>(null);
-  const pendingDone = useRef<(() => void) | undefined>(undefined);
-  const [name, setName] = useState(""),
-    [body, setBody] = useState(""),
-    [selected, setSelected] = useState<WorkspaceEntity | null>(null),
-    [recordKind, setRecordKind] = useState<WorkspaceKind>("record");
-  const [reviewDraft, setReviewDraft] = useState<StructuredReview | null>(null);
-  const [date, setDate] = useState(day()),
-    [frequency, setFrequency] = useState("daily"),
-    [target, setTarget] = useState(3),
-    [weekdays, setWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
   useEffect(() => {
-    setSelected(null);
-    setReviewDraft(null);
-    setName("");
-    setBody("");
-    setRecordKind(
-      section === "review"
-        ? "review"
-        : section === "templates"
-          ? "strategy"
-          : "record",
-    );
-    setRulePreview(null);
-    setFrequency("daily");
-    setError("");
-    setMessage("");
-  }, [section]);
-  const dirty =
-    ["records", "templates", "review", "repeat"].includes(
-      section,
-    ) && !!(name || body || selected);
-  useEffect(() => {
-    onBusyChange?.(busy || !!pending || dirty);
-  }, [busy, pending, dirty, onBusyChange]);
-  useEffect(() => {
-    setRulePreview(null);
-  }, [frequency, target, weekdays, effectiveDate]);
-  async function run(changes: WorkspaceChange[], done?: () => void) {
-    if (!pending) pendingDone.current = done;
+    onBusyChange?.(busy || !!pending);
+  }, [busy, pending, onBusyChange]);
+  async function run(changes: WorkspaceChange[]) {
     const cmd = pending ?? {
       operationId: crypto.randomUUID(),
       occurredAt: iso(),
@@ -188,12 +93,9 @@ export function Extras({
       setPending(null);
       await refresh();
       setMessage("已保存到本机");
-      pendingDone.current?.();
-      pendingDone.current = undefined;
     } catch (e) {
       if (e instanceof WorkspaceRejectedError) {
         setPending(null);
-        pendingDone.current = undefined;
       } else uncertain = true;
       setError(e instanceof Error ? e.message : "保存失败，请重试");
     } finally {
@@ -201,615 +103,80 @@ export function Extras({
       onBusyChange?.(uncertain);
     }
   }
-  function reset() {
-    setSelected(null);
-    setReviewDraft(null);
-    setName("");
-    setBody("");
-    setProjectId("");
-    setTaskId("");
-  }
-  function edit(e: WorkspaceEntity) {
-    setSelected(e);
-    setReviewDraft(structuredReview(e.data));
-    setName(title(e));
-    setBody(str(e.data.body));
-    setRecordKind(e.kind);
-    setProjectId(firstRecordLink(e.data, "project"));
-    setTaskId(firstRecordLink(e.data, "task"));
-  }
-  const button = (label: string, fn: () => void, cls = "") => (
-    <button type="button" className={cls} disabled={busy} onClick={fn}>
-      {label}
-    </button>
+  const tomorrow = addDay(day(), 1);
+  const rules = live.filter(
+    (e) => e.kind === "recurrence" && ruleAt(e, tomorrow).active,
   );
-  const editor = (
-    <form
-      className="mx-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const data = {
-          ...selected?.data,
-          title: name.trim(),
-          body: reviewDraft ? reviewBody(reviewDraft) : body,
-          ...reviewDraft,
-          projectId: projectId || null,
-          taskId: taskId || null,
-          links: editRecordLinks(selected?.data ?? {}, projectId, taskId),
-        };
-        void run(
-          [selected ? change(selected, data) : fresh(recordKind, data)],
-          reset,
-        );
-      }}
-    >
-      <label>
-        标题
-        <input
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={10000}
-        />
-      </label>
-      {reviewDraft ? (
-        <div>
-          {(
-            [
-              ["periodStart", "回顾开始日期"],
-              ["periodEnd", "回顾结束日期"],
-              ["achievements", "推进成果"],
-              ["blockers", "阻塞"],
-              ["stopPause", "停止 / 暂停"],
-              ["nextFocus", "下周重点"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key}>
-              {label}
-              {key === "periodStart" || key === "periodEnd" ? (
-                <input
-                  type="date"
-                  required
-                  value={reviewDraft[key]}
-                  onChange={(e) =>
-                    setReviewDraft({ ...reviewDraft, [key]: e.target.value })
-                  }
-                />
-              ) : (
-                <textarea
-                  value={reviewDraft[key]}
-                  onChange={(e) =>
-                    setReviewDraft({ ...reviewDraft, [key]: e.target.value })
-                  }
-                />
-              )}
-            </label>
-          ))}
-          <details>
-            <summary>生成的回顾正文</summary>
-            <pre>{reviewBody(reviewDraft)}</pre>
-          </details>
-        </div>
-      ) : (
-        <label>
-          正文
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={8}
-          />
-        </label>
-      )}
-      <label>
-        关联项目
-        <select
-          value={projectId}
-          onChange={(e) => {
-            setProjectId(e.target.value);
-            setTaskId("");
-          }}
-        >
-          <option value="">无</option>
-          {live
-            .filter((e) => e.kind === "project")
-            .map((e) => (
-              <option key={e.id} value={e.id}>
-                {title(e)}
-              </option>
-            ))}
-        </select>
-      </label>
-      <label>
-        关联任务
-        <select value={taskId} onChange={(e) => setTaskId(e.target.value)}>
-          <option value="">无</option>
-          {live
-            .filter(
-              (e) =>
-                e.kind === "task" &&
-                (!projectId || e.data.projectId === projectId),
-            )
-            .map((e) => (
-              <option key={e.id} value={e.id}>
-                {title(e)}
-              </option>
-            ))}
-        </select>
-      </label>
-      <button disabled={busy || !name.trim()}>
-        保存{selected ? "修改" : "记录"}
-      </button>
-      {selected && button("取消编辑", reset)}
-    </form>
+  const trash = visibleEntities.filter(
+    (e) => e.deleted && ["task", "project"].includes(e.kind),
   );
-  let content;
-  if (section === "stats") {
-    content = (
-      <StatisticsView
-        entities={live}
-        today={day()}
-        timeZone={timeZone}
-        onReview={() => onNavigate?.("review")}
-      />
-    );
-  } else if (section === "focus") {
-    content = (
-      <FocusView
-        entities={live}
-        onMinimize={() => onNavigate?.("tasks")}
-        onCompleteTask={(targetTaskId) => {
-          const found = live.find((item) => item.id === targetTaskId);
-          if (!found) return;
-          void run([
-            change(found, {
-              ...found.data,
-              status: "completed",
-              completedAt: iso(),
-            }),
-          ]);
-        }}
-      />
-    );
-  } else if (
-    section === "records" ||
-    section === "templates" ||
-    section === "review"
-  ) {
-    const kinds: WorkspaceKind[] =
-      section === "templates"
-        ? ["strategy", "decision"]
-        : section === "review"
-          ? ["review"]
-          : ["record"];
-    const templates: Record<string, string> = {
-      strategy:
-        "问题：\n\n指导方针：\n\n一致行动：\n\n明确不做：\n\n调整或停止条件：",
-      decision:
-        "事实：\n\n解释：\n\n替代解释：\n\n预期：\n\n检查日期：\n\n实际结果：\n\n更新：",
-      review:
-        "回顾期间：\n\n成果：\n\n阻塞：\n\n停止或暂停事项：\n\n下周重点：",
-      record: "",
-    };
-    content = (
-      <>
-        <div className="mx-actions">
-          {kinds.map((k) =>
-            button("新建" + labels[k], () => {
-              reset();
-              setRecordKind(k);
-              setBody(templates[k] || "");
-              if (k === "review") setReviewDraft(blankReview(day()));
-            }),
-          )}
-        </div>
-        {(name || body || selected) && editor}
-        <h3>已保存{section === "review" ? "回顾" : "内容"}</h3>
-        {live
-          .filter((e) => kinds.includes(e.kind))
-          .reverse()
-          .map((e) => (
-            <article key={e.id}>
-              <details>
-                <summary>
-                  {title(e)} <small>{labels[e.kind]}</small>
-                </summary>
-                <p className="mx-muted mx-inline-meta">
-                  {e.data.projectId ? (
-                    <span>
-                      关联项目：
-                      {str(live.find((p) => p.id === e.data.projectId)?.data.title) ||
-                        "原项目已移除"}
-                    </span>
-                  ) : null}
-                  {e.data.taskId ? (
-                    <span>
-                      关联任务：
-                      {str(live.find((t) => t.id === e.data.taskId)?.data.title) ||
-                        "原任务已移除"}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="mx-body">{str(e.data.body)}</p>
-                <div className="mx-actions">
-                  {button("编辑", () => edit(e))}
-                  {button(
-                    "移入回收站",
-                    () => void run([change(e, e.data, true)]),
-                  )}
-                </div>
-              </details>
-            </article>
-          ))}
-        {section === "records" && !name && !body && !selected && <>{editor}</>}{" "}
-        {section === "review" && (
-          <ProjectChecks
-            entities={visibleEntities}
-            today={day()}
-            onSelect={(p) => {
-              if (dirty) {
-                setReviewTarget(p);
-                return;
-              }
-              reset();
-              setRecordKind("review");
-              setProjectId(p.id);
-              setName(`${title(p)} · ${day()} 回顾`);
-              setBody(templates.review || "");
-              setReviewDraft(blankReview(day()));
-            }}
-          />
-        )}
-      </>
-    );
-  } else if (section === "repeat") {
-    const kind = "recurrence";
-    content = (
-      <>
-        <form
-          className="mx-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (selected) {
-              const next: ScheduleRule = {
-                effectiveDate,
-                frequency,
-                target,
-                interval: target,
-                weekdays,
-                paused: false,
-                active: true,
-                timeZone,
-              };
-              const impact = futureRuleChanges(selected, next, snapshot.entities);
-              setRulePreview({
-                changes: [
-                  change(selected, preserveRuleHistory(selected, next)),
-                  ...impact.changes,
-                ],
-                preserved: impact.preserved,
-              });
-            } else
-              void run(
-                [
-                  fresh(kind, {
-                    title: name.trim(),
-                    projectId: projectId || null,
-                    frequency,
-                    target,
-                    interval: target,
-                    weekdays,
-                    startDate: date,
-                    ruleHistory: [
-                      {
-                        effectiveDate: date,
-                        frequency,
-                        target,
-                        interval: target,
-                        weekdays,
-                        paused: false,
-                        active: true,
-                        timeZone,
-                      },
-                    ],
-                    paused: false,
-                    active: true,
-                    timeZone,
-                  }),
-                ],
-                reset,
-              );
-          }}
-        >
-          <label>
-            重复任务标题
-            <input
-              required
-              readOnly={!!selected}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <div className="mx-grid">
-            <label>
-              规则
-              <select
-                value={frequency}
-                onChange={(e) => setFrequency(e.target.value)}
-              >
-                <option value="daily">每天</option>
-                <option value="weekdays">指定星期</option>
-                <option value="interval">
-                  每隔 N 天
-                </option>
-              </select>
-            </label>
-            <label>
-              开始日期
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </label>
-          </div>
-          {frequency === "weekdays" ? (
-            <div className="mx-actions">
-              {["日", "一", "二", "三", "四", "五", "六"].map((d, i) => (
-                <label key={i}>
-                  <input
-                    type="checkbox"
-                    checked={weekdays.includes(i)}
-                    onChange={() =>
-                      setWeekdays(
-                        weekdays.includes(i)
-                          ? weekdays.filter((n) => n !== i)
-                          : [...weekdays, i],
-                      )
-                    }
-                  />
-                  {d}
-                </label>
-              ))}
-            </div>
-          ) : (
-            frequency !== "daily" && (
-              <label>
-                次数 / 间隔天数
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={target}
-                  onChange={(e) => setTarget(Number(e.target.value))}
-                />
-              </label>
-            )
-          )}
-          {selected && (
-            <label>
-              规则生效日期
-              <input
-                type="date"
-                min={addDay(day(), 1)}
-                required
-                value={effectiveDate}
-                onChange={(e) => setEffectiveDate(e.target.value)}
-              />
-            </label>
-          )}
-          <button
-            disabled={
-              busy ||
-              !name.trim() ||
-              (frequency === "weekdays" && !weekdays.length)
-            }
-          >
-            {selected ? "预览规则变更" : "创建"}
-          </button>
-          {selected &&
-            button("取消编辑", () => {
-              reset();
-              setRulePreview(null);
-            })}
-          {rulePreview && (
-            <div>
-              <p>
-                从 {effectiveDate} 生效；取消未来任务{" "}
-                {rulePreview.changes.length - 1} 项，保留手动例外{" "}
-                {rulePreview.preserved} 项。过去记录不变。
-              </p>
-              {button(
-                "确认新规则",
-                () =>
-                  void run(rulePreview.changes, () => {
-                    reset();
-                    setRulePreview(null);
-                  }),
-              )}
-            </div>
-          )}
-        </form>
-        {live
-          .filter((e) => e.kind === kind)
-          .map((e) => {
-            const rule = ruleAt(e, date);
-            return (
-              <article key={e.id}>
-                <h3>{title(e)}</h3>
-                {button("修改未来规则", () => {
-                  setSelected(e);
-                  setName(title(e));
-                  const r = ruleAt(e, addDay(day(), 1));
-                  setFrequency(r.frequency);
-                  setTarget(r.interval);
-                  setWeekdays(r.weekdays);
-                  setEffectiveDate(addDay(day(), 1));
-                  setRulePreview(null);
-                })}
-                <p className="mx-inline-meta">
-                  <span>
-                    {rule.frequency === "daily"
-                      ? "每天"
-                      : rule.frequency === "weekly"
-                        ? `每周 ${rule.target} 次`
-                        : rule.frequency === "interval"
-                          ? `每隔 ${rule.interval} 天`
-                          : "指定星期"}
-                  </span>
-                  <span>
-                    {ruleAt(e, date).paused || !ruleAt(e, date).active
-                      ? "已暂停"
-                      : "启用中"}
-                  </span>
-                </p>
-                  <div className="mx-actions">
-                    {button("补齐至未来 30 天", () => {
-                      const changes: WorkspaceChange[] = [];
-                      let cursor = str(e.data.startDate);
-                      const end = addDay(day(), 30);
-                      let count = 0;
-                      while (cursor <= end && count < 3660) {
-                        const match = matchesRule(ruleAt(e, cursor), cursor);
-                        if (
-                          match &&
-                          !snapshot.entities.some(
-                            (t) =>
-                              t.kind === "task" &&
-                              t.data.recurrenceId === e.id &&
-                              t.data.originalDate === cursor,
-                          )
-                        )
-                          changes.push(
-                            fresh("task", {
-                              title: title(e),
-                              status: "todo",
-                              executionDate: cursor,
-                              originalDate: cursor,
-                              recurrenceId: e.id,
-                              priority: 0,
-                              tags: [],
-                            }),
-                          );
-                        cursor = addDay(cursor, 1);
-                        count++;
-                      }
-                      if (count >= 3660 && cursor <= end) {
-                        setError("此模板跨度超过十年，请调整开始日期后重试");
-                        return;
-                      }
-                      if (changes.length) void run(changes);
-                      else setMessage("当前范围已补齐，或模板已停止");
-                    })}
-                    {button(
-                      !ruleAt(e, addDay(day(), 1)).active
-                        ? "明日起恢复"
-                        : "明日起停止",
-                      () =>
-                        void run([
-                          change(
-                            e,
-                            preserveRuleHistory(e, {
-                              ...ruleAt(e, day()),
-                              effectiveDate: addDay(day(), 1),
-                              active: !ruleAt(e, addDay(day(), 1)).active,
-                            }),
-                          ),
-                        ]),
-                    )}
-                  </div>
-              </article>
-            );
-          })}
-      </>
-    );
-  } else if (section === "trash") {
-    content = (
-      <>
-        <p className="mx-muted">
-          恢复时会检查关联内容；父项目或父任务已删除时，请先恢复父项。
-        </p>
-        {visibleEntities
-          .filter((e) => e.deleted)
-          .map((e) => (
-            <article key={e.id}>
-              <small>{labels[e.kind]}</small>
-              <h3>{title(e)}</h3>
-              {button("恢复", () => void run([change(e)]))}
-            </article>
-          ))}
-      </>
-    );
-  } else {
-    content = (
-      <>
-        <AccountPanel compact />
-        <details className="pm-settings-group">
-          <summary>
-            <MobileNavIcon name="update" />
-            软件更新
-          </summary>
-          <div className="pm-settings-pane">
-            <AppUpdate />
-          </div>
-        </details>
-      </>
-    );
-  }
   return (
-    <section
-      className={`mobile-extras${["stats", "focus", "settings"].includes(section) ? " pm-dashboard" : ""}`}
-    >
-      {section !== "settings" && (
-        <h2>
-          {
-            {
-              repeat: "重复任务",
-              records: "记录",
-              templates: "策略与决策",
-              review: "每周回顾",
-              trash: "回收站",
-              settings: "设置",
-              stats: "进度统计",
-              focus: "专注计时",
-            }[section]
-          }
-        </h2>
+    <section className="mobile-extras pm-dashboard">
+      <AccountPanel compact />
+      <details className="pm-settings-group">
+        <summary>
+          <MobileNavIcon name="trash" />
+          回收站（{trash.length}）
+        </summary>
+        {!trash.length && <p>回收站为空</p>}
+        {trash.map((e) => (
+          <article key={e.id}>
+            <small>{labels[e.kind]}</small>
+            <h3>{title(e)}</h3>
+            <button
+              disabled={busy || !!pending}
+              onClick={() => void run([change(e)])}
+            >
+              恢复
+            </button>
+          </article>
+        ))}
+      </details>
+      {rules.length > 0 && (
+        <details className="pm-settings-group">
+          <summary>已有重复规则</summary>
+          {rules.map((e) => (
+            <article key={e.id}>
+              <h3>{title(e)}</h3>
+              <button
+                disabled={busy || !!pending}
+                onClick={() => {
+                  if (
+                    window.confirm("从明日起停止这条规则？已生成的任务将保留。")
+                  )
+                    void run([
+                      change(
+                        e,
+                        preserveRuleHistory(e, {
+                          ...ruleAt(e, tomorrow),
+                          effectiveDate: tomorrow,
+                          active: false,
+                        }),
+                      ),
+                    ]);
+                }}
+              >
+                明日起停止
+              </button>
+            </article>
+          ))}
+        </details>
       )}
-      {reviewTarget && (
-        <div role="alertdialog" aria-label="替换未保存回顾" className="mx-form">
-          <p>
-            当前回顾尚未保存。放弃当前编辑并为「{title(reviewTarget)}
-            」创建回顾？
-          </p>
-          {button("保留当前编辑", () => setReviewTarget(null))}
-          {button("放弃并新建回顾", () => {
-            const p = reviewTarget;
-            setReviewTarget(null);
-            reset();
-            setRecordKind("review");
-            setProjectId(p.id);
-            setName(`${title(p)} · ${day()} 回顾`);
-            setReviewDraft(blankReview(day()));
-            setBody(
-              "回顾期间：\n\n成果：\n\n阻塞：\n\n停止或暂停事项：\n\n下周重点：",
-            );
-          })}
-        </div>
-      )}
-      {dirty && !busy && !pending && (
-        <div className="mx-muted">
-          当前有编辑内容。
-          {button("放弃编辑", () => {
-            reset();
-            setRulePreview(null);
-          })}
-        </div>
-      )}
+      <details className="pm-settings-group">
+        <summary>
+          <MobileNavIcon name="update" />
+          软件更新
+        </summary>
+        <AppUpdate />
+      </details>
       {error && (
         <div className="mx-error" role="alert">
           {feedbackMessage(error)}
-          {pending && button("重试同一操作", () => void run(pending.changes))}
+          {pending && (
+            <button disabled={busy} onClick={() => void run(pending.changes)}>
+              重试同一操作
+            </button>
+          )}
         </div>
       )}
       {message && (
@@ -817,8 +184,6 @@ export function Extras({
           {message}
         </p>
       )}
-      <fieldset disabled={busy || (!!pending && !!error)}>{content}</fieldset>
     </section>
   );
 }
-export const MobileExtras = Extras;

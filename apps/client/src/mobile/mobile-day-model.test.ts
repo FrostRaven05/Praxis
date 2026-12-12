@@ -185,6 +185,7 @@ describe("mobile-day-model", () => {
     const all = [
       todoOpen,
       todoScheduledToday,
+      task("future", { executionDate: "2026-11-30" }),
       todoDone,
       projOpen,
       projSubtask,
@@ -192,7 +193,7 @@ describe("mobile-day-model", () => {
     ];
 
     const todos = mobileTodoTasks(all, "2026-11-23");
-    expect(todos.active.map((t) => t.id)).toEqual(["todo-1"]);
+    expect(todos.active.map((t) => t.id)).toEqual(["todo-1", "future"]);
     expect(todos.completed.map((t) => t.id)).toEqual(["todo-3"]);
 
     const projectRows = mobileProjectTasks(all, "proj-a");

@@ -70,7 +70,7 @@ function hasIncompleteDependency(
   if (!deps?.length) return false;
   return deps.some((depId) => {
     const pred = byId.get(depId);
-    return pred ? pred.status !== "completed" : false;
+    return pred?.status !== "completed";
   });
 }
 
@@ -86,6 +86,14 @@ export function recommendBacklog(
   limit = 5,
 ): Recommendation[] {
   const onDay = new Set(scheduled.map((task) => task.taskId));
+  for (const plan of snapshot.legacyPlans) {
+    if (plan.date >= date) onDay.add(plan.taskId);
+  }
+  const unavailable = (task: WorkTask) =>
+    onDay.has(task.id) || task.waiting ||
+    ["waiting", "blocked"].includes(task.status) ||
+    (timeDay(task.plan, zone) ?? "") >= date ||
+    hasIncompleteDependency(task, byId);
   const byId = new Map(snapshot.tasks.map((task) => [task.id, task]));
   const inactive = new Set(
     snapshot.projects
@@ -124,18 +132,14 @@ export function recommendBacklog(
     if (
       task.parentId ||
       terminal(task) ||
-      onDay.has(task.id) ||
-      ["waiting", "blocked"].includes(task.status) ||
+      unavailable(task) ||
       (task.projectId && inactive.has(task.projectId))
     )
       continue;
-    const actionTask = todayTarget(snapshot.tasks, task) ?? task;
-    if (
-      onDay.has(actionTask.id) ||
-      ["waiting", "blocked"].includes(actionTask.status) ||
-      hasIncompleteDependency(actionTask, byId)
-    )
-      continue;
+    const actionTask = childrenOf.has(task.id)
+      ? todayTarget(snapshot.tasks, task)
+      : task;
+    if (!actionTask || (actionTask !== task && unavailable(actionTask))) continue;
     const reasons: string[] = [];
     let score = 0;
     const deadline = timeDay(task.deadline, zone);

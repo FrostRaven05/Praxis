@@ -13,13 +13,10 @@ import "./reference.css";
 import "./todoist.css";
 import "./date-picker.css";
 import "./project-workspace.css";
-import "./project-board.css";
-import "./project-gantt.css";
 import "./content.css";
 import "./modern.css";
 import "./polish.css";
 import "./redesign.css";
-import "./pomodoro.css";
 import { DesktopUpdateNotice } from "./DesktopUpdateNotice";
 import { initializeTheme } from "./theme-preferences";
 

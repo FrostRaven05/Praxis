@@ -4,6 +4,7 @@
 
 ## 需求与计划
 
+- [轻启动流程、双端差异与功能取舍](light-start-2026-12-12.md)
 - [个人版产品需求](prd-mvp-v0.1.md)
 - [个人版开发计划](mvp-development-plan-2026-11-09.md)
 - [个人版范围决策](personal-scope-2026-11-10.md)

@@ -216,7 +216,7 @@ export function PomodoroDock({
     });
   }
 
-  if (variant !== "page" && variant !== "overlay" && (!state.enabled || !visible)) return null;
+  if (variant !== "page" && variant !== "overlay" && (!state.enabled || (!visible && !locked && !finished))) return null;
 
   if (variant === "overlay") {
     const totalMs = Math.max(1, state.durations[activeMode] * 60_000);

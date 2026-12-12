@@ -41,9 +41,15 @@
   width: 100%;
   text-align: left;
   border: 0;
+  border-radius: var(--radius-ctl, 8px);
   background: transparent;
   color: inherit;
-  padding: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  transition: color var(--dur-micro, 120ms) var(--ease-out, ease);
+}
+.personal-project-list .personal-project-open:hover:not(:disabled) strong {
+  color: var(--accent, var(--primary));
 }
 .personal-project-title-wrap {
   display: inline-flex;
@@ -83,14 +89,15 @@
   min-width: 96px;
   max-width: 180px;
   height: 6px;
-  border-radius: var(--radius-ctl, 8px);
-  background: var(--paper-well, var(--surface-secondary));
+  border-radius: var(--radius-pill, 999px);
+  background: color-mix(in oklch, var(--ink, var(--text-primary)) 8%, transparent);
   overflow: hidden;
 }
 .personal-project-progress .progress-fill {
   height: 100%;
-  border-radius: var(--radius-ctl, 8px);
+  border-radius: var(--radius-pill, 999px);
   background: var(--accent, var(--primary));
+  transition: width 200ms var(--ease-out, ease);
 }
 .personal-project-progress .personal-project-overdue {
   color: var(--danger-text, var(--danger));
@@ -184,11 +191,36 @@
   background: var(--backdrop, rgb(20 20 26 / 0.34));
 }
 .pm-app .personal-project-list {
-  padding: 16px 16px 24px;
+  padding: 16px 14px 24px;
 }
-.pm-app .personal-project-card-actions button {
+.pm-app .personal-project-list > header {
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.pm-app .personal-project-list > header h2 {
+  font-size: 19px;
+}
+.pm-app .personal-project-header-actions {
+  gap: 10px;
+}
+.pm-app .personal-project-card-actions {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule, var(--line));
+}
+.pm-app .personal-project-card-actions button.chip-btn {
   min-height: 40px;
-  padding: 8px 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--rule-strong, var(--line));
+  border-radius: var(--radius-ctl, 8px);
+  background: var(--paper, var(--surface-canvas));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 13px;
+  font-weight: 500;
+}
+.pm-app .personal-project-card-actions button.chip-btn:active:not(:disabled) {
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink, var(--text-primary));
 }
 .pm-app .personal-project-list .personal-project-open {
   min-height: 44px;

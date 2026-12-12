@@ -376,12 +376,9 @@
   font-size: 20px;
   font-weight: 600;
   font-style: italic;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   line-height: 1;
-  background: linear-gradient(130deg, oklch(22% 0.04 276) 15%, oklch(46% 0.175 276) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--ink);
   padding-right: 2px;
 }
 .workspace.modern-workspace .brand-mark {
@@ -874,8 +871,8 @@
   box-shadow: none;
 }
 .workspace.modern-workspace .date-strip .date-strip-day.is-selected .date-strip-weekday {
-  color: var(--accent);
-  opacity: 0.85;
+  color: var(--accent-hover);
+  font-weight: 600;
 }
 .workspace.modern-workspace .date-strip .date-strip-day.is-selected .date-strip-number {
   color: var(--accent);
@@ -1082,19 +1079,18 @@
 .workspace.modern-workspace .reference-day .day-period.is-secondary {
   padding: 8px 14px;
   background: transparent;
-  opacity: 0.78;
+  opacity: 1;
 }
 .workspace.modern-workspace .reference-day .day-period.is-secondary.is-empty,
 .workspace.modern-workspace .reference-day .day-period.is-secondary.is-collapsed {
   padding: 5px 14px;
-  opacity: 0.66;
+  opacity: 1;
 }
 .workspace.modern-workspace .reference-day .day-period.is-secondary:hover,
 .workspace.modern-workspace .reference-day .day-period.is-secondary:focus-within,
 .workspace.modern-workspace .reference-day .day-period.is-secondary.is-drop-target,
 .workspace.modern-workspace .day-periods.is-dragging-active .day-period.is-secondary {
-  opacity: 1;
-  background: color-mix(in oklch, var(--paper-raised) 58%, transparent);
+  background: color-mix(in oklch, var(--paper-raised) 76%, transparent);
   border-color: var(--rule);
 }
 .workspace.modern-workspace .reference-day .day-period.is-secondary .list-heading {
@@ -1491,8 +1487,12 @@
   .workspace.modern-workspace *,
   .workspace.modern-workspace *::before,
   .workspace.modern-workspace *::after {
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+    transition-duration: 100ms !important;
+  }
+  .workspace.modern-workspace *:not(.completion-spinner):not([data-spinner]) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
   }
 }

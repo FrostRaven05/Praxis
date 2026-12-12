@@ -146,7 +146,7 @@ function PersonalAgentWorkspacePanel({
     [working, setWorking] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
-    [enabled, setEnabled] = useState(false),
+    [enabled, setEnabled] = useState<boolean | null>(null),
     [loading, setLoading] = useState(true),
     [stale, setStale] = useState(false);
 
@@ -305,7 +305,6 @@ function PersonalAgentWorkspacePanel({
       }
       update(initial);
       if (
-        !forNewGoal &&
         initial.request &&
         personalAgentBasis(initial.request.context) !==
           personalAgentBasis(fresh.context)
@@ -331,6 +330,7 @@ function PersonalAgentWorkspacePanel({
     void loadMode(mode, initialInput);
     // Local suggestions and actions remain usable while the model is offline.
     let disposed = false;
+    setEnabled(null);
     void port.status().then(
       (service) => { if (!disposed) setEnabled(service.enabled); },
       () => { if (!disposed) setEnabled(false); },
@@ -511,13 +511,12 @@ function PersonalAgentWorkspacePanel({
         if (fresh.scopeKey !== current.scopeKey)
           throw Error("账号已变化，请返回原账号。");
         if (
-          !planningNewGoal &&
-          (!current.request ||
-            personalAgentBasis(current.request.context) !==
-              personalAgentBasis(fresh.context))
+          !current.request ||
+          personalAgentBasis(current.request.context) !==
+            personalAgentBasis(fresh.context)
         ) {
           setStale(true);
-          throw Error("项目任务有新变动，请重新生成后再创建。");
+          throw Error("日期或任务有变化，请重新生成后再创建。");
         }
         current = update(
           { ...current, pending: personalAgentApply(current) },
@@ -681,9 +680,6 @@ function PersonalAgentWorkspacePanel({
   const byKey = new Map(tasks.map((t) => [t.key, t]));
   const hasDraftResult =
     activeMode === "decompose" && !!run?.proposal && tasks.length > 0;
-  const goalChanged = Boolean(
-    draft?.request && draft.input.trim() !== draft.request.input,
-  );
 
   const patchDraft = (change: Partial<PersonalAgentDraft>) => {
     try {
@@ -1319,7 +1315,7 @@ function PersonalAgentWorkspacePanel({
                     </button>
                   </form>
                 ) : (
-                  !loading && (
+                  enabled === false && !loading && (
                     <p className="pa-muted-hint">
                       连接 AI 后可按当前状态调整建议。
                     </p>
@@ -1416,14 +1412,14 @@ function PersonalAgentWorkspacePanel({
                   <span className="pa-goal-preview" title={draft.input}>
                     {draft.input}
                   </span>
-                  {!launchSource && (
+                  {(!launchSource || stale) && (
                     <button
                       type="button"
                       className="pa-icon-btn"
-                      disabled={locked}
-                      onClick={() => setEditingGoal(true)}
+                      disabled={locked || (stale && !enabled)}
+                      onClick={() => stale ? void generate() : setEditingGoal(true)}
                     >
-                      修改目标
+                      {stale ? "重新生成" : independentOnly ? "修改内容" : "修改目标"}
                     </button>
                   )}
                 </div>
@@ -1434,11 +1430,11 @@ function PersonalAgentWorkspacePanel({
                       {launchSource
                         ? "待整理的原文"
                         : planningNewGoal
-                          ? "想法或目标"
+                          ? independentOnly ? "写下几件杂事" : "想法或目标"
                           : "阶段目标"}
                     </span>
                     <textarea
-                      aria-label="项目目标"
+                      aria-label={independentOnly ? "杂事内容" : "项目目标"}
                       placeholder={
                         planningNewGoal
                           ? independentOnly ? "例如：取快递、约洗牙、给猫买粮…" : "写下模糊想法或想实现的目标，整理成可执行步骤…"
@@ -1496,14 +1492,13 @@ function PersonalAgentWorkspacePanel({
                               working ||
                               !!draft.pending ||
                               !!draft.receipt ||
-                              (stale && !goalChanged) ||
                               (!planningNewGoal && !snapshot?.canDecompose) ||
                               !draft.input.trim()
                             }
                             onClick={() => void generate()}
                           >
                             {planningNewGoal
-                              ? "整理成步骤草稿"
+                              ? independentOnly ? "生成杂事草稿" : "整理成步骤草稿"
                               : "生成步骤草稿"}
                           </button>
                           {editingGoal && hasDraftResult && (
@@ -1516,9 +1511,9 @@ function PersonalAgentWorkspacePanel({
                               取消
                             </button>
                           )}
-                          {!enabled && !loading && (
+                          {enabled === false && !loading && (
                             <span className="pa-muted-hint">
-                              请先在设置中配置 AI 模型
+                              AI 暂不可用，可先手动添加任务。
                             </span>
                           )}
                         </>
@@ -1647,7 +1642,7 @@ function PersonalAgentWorkspacePanel({
                     <p className="pa-warn" role="alert">
                       {draft.pending
                         ? "数据有更新，请点下方按钮核对原创建结果。"
-                        : "项目任务有变动，请重新生成后再创建。"}
+                        : "日期或任务有变化，请重新生成后再创建。"}
                     </p>
                   )}
 
@@ -1692,7 +1687,7 @@ function PersonalAgentWorkspacePanel({
                     disabled={working}
                     onClick={startAgain}
                   >
-                    继续拆新目标
+                    {independentOnly ? "继续整理杂事" : "继续拆新目标"}
                   </button>
                   {creatingProject && draft.receipt.projectId && onOpenProject ? (
                     <button

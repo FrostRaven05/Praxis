@@ -19,6 +19,7 @@ export type MobileIconName =
   | "back"
   | "update"
   | "trash"
+  | "edit"
   | "plus"
   | "close"
   | "check"
@@ -131,6 +132,8 @@ export function MobileNavIcon({
         </>
       ) : name === "trash" ? (
         <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5" />
+      ) : name === "edit" ? (
+        <path d="M15 5l4 4M4 20l4.6-1L21 6.6a1.5 1.5 0 0 0 0-2.1l-1.5-1.5a1.5 1.5 0 0 0-2.1 0L5 15.4 4 20z" />
       ) : name === "plus" ? (
         <path d="M12 5v14M5 12h14" />
       ) : name === "close" ? (

@@ -204,12 +204,7 @@
   color: var(--accent, var(--primary-text));
 }
 .personal-todo-row .row-join-today {
-  opacity: 0;
-  transition: opacity 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.personal-todo-row:hover .row-join-today,
-.personal-todo-row:focus-within .row-join-today {
-  opacity: 1;
+  white-space: nowrap;
 }
 .personal-todo-completed {
   margin-top: 20px;

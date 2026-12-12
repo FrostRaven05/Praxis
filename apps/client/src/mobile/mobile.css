@@ -8,7 +8,15 @@
   color: var(--pm-ink);
   font-family: var(--font-ui), sans-serif;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  font-size: 15px;
+  font-size: 14.5px;
+  accent-color: var(--accent, #5e4ae3);
+}
+.pm-app ::selection {
+  background: var(--accent-tint, oklch(95.2% 0.022 276));
+  color: var(--accent, #5e4ae3);
+}
+.pm-app :is(input, textarea) {
+  caret-color: var(--accent, #5e4ae3);
 }
 .pm-app button,
 .pm-app input,

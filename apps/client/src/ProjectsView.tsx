@@ -6,8 +6,6 @@ import { personalTasks } from "./personal-task-storage";
 import { personalProjectList, projectStates, type WorkSnapshot } from "@praxis/application";
 import { useLanRefresh } from "./useLanRefresh";
 import { ProjectIcon, projectSwatchColor } from "./ProjectIcon";
-import { KanbanView } from "./KanbanView";
-import { TaskActionMenu } from "./TaskActionMenu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Projects, type Project, type ProjectTask } from "@praxis/application";
 import { projectStorage } from "./storage";
@@ -48,10 +46,7 @@ export function ProjectsView({
 }) {
   const [work, setWork] = useState<WorkSnapshot | null>(null);
   const [formLocked, setFormLocked] = useState(false);
-  const [mode, setMode] = useState<"tasks" | "board">("tasks");
-  const [showCancelled, setShowCancelled] = useState(false);
   const [taskBusy, setTaskBusy] = useState(false);
-  const [viewBusy, setViewBusy] = useState(false);
   const [panelTaskId, setPanelTaskId] = useState<string | null>(null);
   const [panelLocked, setPanelLocked] = useState(false);
   const [panelRevision, setPanelRevision] = useState(0);
@@ -64,7 +59,7 @@ export function ProjectsView({
   const [tasks, setTasks] = useState<ProjectTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const locked = taskBusy || formLocked || viewBusy || panelLocked;
+  const locked = taskBusy || formLocked || panelLocked;
 
   useEffect(() => {
     panelRequest.current++;
@@ -136,7 +131,7 @@ export function ProjectsView({
   }, [selected, work, tasks]);
 
   async function openTask(taskId: string, trigger: HTMLButtonElement) {
-    if (viewBusy || loading) return;
+    if (loading) return;
     const request = ++panelRequest.current;
     if (!(await panelFlush.current()) || request !== panelRequest.current)
       return;
@@ -333,86 +328,6 @@ export function ProjectsView({
                       </div>
                     </div>
                     <div className="project-summary-aside proj-hero-actions">
-                      <div className="project-view-controls">
-                        <div
-                          className="project-view-tabs seg"
-                          role="tablist"
-                          aria-label="项目视图"
-                        >
-                          {(
-                            [
-                              ["tasks", "列表"],
-                              ["board", "看板"],
-                            ] as const
-                          ).map(([key, label]) => (
-                            <button
-                              type="button"
-                              role="tab"
-                              aria-label={label}
-                              title={label}
-                              key={key}
-                              id={"project-view-" + key}
-                              aria-controls="project-view-content"
-                              className={mode === key ? "active" : undefined}
-                              disabled={locked}
-                              tabIndex={mode === key ? 0 : -1}
-                              aria-selected={mode === key}
-                              onClick={() => setMode(key)}
-                              onKeyDown={(event) => {
-                                if (
-                                  locked ||
-                                  ![
-                                    "ArrowLeft",
-                                    "ArrowRight",
-                                    "Home",
-                                    "End",
-                                  ].includes(event.key)
-                                )
-                                  return;
-                                event.preventDefault();
-                                const keys = ["tasks", "board"] as const;
-                                const index =
-                                  event.key === "Home"
-                                    ? 0
-                                    : event.key === "End"
-                                      ? keys.length - 1
-                                      : (keys.indexOf(key) +
-                                          (event.key === "ArrowRight"
-                                            ? 1
-                                            : keys.length - 1)) %
-                                        keys.length;
-                                const next = keys[index]!;
-                                setMode(next);
-                                document
-                                  .getElementById("project-view-" + next)
-                                  ?.focus();
-                              }}
-                            >
-                              <ProjectIcon name={key} />
-                              <span>{label}</span>
-                            </button>
-                          ))}
-                        </div>
-                        {mode === "board" &&
-                          tasks.some((task) => task.status === "cancelled") && (
-                            <TaskActionMenu label="任务筛选" disabled={locked}>
-                              {(close) => (
-                                <button
-                                  type="button"
-                                  aria-pressed={showCancelled}
-                                  onClick={() => {
-                                    setShowCancelled(!showCancelled);
-                                    close();
-                                  }}
-                                >
-                                  {showCancelled
-                                    ? "隐藏已取消任务"
-                                    : "显示已取消任务"}
-                                </button>
-                              )}
-                            </TaskActionMenu>
-                          )}
-                      </div>
                       {onOpenPersonalAgent && (
                         <div className="ai-planner-launch-group">
                           <button
@@ -440,45 +355,24 @@ export function ProjectsView({
                       正在读取任务…
                     </p>
                   )}
-                  <div
-                    id="project-view-content"
-                    role="tabpanel"
-                    aria-labelledby={"project-view-" + mode}
-                  >
-                    {mode === "board" && (
-                      <KanbanView
-                        key={"board:" + selected.id}
-                        projectId={selected.id}
-                        canCreate={canModifySelected}
-                        tasks={tasks}
-                        showCancelled={showCancelled}
-                        disabled={loading || panelLocked}
-                        onBusyChange={setViewBusy}
-                        onAddTask={(title) => projects.add(selected.id, title)}
-                        onSaved={() => refresh(selected.id, true)}
-                      />
-                    )}
-                    {mode === "tasks" && (
-                      <PersonalTodoHome
-                        key={selected.id}
-                        projectId={selected.id}
-                        embedded
-                        revision={work?.tasks
-                          .map((t) => t.id + ":" + t.version)
-                          .join("|")}
-                        externalBusy={
-                          loading || viewBusy || panelLocked || formLocked
-                        }
-                        onBusyChange={setTaskBusy}
-                        onOpenProject={setSelectedId}
-                        {...(onScheduleToday ? { onScheduleToday } : {})}
-                        onChanged={() => {
-                          void refresh(selected.id);
-                          onProjectsChanged();
-                        }}
-                      />
-                    )}
-                  </div>
+                  <PersonalTodoHome
+                    key={selected.id}
+                    projectId={selected.id}
+                    embedded
+                    revision={work?.tasks
+                      .map((t) => t.id + ":" + t.version)
+                      .join("|")}
+                    externalBusy={
+                      loading || panelLocked || formLocked
+                    }
+                    onBusyChange={setTaskBusy}
+                    onOpenProject={setSelectedId}
+                    {...(onScheduleToday ? { onScheduleToday } : {})}
+                    onChanged={() => {
+                      void refresh(selected.id);
+                      onProjectsChanged();
+                    }}
+                  />
                 </section>
               </>
             )}

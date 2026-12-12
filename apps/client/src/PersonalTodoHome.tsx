@@ -540,6 +540,7 @@ export function PersonalTodoHome({
               <button
                 type="button"
                 className="chip-btn row-join-today"
+                aria-label={`加入今日：${task.title}`}
                 disabled={locked}
                 onClick={() => {
                   const target = task;
@@ -563,7 +564,7 @@ export function PersonalTodoHome({
                     });
                 }}
               >
-                + 今日
+                <PraxisIcon name="plus" size={14} />今日
               </button>
             )}
             {!useDailyActions && (
@@ -653,7 +654,7 @@ export function PersonalTodoHome({
         {!embedded && onOpenAgent && (
           <button
             type="button"
-            className={`chip-btn${agentActive ? " active" : ""}`}
+            className={`chip-btn action-ai${agentActive ? " active" : ""}`}
             aria-pressed={agentActive}
             onClick={onOpenAgent}
           >

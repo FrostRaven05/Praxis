@@ -169,6 +169,12 @@ body::-webkit-scrollbar-track,
   .workspace.modern-workspace *,
   .workspace.modern-workspace *::before,
   .workspace.modern-workspace *::after {
-    transition: none !important;
+    scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, opacity, box-shadow !important;
+    transition-duration: 100ms !important;
+  }
+  .workspace.modern-workspace *:not(.completion-spinner):not([data-spinner]) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

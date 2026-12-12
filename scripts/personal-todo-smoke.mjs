@@ -30,8 +30,6 @@ const stylePaths = [
   "todoist",
   "date-picker",
   "project-workspace",
-  "project-board",
-  "project-gantt",
   "content",
   "modern",
   "polish",
@@ -167,8 +165,8 @@ try {
     }
     if (scenario === "suggestion") {
       const { runSuggestionScenario } = await import("./fixtures/suggestion-scenario.mjs");
-      await runSuggestionScenario(page, mode);
-      checks.push(`${mode}: single suggestion, follow-up dialogue and optional deadline`);
+      await runSuggestionScenario(page, mode, evidence);
+      checks.push(`${mode}: scoped suggestions, AI shortcuts and drafts, date handling, project focus`);
       await context.close();
       continue;
     }

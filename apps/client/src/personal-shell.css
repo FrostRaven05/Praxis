@@ -1,5 +1,149 @@
+.focus-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  z-index: 22;
+  right: 20px;
+  bottom: 20px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 4px 6px 4px 16px;
+  background: color-mix(in oklch, var(--paper-raised, var(--surface)) 90%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: var(--ink, var(--text-primary));
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-pill, 999px);
+  box-shadow: var(--shadow-pop);
+  font-size: 14px;
+  transition:
+    right 200ms var(--ease-out, ease),
+    box-shadow var(--dur-micro, 120ms) var(--ease-out, ease);
+}
+@media (min-width: 900px) {
+  .workspace.modern-workspace:has(
+      .task-detail,
+      .personal-agent,
+      .ai-planner-panel,
+      .right-pane:not(.task-editor-panel)
+    )
+    .focus-bar {
+    right: calc(var(--inspector-width, 340px) + 20px);
+  }
+}
+.focus-bar strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--accent);
+}
+.focus-bar span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 500;
+}
+.pm-app .focus-bar {
+  left: 12px;
+  right: 12px;
+  margin: auto;
+  max-width: 680px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+.workspace .focus-bar button,
+.pm-app .focus-bar button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ink-2);
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 50%;
+  transition:
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease),
+    color var(--dur-micro, 120ms) var(--ease-out, ease),
+    transform var(--dur-micro, 120ms) var(--ease-out, ease);
+}
+.focus-bar button + button { margin-left: -6px; }
+.focus-bar button:first-of-type:not(:last-child) {
+  background: radial-gradient(circle, var(--accent) 16px, transparent 17px);
+  color: var(--accent-ink);
+}
+.focus-bar button:first-of-type:not(:last-child):hover:not(:disabled) {
+  background: radial-gradient(circle, var(--accent-hover) 16px, transparent 17px);
+}
+.focus-bar button:last-child:hover:not(:disabled) {
+  background: radial-gradient(circle, var(--accent-tint) 16px, transparent 17px);
+  color: var(--accent);
+}
+.focus-bar button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.workspace.modern-workspace .sidebar button.nav-item {
+  min-height: 44px;
+}
+.workspace.modern-workspace button.chip-btn,
+.workspace.modern-workspace button.ai-planner-launch,
+.workspace.modern-workspace button.task-action-button,
+.workspace.modern-workspace button.personal-todo-title {
+  min-height: 36px;
+}
+.workspace.modern-workspace button.task-action-button {
+  min-width: 36px;
+}
+.workspace.modern-workspace .personal-todo-row button.completion-toggle,
+.workspace.modern-workspace .day-period button.completion-toggle {
+  min-width: 36px;
+  min-height: 36px;
+}
+.pm-app .personal-agent .pa-shell button:is(.pa-btn, .chip-btn, .pa-close, .pa-next-swap),
+.pm-app .pm-main button:is(.m-proj-ai-btn, .m-proj-edit-btn, .personal-project-open, .chip-btn, .btn-primary),
+.pm-app .pm-header .pm-week-title button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.pm-app .pm-main button:active:not(:disabled),
+.workspace.modern-workspace .chip-btn:active:not(:disabled) {
+  filter: brightness(.93);
+}
 .personal-compat-navigation {
   margin: 10px 0 16px;
+}
+.day-empty {
+  margin: 32px 0;
+  color: var(--ink-3, var(--text-secondary));
+  text-align: center;
+  font-size: 14px;
+}
+.day-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 10px 0;
+  border-radius: var(--radius-card, 12px);
+  background: var(--paper-well, var(--surface-secondary));
+  color: var(--ink-2, var(--text-secondary));
+  font-size: 13px;
+}
+.day-suggestion svg {
+  color: var(--accent);
+}
+.day-suggestion strong {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink, var(--text-primary));
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .workspace .day-save-notice {
   display: flex;
@@ -101,4 +245,52 @@
   height: 22px;
   background: transparent;
   object-fit: contain;
+}
+
+/* Keep a full hit area around the smaller visible control. */
+:is(.workspace.modern-workspace, .pm-app, .personal-agent) button:is(
+  .action-ai, .ai-planner-launch, .pm-ai-trigger, .m-proj-ai-btn,
+  .row-join-today, .m-join-today-btn, .day-suggestion .chip-btn,
+  .pa-shell .pa-next-actions .pa-btn
+) {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 10px;
+  background: transparent;
+  box-shadow: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  --action-fill: var(--accent-tint);
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    margin: auto;
+    height: var(--action-pill-height, 31px);
+    border-radius: var(--action-pill-radius, 10px);
+    background: var(--action-fill);
+    transition: transform 140ms ease, filter 140ms ease;
+  }
+  &:is(.m-join-today-btn, .row-join-today, .pa-next-add-btn, .day-suggestion .chip-btn:first-of-type) {
+    --action-fill: transparent;
+    padding-inline: 6px;
+    gap: 2px;
+    &:enabled:hover { --action-fill: var(--accent-tint); }
+  }
+  &:is(.day-suggestion .chip-btn:last-of-type, .pa-btn-primary) {
+    --action-fill: var(--accent);
+    color: var(--accent-ink);
+  }
+  & svg { color: inherit; }
+  &:enabled:hover::before { filter: brightness(.94); }
+  &:enabled:active::before { transform: scale(.96); }
 }

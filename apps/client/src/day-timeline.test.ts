@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import type { DailyTask, WorkSnapshot, WorkTask } from "@praxis/application";
+import { computeNextStepHandoff } from "./next-step-handoff";
 import { dayTimeline, recommendBacklog } from "./day-timeline";
 
 const zone = "Asia/Hong_Kong";
@@ -120,6 +121,25 @@ test("retains unscheduled deadlines, overdue follow-ups and focus, while excludi
   ]);
   expect(result.periods).toEqual({ morning: [], afternoon: [], evening: [] });
 });
+test("does not suggest moving scheduled work, waiting items or unresolved dependencies", () => {
+  const work = snapshot([
+    task("today"),
+    task("future"),
+    task("not-started", { plan: { kind: "date", date: "2026-11-01" } }),
+    task("missing", { dependencies: ["unknown"] }),
+    task("waiting", { waiting: true }),
+    task("ready"),
+  ]);
+  work.legacyPlans = [
+    { taskId: "today", date, rank: 0, focus: 0 },
+    { taskId: "future", date: "2026-10-12", rank: 0, focus: 0 },
+  ];
+  expect(recommendBacklog(work, [], date, zone).map((r) => r.task.id)).toEqual(["ready"]);
+  work.tasks = [task("parent"), task("finished"), ...work.tasks.slice(1)];
+  for (const item of work.tasks.slice(1)) item.parentId = "parent";
+  expect(computeNextStepHandoff("finished", work, date, zone)?.target.id).toBe("ready");
+});
+
 test("suggestions list parent tasks from active projects and miscellaneous work, and skip subtasks", () => {
   const tasks = [
     task("plain"),

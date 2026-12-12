@@ -68,9 +68,6 @@ export function MobileTaskSheet({
 }) {
   const [data, setData] = useState(entity.data);
   const [dirty, setDirty] = useState(false);
-  const [tagInput, setTagInput] = useState(
-    Array.isArray(entity.data.tags) ? entity.data.tags.join(", ") : "",
-  );
   const [subtaskTitle, setSubtaskTitle] = useState("");
   const [subtaskBusy, setSubtaskBusy] = useState(false);
   const [subtaskError, setSubtaskError] = useState("");
@@ -152,10 +149,6 @@ export function MobileTaskSheet({
     return {
       ...data,
       title: field("title").trim(),
-      tags: tagInput
-        .split(/[,，]/)
-        .map((s) => s.trim())
-        .filter(Boolean),
     };
   }
 
@@ -534,7 +527,7 @@ export function MobileTaskSheet({
             />
 
             <details className="pm-sheet-extra">
-              <summary>任务属性</summary>
+              <summary>状态与归属</summary>
               <div className="pm-sheet-extra-body">
                 <div className="pm-sheet-field">
                   <span className="pm-sheet-label">状态</span>
@@ -612,53 +605,11 @@ export function MobileTaskSheet({
                       ))}
                   </select>
                 </label>
-                <label>
-                  分区
-                  <select
-                    value={field("sectionId")}
-                    disabled={Boolean(data.parentId)}
-                    onChange={(e) => update("sectionId", e.target.value || null)}
-                  >
-                    <option value="">未分区</option>
-                    {sections
-                      .filter((s) => s.data.projectId === data.projectId)
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {text(s, "title")}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <div className="pm-form-grid">
-                  {[
-                    ["startDate", "开始日期"],
-                    ["followUpDate", "跟进日期"],
-                  ].map(([key, label]) => (
-                    <label key={key}>
-                      {label}
-                      <input
-                        type="date"
-                        value={field(key!)}
-                        onChange={(e) => update(key!, e.target.value || null)}
-                      />
-                    </label>
-                  ))}
-                </div>
                 {field("executionDate") &&
                   field("dueDate") &&
                   field("executionDate") > field("dueDate") && (
                     <p role="status">安排日期晚于真实期限，请确认是否需要调整。</p>
                   )}
-                <label>
-                  标签（逗号分隔）
-                  <input
-                    value={tagInput}
-                    onChange={(e) => {
-                      setTagInput(e.target.value);
-                      setDirty(true);
-                    }}
-                  />
-                </label>
                 <label className="pm-checkbox">
                   <input
                     type="checkbox"
@@ -877,142 +828,6 @@ export function MobileTaskSheet({
           </>
         )}
       </form>
-    </dialog>
-  );
-}
-
-export function MobileTaskActionSheet({
-  task,
-  currentPeriod,
-  scheduledOnDate,
-  busy,
-  onClose,
-  onChangePeriod,
-  onStartPomodoro,
-  onOpenInspiration,
-  onAddSubtask,
-  onUnschedule,
-  onEdit,
-  onDelete,
-}: {
-  task: WorkspaceEntity;
-  currentPeriod: DayPeriod;
-  scheduledOnDate: boolean;
-  busy: boolean;
-  onClose: () => void;
-  onChangePeriod: (period: DayPeriod) => void;
-  onStartPomodoro?: (() => void) | undefined;
-  onOpenInspiration: () => void;
-  onAddSubtask: () => void;
-  onUnschedule: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const title = text(task, "title") || "未命名任务";
-  const completed = text(task, "status") === "completed";
-
-  useEffect(() => {
-    const dialog = ref.current;
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-      document.body.style.overflow = overflow;
-    };
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      className="pm-dialog pm-action-sheet"
-      aria-label={`任务操作：${title}`}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !busy) onClose();
-      }}
-    >
-      <div className="pm-action-sheet-body">
-        <div className="pm-entry-handle" aria-hidden="true" />
-        <header className="pm-action-sheet-head">
-          <h2>{title}</h2>
-          <button
-            type="button"
-            aria-label="关闭操作菜单"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <MobileNavIcon name="close" size={16} />
-          </button>
-        </header>
-        {scheduledOnDate && !completed && (
-          <div className="pm-action-period-block">
-            <span>安排时段</span>
-            <div className="pm-period-segment" role="group" aria-label="切换时段">
-              {dayPeriods.map((period) => (
-                <button
-                  key={period}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={currentPeriod === period}
-                  onClick={() => onChangePeriod(period)}
-                >
-                  {periodLabels[period]}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="pm-action-sheet-list">
-          {!completed && (
-            <>
-              {onStartPomodoro && (
-                <button type="button" disabled={busy} onClick={onStartPomodoro}>
-                  <MobileNavIcon name="play" size={15} />
-                  <span>用番茄钟执行</span>
-                </button>
-              )}
-              {!task.data.parentId && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={onOpenInspiration}
-                >
-                  <MobileNavIcon name="sparkle" size={15} />
-                  <span>拆成步骤</span>
-                </button>
-              )}
-              <button type="button" disabled={busy} onClick={onAddSubtask}>
-                <MobileNavIcon name="plus" size={15} />
-                <span>添加子任务</span>
-              </button>
-            </>
-          )}
-          {scheduledOnDate && (
-            <button type="button" disabled={busy} onClick={onUnschedule}>
-              <MobileNavIcon name="back" size={15} />
-              <span>{task.data.projectId ? "退回项目" : "退回杂事"}</span>
-            </button>
-          )}
-          <button type="button" disabled={busy} onClick={onEdit}>
-            <MobileNavIcon name="sliders" size={15} />
-            <span>编辑详情</span>
-          </button>
-          <button
-            type="button"
-            className="pm-delete"
-            disabled={busy}
-            onClick={onDelete}
-          >
-            <MobileNavIcon name="trash" size={15} />
-            <span>移到回收站</span>
-          </button>
-        </div>
-      </div>
     </dialog>
   );
 }

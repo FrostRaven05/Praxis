@@ -8,6 +8,7 @@ import {
 import {
   addPersonalAgentTask,
   draftAvailableDependencies,
+  independentAgentMetadata,
   draftReadyLeafTasks,
   newPersonalAgentDraft,
   personalAgentApply,
@@ -95,6 +96,48 @@ function fixture() {
   }));
   return { base, metadata, rows };
 }
+it("keeps misc suggestions, AI context and drafts separate from projects and Today", () => {
+  const { base, metadata } = fixture();
+  const misc = personalAgentSnapshot(base, independentAgentMetadata(base.work), undefined, now, {
+    independentOnly: true,
+  });
+  const all = personalAgentSnapshot(base, metadata, undefined, now);
+  expect(misc.context.tasks.map((task) => task.title)).toEqual(["独立"]);
+  expect(misc.suggestions.map((task) => task.title)).toEqual(["独立"]);
+  for (const mode of ["next", "decompose"] as const) {
+    expect(personalAgentKey(misc, mode)).not.toBe(personalAgentKey(all, mode));
+  }
+  const scheduled = independentAgentMetadata(base.work).map((row) => ({
+    ...row,
+    executionDate: all.context.date,
+  }));
+  expect(personalAgentSnapshot(base, scheduled, undefined, now, {
+    independentOnly: true,
+  }).suggestions).toEqual([]);
+  expect(personalAgentSnapshot(base, [...metadata.slice(0, -1), ...scheduled], undefined, now)
+    .suggestions[0]?.title).toBe("独立");
+});
+
+it("checks hidden children before truncation and keeps ready steps beyond row 100", () => {
+  const { base } = fixture();
+  const parent = task("父任务");
+  const done = task("已完成前置", { status: "completed" });
+  const child = task("可执行的一步", { parentId: parent.id, dependencies: [done.id] });
+  base.work.tasks = [
+    parent,
+    ...Array.from({ length: 100 }, () => task("等待", { status: "waiting" })),
+    done, child,
+  ];
+  base.query = personalTaskQuery(base.work, now);
+  const rows = base.work.tasks.map((row) => ({
+    ...row, dependencies: row.dependencies ?? [], estimatedMinutes: null,
+  }));
+  const result = personalAgentSnapshot(base, rows, projectId, now);
+  expect(result.context.tasks).toHaveLength(100);
+  expect(result.context.tasks.some((row) => row.id === done.id)).toBe(true);
+  expect(result.context.personal?.candidateTaskIds).toEqual([child.id]);
+});
+
 it("computes actual facts and at most three labelled system candidates without mutating tasks", () => {
   const f = fixture(),
     before = structuredClone(f.base.work),

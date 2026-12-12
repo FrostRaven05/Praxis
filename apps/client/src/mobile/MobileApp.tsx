@@ -14,13 +14,8 @@ import { LanSyncPanel } from "./LanSyncPanel";
 import { useLanRefresh } from "../useLanRefresh";
 import {
   assignPomodoroTask,
-  formatPomodoroClock,
-  pausePomodoro,
-  pomodoroChanged,
-  pomodoroRemainingMs,
   readPomodoroState,
   writePomodoroState,
-  type PomodoroState,
 } from "../pomodoro";
 import { TaskCompletionButton } from "../TaskCompletionButton";
 import { NextStepBanner } from "../NextStepBanner";
@@ -29,11 +24,12 @@ import {
   parentToAutoComplete,
   type NextStepHandoff,
 } from "../next-step-handoff";
+import { DaySuggestion } from "../DaySuggestion";
 import { recommendBacklog } from "../day-timeline";
 import { currentSubtask } from "../current-subtask";
 import { noteSubtitle } from "../task-note";
 import { useImeSubmit } from "../useImeSubmit";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type {
   WorkspaceEntity,
   WorkspaceSnapshot,
@@ -53,17 +49,14 @@ import {
   periodForTime,
   periodTemporalState,
   personalTaskQuery,
-  personalDeadlineDay,
   timeLabel,
   type DayPeriod,
 } from "@praxis/application";
 import { App as NativeApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { mobileStorage } from "../mobile-storage";
-import { Extras, type ExtraSection } from "./Extras";
-import { FocusView } from "./FocusView";
-import { MobileDrawer } from "./MobileDrawer";
-import { MonthCalendar } from "./MonthCalendar";
+import { Extras } from "./Extras";
+import { FocusBar } from "../FocusBar";
 import { MobileNavIcon, type MobileIconName } from "./MobileNavIcon";
 import {
   mobileInitialTaskDraftData,
@@ -72,25 +65,17 @@ import {
   mobileScheduleTaskPatch,
   mobileTaskDayPeriod,
   mobileTodoTasks,
-  mobileUnscheduleTaskPatch,
 } from "./mobile-day-model";
-import { MobileTaskActionSheet, MobileTaskSheet } from "./MobileTaskSheet";
+import { MobileTaskSheet } from "./MobileTaskSheet";
 import "./mobile.css";
+import "./mobile-dashboard.css";
 import "./mobile-polish.css";
 
 const labels: Record<string, string> = {
   tasks: "今日",
   todos: "杂事",
-  calendar: "日历",
   projects: "项目",
-  stats: "复盘",
-  settings: "我的",
-  repeat: "重复任务",
-  records: "记录",
-  review: "回顾",
-  trash: "回收站",
-  focus: "专注",
-  templates: "策略与决策",
+  settings: "设置与恢复",
 };
 
 const periodTitles: Record<DayPeriod, string> = {
@@ -127,13 +112,11 @@ export function MobileApp() {
   });
   const [section, setSection] = useState("tasks"),
     [date, setDate] = useState(day()),
-    [menu, setMenu] = useState(false),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [childBusy, setChildBusy] = useState(false);
   const [editing, setEditing] = useState<WorkspaceEntity | null>(null),
-    [actionTask, setActionTask] = useState<WorkspaceEntity | null>(null),
     [projectFilter, setProjectFilter] = useState("");
   const [basicProject, setBasicProject] = useState(false);
   const [captureTitle, setCaptureTitle] = useState("");
@@ -168,30 +151,9 @@ export function MobileApp() {
     independentOnly?: boolean;
   } | null>(null);
   const [agentTask, setAgentTask] = useState<string | null>(null);
-  const [pomodoroState, setPomodoroState] = useState<PomodoroState>(() =>
-    readPomodoroState(),
-  );
-  const [pomodoroNow, setPomodoroNow] = useState(() => Date.now());
   const ime = useImeSubmit();
   const periodWrapRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const sync = (event: Event) => {
-      const detail = (event as CustomEvent<PomodoroState>).detail;
-      setPomodoroState(detail ?? readPomodoroState());
-      setPomodoroNow(Date.now());
-    };
-    window.addEventListener(pomodoroChanged, sync);
-    return () => window.removeEventListener(pomodoroChanged, sync);
-  }, []);
-
-  useEffect(() => {
-    if (section === "focus" || pomodoroState.phase.kind !== "running") return;
-    const id = window.setInterval(() => {
-      setPomodoroNow(Date.now());
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [section, pomodoroState.phase.kind]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -235,16 +197,14 @@ export function MobileApp() {
 
   useEffect(() => {
     setDayHandoff(null);
-  }, [date, section]);
+  }, [date, section, projectFilter]);
 
   const saving = useRef(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const [syncSlot, setSyncSlot] = useState<HTMLDivElement | null>(null);
   const pending = useRef<WorkspaceCommand | null>(null);
   const initializedDate = useRef(false),
     lastToday = useRef("");
   const refreshSequence = useRef(0);
-  const [organizing, setOrganizing] = useState<"plan" | "section" | null>(null);
 
   const entities = snapshot.entities.filter((e) => !e.deleted),
     tasks = entities.filter((e) => e.kind === "task"),
@@ -254,28 +214,26 @@ export function MobileApp() {
       Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
   const today = calendarDate(new Date(), timeZone);
-  const personalWork = (() => {
+  const personalWork = useMemo(() => {
     try {
       return mobilePersonalWork(snapshot, timeZone);
     } catch {
       return null;
     }
-  })();
-  const personal = (() => {
+  }, [snapshot, timeZone]);
+  const personal = useMemo(() => {
     try {
       return personalWork ? personalTaskQuery(personalWork) : null;
     } catch {
       return null;
     }
-  })();
+  }, [personalWork, today]);
 
   const draftActive = useRef(false);
   draftActive.current = !!(
     personalAgent ||
     editing ||
-    actionTask ||
     childBusy ||
-    organizing ||
     saving.current ||
     pending.current
   );
@@ -348,10 +306,6 @@ export function MobileApp() {
       setError("保存尚未确认，请先重试保存。");
       return;
     }
-    if (actionTask) {
-      setActionTask(null);
-      return;
-    }
     const dialog = document.querySelector<HTMLDialogElement>(
       ".pm-dialog[open], .ai-planner-dialog[open], .personal-project-modal[open], .personal-agent-dialog[open]",
     );
@@ -363,8 +317,8 @@ export function MobileApp() {
       setError("请先保存或取消当前编辑，再返回。");
       return;
     }
-    if (menu) {
-      setMenu(false);
+    if (personalAgent) {
+      setPersonalAgent(null);
       return;
     }
     if (projectFilter) {
@@ -394,22 +348,20 @@ export function MobileApp() {
 
   useEffect(() => {
     const f = (e: BeforeUnloadEvent) => {
-      if (editing || childBusy || organizing || pending.current) {
+      if (editing || childBusy || pending.current) {
         e.preventDefault();
       }
     };
     window.addEventListener("beforeunload", f);
     return () => window.removeEventListener("beforeunload", f);
-  }, [editing, childBusy, organizing]);
+  }, [editing, childBusy]);
 
   function canNavigate() {
     if (
       personalAgent ||
       saving.current ||
       editing ||
-      actionTask ||
       childBusy ||
-      organizing ||
       pending.current
     ) {
       setError("请先保存或取消当前编辑，再切换页面。");
@@ -424,8 +376,8 @@ export function MobileApp() {
 
   function navigate(next: string) {
     if (!canNavigate()) return;
+    if (next === "tasks") setDate(today);
     setSection(next);
-    setMenu(false);
     setProjectFilter("");
   }
 
@@ -627,8 +579,6 @@ export function MobileApp() {
         );
         if (updatedParent) setEditing(updatedParent);
       }
-      setActionTask(null);
-      setOrganizing(null);
       setSnapshot(next);
       return true;
     } catch (e) {
@@ -652,8 +602,6 @@ export function MobileApp() {
       await mobileStorage.workspaceCommand(pending.current);
       pending.current = null;
       setEditing(null);
-      setActionTask(null);
-      setOrganizing(null);
       await refresh();
     } catch (e) {
       if (e instanceof WorkspaceRejectedError) pending.current = null;
@@ -899,17 +847,6 @@ export function MobileApp() {
     }
   }
 
-  async function focusRecommendedTask(actionTask: {
-    id: string;
-    title: string;
-  }) {
-    if (acceptingId || busy || childBusy || pending.current) return;
-    const ok = await scheduleTaskIdForDate(actionTask.id, date);
-    if (ok) {
-      startPomodoroFor({ id: actionTask.id, title: actionTask.title });
-    }
-  }
-
   async function autoArrangeMobileDay() {
     if (busy || childBusy || saving.current || pending.current) return;
     const activeEntities = [
@@ -986,14 +923,9 @@ export function MobileApp() {
   function startPomodoroFor(task: { id: string; title: string }) {
     const next = assignPomodoroTask(readPomodoroState(), task, Date.now());
     writePomodoroState(next);
-    setPomodoroState(next);
-    setPomodoroNow(Date.now());
     setEditing(null);
-    setActionTask(null);
     setPersonalAgent(null);
     setDayHandoff(null);
-    setProjectFilter("");
-    setSection("focus");
   }
 
   const monday = shifted(
@@ -1012,11 +944,17 @@ export function MobileApp() {
     ),
   );
 
-  const scheduled = mobileScheduledForDate(entities, date, timeZone);
-  const recommendations =
-    section === "tasks" && personalWork
+  const scheduled = useMemo(
+    () => mobileScheduledForDate(snapshot.entities, date, timeZone),
+    [snapshot, date, timeZone],
+  );
+  const recommendations = useMemo(() =>
+    section === "tasks" && date === today && personalWork && !dayHandoff &&
+    !scheduled.dailyTasks.some((task) => task.status !== "completed")
       ? recommendBacklog(personalWork, scheduled.dailyTasks, date, timeZone, 1)
-      : [];
+      : [],
+    [section, date, today, personalWork, dayHandoff, scheduled, timeZone],
+  );
   const projectNames = new Map(
     projects.map((p) => [p.id, text(p, "title")]),
   );
@@ -1031,15 +969,6 @@ export function MobileApp() {
   const { active: activeProjectTasks, completed: completedProjectTasks } =
     mobileProjectTasks(entities, projectFilter);
 
-  const calendarVisible = tasks.filter(
-    (t) =>
-      (text(t, "executionDate") === date ||
-        (personal
-          ? personalDeadlineDay(personal.task(t.id)?.deadline ?? null)
-          : text(t, "dueDate")) === date) &&
-      text(t, "status") !== "cancelled",
-  );
-
   const totalScheduledCount =
     scheduled.periods.morning.length +
     scheduled.periods.afternoon.length +
@@ -1047,7 +976,7 @@ export function MobileApp() {
 
   function renderTaskRow(
     task: WorkspaceEntity,
-    mode: "today" | "todos" | "project" | "calendar",
+    mode: "today" | "todos" | "project",
   ) {
     const projected = personal?.task(task.id);
     const completed = text(task, "status") === "completed";
@@ -1092,7 +1021,7 @@ export function MobileApp() {
     if (deadlineText) {
       metaTokens.push({ label: deadlineText, tone: "warn" });
     }
-    if ((mode === "today" || mode === "calendar") && projectTitle) {
+    if (mode === "today" && projectTitle) {
       metaTokens.push({ label: projectTitle });
     }
     if (mode === "project") {
@@ -1178,7 +1107,7 @@ export function MobileApp() {
                 aria-label={`加入今日：${text(task, "title")}`}
                 onClick={() => void scheduleTaskIdForDate(task.id, today)}
               >
-                {acceptingId === task.id ? "…" : "+ 今日"}
+                {acceptingId === task.id ? "…" : <><MobileNavIcon name="plus" size={14} />今日</>}
               </button>
             )}
             {mode === "today" && (
@@ -1215,14 +1144,9 @@ export function MobileApp() {
       ? text(activeProject, "title") || "项目"
       : labels[section];
   const isDailySection = section === "tasks" || section === "todos";
-  const isFocusTab = section === "focus";
-  const showFloatingMiniPomo =
-    !isFocusTab && pomodoroState.phase.kind === "running";
 
   return (
-    <div
-      className={`pm-app${showFloatingMiniPomo ? " has-mini-pomo" : ""}${isFocusTab ? " is-focus-tab" : ""}`}
-    >
+    <div className="pm-app">
       {personalAgent && (
         <PersonalAgentPanel
           {...personalAgent}
@@ -1240,11 +1164,6 @@ export function MobileApp() {
             setSection("projects");
           }}
           onStartPomodoro={startPomodoroFor}
-          onStartedPomodoro={() => {
-            setPersonalAgent(null);
-            setPomodoroState(readPomodoroState());
-            setSection("focus");
-          }}
           onScheduleToday={async (taskId) => {
             if (!(await scheduleTaskIdForDate(taskId, today)))
               throw Error("未能确认已加入今日，请重试。");
@@ -1256,7 +1175,6 @@ export function MobileApp() {
           部分日期暂时无法读取，请在原任务中检查。任务内容已保留。
         </p>
       )}
-      {!isFocusTab && (
       <header className="pm-header">
         <div className="pm-top pm-top-bar">
           <div className="pm-top-leading">
@@ -1274,54 +1192,20 @@ export function MobileApp() {
               </button>
             ) : (
               <button
-                ref={menuButton}
                 type="button"
-                aria-label="打开菜单"
-                aria-expanded={menu}
-                disabled={
-                  loading ||
-                  busy ||
-                  !!pending.current ||
-                  !!editing ||
-                  childBusy ||
-                  !!organizing
-                }
-                className="pm-icon pm-menu-btn"
-                onClick={() => {
-                  if (menu || canNavigate()) setMenu(!menu);
-                }}
+                aria-label={section === "settings" ? "返回今日" : "设置与恢复"}
+                className="pm-icon"
+                disabled={loading || busy || !!pending.current || !!editing || childBusy}
+                onClick={() => navigate(section === "settings" ? "tasks" : "settings")}
               >
-                <MobileNavIcon name="menu" size={18} />
+                <MobileNavIcon name={section === "settings" ? "back" : "settings"} size={20} />
               </button>
             )}
             <div ref={setSyncSlot} />
           </div>
 
           <div className="pm-top-center">
-            {isDailySection ? (
-              <div className="pm-seg" role="tablist" aria-label="视图切换">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={section === "tasks"}
-                  className={section === "tasks" ? "active" : ""}
-                  onClick={() => navigate("tasks")}
-                >
-                  今日
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={section === "todos"}
-                  className={section === "todos" ? "active" : ""}
-                  onClick={() => navigate("todos")}
-                >
-                  杂事
-                </button>
-              </div>
-            ) : (
-              <h1 className="pm-top-heading">{headerTitle}</h1>
-            )}
+            <h1 className="pm-top-heading">{headerTitle}</h1>
           </div>
 
           <div className="pm-top-actions">
@@ -1336,8 +1220,7 @@ export function MobileApp() {
                   busy ||
                   !!pending.current ||
                   !!editing ||
-                  childBusy ||
-                  !!organizing
+                  childBusy
                 }
                 onClick={() => {
                   if (canNavigate())
@@ -1348,7 +1231,7 @@ export function MobileApp() {
                 }}
               >
                 <MobileNavIcon name="sparkle" size={15} />
-                <span>下一步</span>
+                <span>现在做什么</span>
               </button>
             )}
           </div>
@@ -1416,35 +1299,8 @@ export function MobileApp() {
           </div>
         )}
       </header>
-      )}
 
       <LanSyncPanel refresh={() => refresh(true, true)} buttonSlot={syncSlot} />
-
-      {menu && (
-        <MobileDrawer
-          triggerRef={menuButton}
-          section={section}
-          projectId={projectFilter}
-          entities={snapshot.entities}
-          today={today}
-          timeZone={timeZone}
-          onClose={() => setMenu(false)}
-          onNavigate={navigate}
-          onProject={(id) => {
-            if (!canNavigate()) return;
-            setSection("projects");
-            setProjectFilter(id);
-            setMenu(false);
-          }}
-          onCreateProject={() => {
-            if (!canNavigate()) return;
-            setMenu(false);
-            setSection("projects");
-            setProjectFilter("");
-            create("project");
-          }}
-        />
-      )}
 
       {error && (
         <div className="pm-error" role="alert">
@@ -1499,9 +1355,9 @@ export function MobileApp() {
                     onSubmit={(event) => void handleTodosCapture(event)}
                     aria-label="记下杂事"
                   >
-                    <span className="m-capture-plus" aria-hidden="true">
-                      <MobileNavIcon name="plus" size={15} />
-                    </span>
+                    <button type="button" className="m-capture-plus" aria-label="新建任务" onClick={() => create("task")}>
+                      <MobileNavIcon name="plus" size={18} />
+                    </button>
                     <input
                       id="pm-todos-capture"
                       aria-label="记下杂事"
@@ -1649,9 +1505,9 @@ export function MobileApp() {
                     onSubmit={(event) => void handleQuickCapture(event)}
                     aria-label={`添加 ${date} 的任务`}
                   >
-                    <span className="m-capture-plus" aria-hidden="true">
-                      <MobileNavIcon name="plus" size={15} />
-                    </span>
+                    <button type="button" className="m-capture-plus" aria-label="新建任务" onClick={() => create("task")}>
+                      <MobileNavIcon name="plus" size={18} />
+                    </button>
                     <label className="sr-only" htmlFor="pm-quick-capture">
                       任务标题
                     </label>
@@ -1741,59 +1597,17 @@ export function MobileApp() {
                   </form>
                 </div>
 
-                {recommendations.length > 0 && (() => {
-                  const row = recommendations[0]!;
-                  const hasLeaf = row.actionTask.id !== row.task.id;
-                  const recTitle = hasLeaf
-                    ? row.actionTask.title
-                    : row.task.title;
-                  const recDisabled =
-                    busy ||
-                    childBusy ||
-                    Boolean(pending.current) ||
-                    acceptingId === row.actionTask.id;
-                  return (
-                    <section
-                      className="m-rec-strip"
-                      aria-label="建议任务"
-                      title={`推荐：${recTitle}`}
-                    >
-                      <span className="m-rec-spark" aria-hidden="true">
-                        <MobileNavIcon name="sparkle" size={14} />
-                      </span>
-                      <span className="m-rec-title">{recTitle}</span>
-                      <button
-                        type="button"
-                        className="m-rec-icon-btn"
-                        disabled={recDisabled}
-                        aria-label={`加入${date === today ? "今日" : date}：${recTitle}`}
-                        title="加入今日"
-                        onClick={() =>
-                          void scheduleTaskIdForDate(row.actionTask.id, date)
-                        }
-                      >
-                        <MobileNavIcon name="plus" size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="m-rec-focus-btn"
-                        disabled={recDisabled}
-                        aria-label={`直接开始专注：${recTitle}`}
-                        title="直接开始专注"
-                        onClick={() =>
-                          void focusRecommendedTask({
-                            id: row.actionTask.id,
-                            title: row.actionTask.title,
-                          })
-                        }
-                      >
-                        <MobileNavIcon name="play" size={12} />
-                      </button>
-                    </section>
-                  );
-                })()}
+                {recommendations.map(({ actionTask }) => (
+                  <DaySuggestion
+                    key={actionTask.id}
+                    task={actionTask}
+                    disabled={busy || childBusy || !!pending.current || !!acceptingId}
+                    onAdd={() => void scheduleTaskIdForDate(actionTask.id, today)}
+                    onFocus={() => startPomodoroFor({ id: actionTask.id, title: actionTask.title })}
+                  />
+                ))}
 
-                {(() => {
+                {(totalScheduledCount > 0 || date !== today) && (() => {
                   const isTodayDate = date === today;
                   const currentMobilePeriod = periodForTime(
                     new Date(periodClock),
@@ -1806,20 +1620,21 @@ export function MobileApp() {
                         <span className="pm-periods-now">
                           {isTodayDate ? "按时段专注" : `${date} 安排`}
                         </span>
-                        <button
-                          type="button"
-                          className="pm-auto-arrange"
-                          disabled={
-                            busy ||
-                            childBusy ||
-                            Boolean(pending.current) ||
-                            totalScheduledCount === 0
-                          }
-                          onClick={() => void autoArrangeMobileDay()}
-                        >
-                          <MobileNavIcon name="clock" size={13} />
-                          <span>自动排时段</span>
-                        </button>
+                        {totalScheduledCount > 0 && (
+                          <button
+                            type="button"
+                            className="pm-auto-arrange"
+                            disabled={
+                              busy ||
+                              childBusy ||
+                              Boolean(pending.current)
+                            }
+                            onClick={() => void autoArrangeMobileDay()}
+                          >
+                            <MobileNavIcon name="clock" size={13} />
+                            <span>自动排时段</span>
+                          </button>
+                        )}
                       </div>
 
                       <div
@@ -1935,7 +1750,7 @@ export function MobileApp() {
 
                 {totalScheduledCount === 0 &&
                   scheduled.completed.length === 0 &&
-                  recommendations.length === 0 && (
+                  !dayHandoff && recommendations.length === 0 && (
                     <div className="pm-empty">
                       <span aria-hidden="true">
                         <MobileNavIcon name="sun" size={26} />
@@ -1975,51 +1790,6 @@ export function MobileApp() {
               </div>
             )}
 
-            {section === "calendar" && (
-              <>
-                <MonthCalendar
-                  date={date}
-                  today={today}
-                  entities={entities}
-                  onChoose={chooseDate}
-                />
-                <div className="pm-calendar-agenda">
-                  <div className="pm-list-heading">
-                    <h2>
-                      {date === today ? "今天" : date}{" "}
-                      <small className="num">{calendarVisible.length} 项</small>
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => setOrganizing("plan")}
-                    >
-                      每日安排
-                    </button>
-                  </div>
-                  {calendarVisible.length ? (
-                    <ul className="m-task-sheet">
-                      {calendarVisible
-                        .filter(
-                          (t) =>
-                            !calendarVisible.some(
-                              (p) => p.id === t.data.parentId,
-                            ),
-                        )
-                        .map((t) => renderTaskRow(t, "calendar"))}
-                    </ul>
-                  ) : (
-                    <div className="pm-empty">
-                      <span aria-hidden="true">
-                        <MobileNavIcon name="calendar" size={24} />
-                      </span>
-                      <h2>这一天还没有安排</h2>
-                      <p>点击右下角添加任务，或从杂事中安排。</p>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-
             {section === "projects" && (
               <>
                 {projectFilter ? (
@@ -2044,7 +1814,8 @@ export function MobileApp() {
                           type="button"
                           className="m-proj-ai-btn"
                           disabled={
-                            busy || childBusy || !!editing || !!organizing
+                            busy || childBusy || !!editing ||
+                            !activeProjectIds.has(projectFilter)
                           }
                           onClick={() => {
                             if (canNavigate())
@@ -2060,6 +1831,8 @@ export function MobileApp() {
                         <button
                           type="button"
                           className="m-proj-edit-btn"
+                          aria-label="编辑项目"
+                          title="编辑项目"
                           disabled={busy || childBusy || !!editing}
                           onClick={() => {
                             if (canNavigate() && activeProject) {
@@ -2068,7 +1841,7 @@ export function MobileApp() {
                             }
                           }}
                         >
-                          编辑项目
+                          <MobileNavIcon name="edit" size={17} />
                         </button>
                       </div>
                     </div>
@@ -2079,9 +1852,9 @@ export function MobileApp() {
                         onSubmit={(event) => void handleProjectCapture(event)}
                         aria-label="添加项目任务"
                       >
-                        <span className="m-capture-plus" aria-hidden="true">
-                          <MobileNavIcon name="plus" size={15} />
-                        </span>
+                        <button type="button" className="m-capture-plus" aria-label="新建任务" onClick={() => create("task")}>
+                          <MobileNavIcon name="plus" size={18} />
+                        </button>
                         <input
                           id="pm-project-capture"
                           aria-label="添加项目任务"
@@ -2229,105 +2002,23 @@ export function MobileApp() {
               </>
             )}
 
-            <div className="pm-focus-pane" hidden={!isFocusTab}>
-              <FocusView
-                entities={entities}
-                onStateChange={(next) => {
-                  setPomodoroState(next);
-                  setPomodoroNow(Date.now());
-                }}
-                onCompleteTask={async (taskId) => {
-                  setPomodoroState(readPomodoroState());
-                  setPomodoroNow(Date.now());
-                  const found = tasks.find((t) => t.id === taskId);
-                  if (found && text(found, "status") !== "completed") {
-                    await toggleTaskCompletion(found);
-                  }
-                  setSection("tasks");
-                }}
-              />
-            </div>
-
-            {![
-              "todos",
-              "tasks",
-              "calendar",
-              "projects",
-              "focus",
-            ].includes(section) && (
-              <Extras
-                section={section as ExtraSection}
-                snapshot={snapshot}
-                refresh={refresh}
-                onBusyChange={setChildBusy}
-                onNavigate={navigate}
-              />
+            {section === "settings" && (
+              <Extras snapshot={snapshot} refresh={refresh} onBusyChange={setChildBusy} />
             )}
           </>
         )}
       </main>
 
-      {(["todos", "tasks", "calendar"].includes(section) ||
-        (section === "projects" && projectFilter)) &&
-        !personalAgent &&
-        !editing &&
-        !actionTask &&
-        !childBusy && (
-          <button
-            type="button"
-            className="pm-fab"
-            disabled={busy || childBusy || pending.current !== null}
-            aria-label="新建任务"
-            onClick={() => create("task")}
-          >
-            <MobileNavIcon name="plus" size={22} />
-          </button>
-        )}
-
-      {showFloatingMiniPomo && (
-        <div className="pm-mini-pomo" role="region" aria-label="正在进行的番茄钟">
-          <button
-            type="button"
-            className="pm-mini-pomo-main"
-            onClick={() => navigate("focus")}
-          >
-            <span className="pm-mini-pomo-icon" aria-hidden="true">
-              <MobileNavIcon name="clock" size={15} />
-            </span>
-            <span className="pm-mini-pomo-clock num">
-              {formatPomodoroClock(
-                pomodoroRemainingMs(pomodoroState, pomodoroNow),
-              )}
-            </span>
-            <span className="pm-mini-pomo-title">
-              {pomodoroState.task?.title || "自由专注"}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="pm-mini-pomo-pause"
-            onClick={() => {
-              const paused = pausePomodoro(pomodoroState, Date.now());
-              writePomodoroState(paused);
-              setPomodoroState(paused);
-            }}
-          >
-            暂停
-          </button>
-        </div>
-      )}
-
+      <FocusBar />
       <nav className="pm-bottom" aria-label="主导航">
         {(
           [
             ["tasks", "今日", "sun"],
+            ["todos", "杂事", "todos"],
             ["projects", "项目", "projects"],
-            ["focus", "专注", "focus"],
-            ["stats", "复盘", "stats"],
-            ["settings", "我的", "settings"],
           ] as [string, string, MobileIconName][]
         ).map(([key, label, icon]) => {
-          const isActive = key === "tasks" ? isDailySection : section === key;
+          const isActive = section === key;
           return (
             <button
               key={key}
@@ -2393,7 +2084,7 @@ export function MobileApp() {
             toggleTaskCompletion(sub, { keepEditing: true })
           }
           onAddSubtask={addSubtaskInline}
-          {...(section === "tasks" ? { onStartPomodoro: startPomodoroFor } : {})}
+          onStartPomodoro={startPomodoroFor}
           onOpenInspiration={(taskId) => {
             setEditing(null);
             setPersonalAgent({ mode: "task", taskId });
@@ -2401,295 +2092,6 @@ export function MobileApp() {
         />
       )}
 
-      {actionTask && (
-        <MobileTaskActionSheet
-          task={actionTask}
-          currentPeriod={mobileTaskDayPeriod(actionTask, date, entities)}
-          scheduledOnDate={text(actionTask, "executionDate") === date}
-          busy={busy}
-          onClose={() => setActionTask(null)}
-          onChangePeriod={(period) => {
-            void save(
-              actionTask,
-              mobileScheduleTaskPatch(actionTask, date, period),
-            );
-          }}
-          onStartPomodoro={
-            section === "tasks"
-              ? () =>
-                  startPomodoroFor({
-                    id: actionTask.id,
-                    title: text(actionTask, "title") || "未命名任务",
-                  })
-              : undefined
-          }
-          onOpenInspiration={() => {
-            const targetId = actionTask.id;
-            setActionTask(null);
-            setPersonalAgent({ mode: "task", taskId: targetId });
-          }}
-          onAddSubtask={() => {
-            const parent = actionTask;
-            setActionTask(null);
-            setBasicProject(false);
-            setEditing({
-              id: crypto.randomUUID(),
-              kind: "task",
-              version: 0,
-              deleted: false,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              data: {
-                title: "",
-                status: "todo",
-                executionDate: null,
-                priority: 0,
-                tags: [],
-                parentId: parent.id,
-                projectId: parent.data.projectId ?? null,
-              },
-            });
-          }}
-          onUnschedule={() => {
-            void save(actionTask, mobileUnscheduleTaskPatch(actionTask));
-          }}
-          onEdit={() => {
-            const target = actionTask;
-            setActionTask(null);
-            setBasicProject(false);
-            setEditing(target);
-          }}
-          onDelete={() => {
-            const target = actionTask;
-            const title = text(target, "title") || "未命名任务";
-            if (window.confirm(`将“${title}”移到回收站？`)) {
-              void save(target, target.data, true);
-            }
-          }}
-        />
-      )}
-
-      {organizing && (
-        <Organizer
-          error={error}
-          onRetry={pending.current ? () => void retryPending() : undefined}
-          mode={organizing}
-          date={date}
-          projectId={projectFilter}
-          entities={entities}
-          busy={busy}
-          onClose={() => {
-            if (!pending.current) setOrganizing(null);
-            else setError("保存结果未确认，请先重试。");
-          }}
-          onSave={(entity, data, deleted) => void save(entity, data, deleted)}
-        />
-      )}
     </div>
-  );
-}
-
-function Organizer({
-  mode,
-  date,
-  projectId,
-  entities,
-  busy,
-  error,
-  onRetry,
-  onClose,
-  onSave,
-}: {
-  mode: "plan" | "section";
-  date: string;
-  projectId: string;
-  entities: WorkspaceEntity[];
-  busy: boolean;
-  error: string;
-  onRetry: (() => void) | undefined;
-  onClose: () => void;
-  onSave: (
-    entity: WorkspaceEntity,
-    data: Record<string, unknown>,
-    deleted?: boolean,
-  ) => void;
-}) {
-  const existing =
-    mode === "plan"
-      ? entities.find((e) => e.kind === "plan" && e.data.date === date)
-      : undefined;
-  const [entity, setEntity] = useState<WorkspaceEntity>(
-    existing ?? {
-      id: crypto.randomUUID(),
-      kind: mode,
-      version: 0,
-      deleted: false,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      data:
-        mode === "plan"
-          ? { date, taskIds: [], outcome: "", note: "" }
-          : { title: "", projectId },
-    },
-  );
-  const [dirty, setDirty] = useState(false);
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  function update(k: string, v: unknown) {
-    setEntity({ ...entity, data: { ...entity.data, [k]: v } });
-    setDirty(true);
-  }
-  function close() {
-    if (!busy && (!dirty || window.confirm("放弃尚未保存的修改？"))) onClose();
-  }
-  return (
-    <dialog
-      ref={ref}
-      className="pm-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSave(entity, entity.data);
-        }}
-      >
-        <div className="pm-dialog-top">
-          <h2>{mode === "plan" ? `${date} 每日安排` : "项目分区"}</h2>
-          <button type="button" onClick={close} aria-label="关闭">
-            <MobileNavIcon name="close" size={16} />
-          </button>
-        </div>
-        {error && (
-          <p role="alert" className="pm-error">
-            {feedbackMessage(error)}
-            {onRetry && (
-              <button type="button" disabled={busy} onClick={onRetry}>
-                重试原操作
-              </button>
-            )}
-          </p>
-        )}
-        {mode === "section" ? (
-          <>
-            <label>
-              选择分区
-              <select
-                value={entity.version ? entity.id : ""}
-                onChange={(e) => {
-                  const found = entities.find((s) => s.id === e.target.value);
-                  if (found) {
-                    setEntity(found);
-                    setDirty(false);
-                  } else
-                    setEntity({
-                      ...entity,
-                      id: crypto.randomUUID(),
-                      version: 0,
-                      data: { title: "", projectId },
-                    });
-                }}
-              >
-                <option value="">新建分区</option>
-                {entities
-                  .filter(
-                    (s) =>
-                      s.kind === "section" && s.data.projectId === projectId,
-                  )
-                  .map((s) => (
-                    <option value={s.id} key={s.id}>
-                      {text(s, "title")}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              分区名称
-              <input
-                required
-                value={text(entity, "title")}
-                onChange={(e) => update("title", e.target.value)}
-              />
-            </label>
-            {entity.version > 0 && (
-              <button
-                type="button"
-                className="pm-delete"
-                onClick={() => {
-                  if (window.confirm("删除分区？请先把任务移到其他分区。"))
-                    onSave(entity, entity.data, true);
-                }}
-              >
-                移到回收站
-              </button>
-            )}
-          </>
-        ) : (
-          <>
-            <label>
-              今天希望取得的结果
-              <textarea
-                rows={3}
-                value={text(entity, "outcome")}
-                onChange={(e) => update("outcome", e.target.value)}
-              />
-            </label>
-            <fieldset>
-              <legend>重点任务</legend>
-              {entities
-                .filter(
-                  (t) =>
-                    t.kind === "task" &&
-                    !["completed", "cancelled"].includes(text(t, "status")),
-                )
-                .map((t) => (
-                  <label className="pm-checkbox" key={t.id}>
-                    <input
-                      type="checkbox"
-                      checked={
-                        Array.isArray(entity.data.taskIds) &&
-                        entity.data.taskIds.includes(t.id)
-                      }
-                      onChange={(e) => {
-                        const ids = Array.isArray(entity.data.taskIds)
-                          ? entity.data.taskIds
-                          : [];
-                        update(
-                          "taskIds",
-                          e.target.checked
-                            ? [...ids, t.id]
-                            : ids.filter((id) => id !== t.id),
-                        );
-                      }}
-                    />
-                    {text(t, "title")}
-                  </label>
-                ))}
-            </fieldset>
-            <label>
-              收尾备注
-              <textarea
-                rows={3}
-                value={text(entity, "note")}
-                onChange={(e) => update("note", e.target.value)}
-              />
-            </label>
-          </>
-        )}
-        <div className="pm-dialog-actions">
-          <button type="button" disabled={busy} onClick={close}>
-            取消
-          </button>
-          <button className="pm-primary" disabled={busy}>
-            {busy ? "保存中…" : "保存"}
-          </button>
-        </div>
-      </form>
-    </dialog>
   );
 }

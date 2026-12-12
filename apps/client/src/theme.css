@@ -35,8 +35,8 @@
 
   /* Ink & Hairline Rules */
   --text-primary: oklch(21% 0.012 275);
-  --text-secondary: oklch(44% 0.012 275);
-  --text-tertiary: oklch(53% 0.010 275);
+  --text-secondary: oklch(43% 0.012 275);
+  --text-tertiary: oklch(48.5% 0.011 275);
   --line: oklch(21% 0.012 275 / 0.08);
   --selected: oklch(95.2% 0.022 276);
   --focus-ring: oklch(51% 0.175 276 / 0.18);

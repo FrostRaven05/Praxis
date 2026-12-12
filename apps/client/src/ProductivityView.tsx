@@ -2,7 +2,6 @@ import { feedbackMessage } from "./feedback-message";
 import { useLanRefresh } from "./useLanRefresh";
 import { prepareDailyTasks } from "./daily-preparation";
 import { TrashView } from "./TrashView";
-import { ReviewView } from "./ReviewView";
 import { RepeatView } from "./RepeatView";
 import {
   useCallback,
@@ -129,7 +128,6 @@ export function ProductivityView({
   initialTab = "today",
   initialTaskId,
   initialProjectId,
-  initialReviewId,
   tabRevision,
   onChanged,
   onBusyChange,
@@ -150,7 +148,6 @@ export function ProductivityView({
   initialTab?: "today" | "trash" | "repeat";
   initialTaskId?: string | null;
   initialProjectId?: string | null;
-  initialReviewId?: string | null;
   tabRevision?: number;
   onChanged: () => void;
   onBusyChange: (v: boolean) => void;
@@ -171,7 +168,6 @@ export function ProductivityView({
   const [data, setData] = useState<WorkSnapshot | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [childBusy, setChildBusy] = useState(false),
     [tab, setTab] = useState("today"),
     [selectedDate, setDate] = useState(""),
     [edit, setEdit] = useState<WorkTask | "new" | null>(null),
@@ -202,7 +198,7 @@ export function ProductivityView({
   }, []);
   const hasDraft = dirtyEditors.size > 0;
   const locked =
-    busy || childBusy || !!edit || !!confirm || hasDraft || externalBusy;
+    busy || !!edit || !!confirm || hasDraft || externalBusy;
   useEffect(() => {
     onTabChange?.(tab);
   }, [tab, onTabChange]);
@@ -219,18 +215,14 @@ export function ProductivityView({
   useLanRefresh(readWork, acceptSnapshot, locked);
   const openedId = useRef<string | null>(null);
   useEffect(() => {
-    if (!initialTaskId && !initialProjectId && !initialReviewId)
+    if (!initialTaskId && !initialProjectId)
       setTab(initialTab);
   }, [
     initialTab,
     tabRevision,
     initialTaskId,
     initialProjectId,
-    initialReviewId,
   ]);
-  useEffect(() => {
-    if (initialReviewId) setTab("review");
-  }, [initialReviewId]);
   useEffect(() => {
     if (initialProjectId) {
       setProject(initialProjectId);
@@ -282,10 +274,10 @@ export function ProductivityView({
   }, []);
   useEffect(() => {
     onBusyChange(
-      busy || childBusy || edit !== null || confirm !== null || hasDraft,
+      busy || edit !== null || confirm !== null || hasDraft,
     );
     return () => onBusyChange(false);
-  }, [busy, childBusy, edit, confirm, hasDraft, onBusyChange]);
+  }, [busy, edit, confirm, hasDraft, onBusyChange]);
   useEffect(() => {
     if (initialTaskId && data && openedId.current !== initialTaskId) {
       openedId.current = initialTaskId;
@@ -562,9 +554,8 @@ export function ProductivityView({
                   all: "全部任务",
                   projects: "项目与分区",
                   settings: "时区与标签",
-                  repeat: "重复任务",
+                  repeat: "已有重复规则",
                   trash: "回收站",
-                  review: "项目回顾",
                 }[tab] ?? "日程"}
               </h1>
               {!renderToday && (
@@ -650,16 +641,7 @@ export function ProductivityView({
               )}
             </>
           )}
-          {tab === "today" && !renderToday && (
-            <button onClick={() => setTab("repeat")}>管理重复规则与补齐实例</button>
-          )}
           {tab === "repeat" && <RepeatView />}
-          {tab === "review" && (
-            <ReviewView
-              initialReviewId={initialReviewId ?? null}
-              onBusyChange={setChildBusy}
-            />
-          )}
           {tab === "trash" && (
             <TrashView
               onChanged={() => {

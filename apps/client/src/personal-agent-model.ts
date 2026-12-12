@@ -121,26 +121,28 @@ export function personalAgentSnapshot(
     personal: { scope: projectId ? "project" : "todos", readAt },
     truncated: tasks.length > 100,
   };
+  const activeProjects = new Set(base.work.projects
+    .filter((p) => p.status === "active" && !p.archivedAt)
+    .map((p) => p.id));
   const active = (id: string) => {
     const task = base.query.task(id);
-    if (!task) return false;
-    const p = task.projectId
-      ? base.work.projects.find((p) => p.id === task.projectId)
-      : null;
-    return !task.projectId || (!!p && p.status === "active" && !p.archivedAt);
+    return !!task && (!task.projectId || activeProjects.has(task.projectId));
   };
   // Resolve readiness before limiting AI context so a hidden child cannot turn
   // its parent into an apparent next step.
-  const ready = tasks.filter(
-    (t) => (!independentOnly || t.executionDate !== context.date) &&
-      isAiTaskReady(t, context) && active(t.id),
-  );
-  const due = (id: string) =>
-    personalDeadlineGroup(
-      base.query.task(id)!.deadline,
-      now,
-      base.query.timeZone,
-    ) === "overdue";
+  const taskIndex = new Map(tasks.map((task) => [task.id, task]));
+  const parents = new Set(tasks.map((task) => task.parentId));
+  const ready = tasks.filter((task) => {
+    if (parents.has(task.id) || !active(task.id)) return false;
+    if (independentOnly && task.executionDate === context.date) return false;
+    // Only leaf tasks reach this point. Readiness needs their direct predecessors.
+    const dependencies = task.dependencies.flatMap((id) => taskIndex.get(id) ?? []);
+    return isAiTaskReady(task, { ...context, tasks: dependencies });
+  });
+  const overdue = new Set(rows.filter((task) =>
+    personalDeadlineGroup(task.deadline, now, base.query.timeZone) === "overdue",
+  ).map((task) => task.id));
+  const due = (id: string) => overdue.has(id);
   ready.sort(
     (a, b) =>
       Number(b.executionDate === context.date) - Number(a.executionDate === context.date) ||
@@ -152,7 +154,6 @@ export function personalAgentSnapshot(
   );
   if (context.truncated) {
     // Keep the evidence for each recommended task inside the API's 100-row limit.
-    const taskIndex = new Map(tasks.map((task) => [task.id, task]));
     const included = new Map<string, AiContextTask>();
     for (const task of [...ready, ...tasks]) {
       if (included.size >= 100) break;
@@ -199,12 +200,14 @@ export function personalAgentSnapshot(
       taskId: t.id,
       title: t.title,
       reason: due(t.id)
-        ? "已逾期，宜先了结"
+        ? "已逾期，建议优先处理"
         : t.deadlineDate === context.date
           ? "今天截止"
           : t.status === "in_progress"
             ? "已经开始，趁热推进"
-            : t.executionDate === context.date ? "今天安排了这件事" : "随时可以开始",
+            : t.executionDate === context.date
+              ? "今天安排了这件事"
+              : "随时可以开始",
     })),
   };
 }
@@ -256,11 +259,14 @@ export function nextConversation(history: NextMessage[], suggestion: string, rep
   return { messages, input: format() };
 }
 
-export const personalAgentKey = (
-  snapshot: PersonalAgentSnapshot,
-  mode: PersonalAgentMode,
-) =>
-  `praxis-personal-agent-v1:${encodeURIComponent(snapshot.scopeKey)}:${snapshot.projectId ?? (snapshot.independentOnly ? "misc" : snapshot.context.source ? `source:${snapshot.context.source.id}` : mode === "decompose" ? "new_project" : "todos")}:${mode}`;
+export function personalAgentKey(snapshot: PersonalAgentSnapshot, mode: PersonalAgentMode) {
+  const scope = snapshot.projectId ?? (
+    snapshot.independentOnly ? "misc"
+    : snapshot.context.source ? "source:" + snapshot.context.source.id
+    : mode === "decompose" ? "new_project" : "todos"
+  );
+  return ["praxis-personal-agent-v1", encodeURIComponent(snapshot.scopeKey), scope, mode].join(":");
+}
 export const newPersonalAgentDraft = (
   snapshot: PersonalAgentSnapshot,
   mode: PersonalAgentMode,

@@ -10,8 +10,10 @@ import { PraxisIcon, type PraxisIconName } from "./PersonalTaskComposer";
 import { LanSyncStatus } from "./LanSyncStatus";
 import { useLanRefresh } from "./useLanRefresh";
 import { ProductivityView, type TodayContent } from "./ProductivityView";
-import { dayTimeline } from "./day-timeline";
+import { TaskActionMenu } from "./TaskActionMenu";
+import { dayTimeline, recommendBacklog } from "./day-timeline";
 import { createDayPlanRequest, DayPlanSaveError, saveDayPlan, type DayPlanIntent, type DayPlanRequest } from "./day-planning";
+import { DaySuggestion } from "./DaySuggestion";
 import { DateStrip } from "./DateStrip";
 import { ProjectNavigation } from "./ProjectNavigation";
 import { listedPersonalTaskQuery, projectStates, taskStates } from "@praxis/application";
@@ -19,14 +21,13 @@ import { TaskDetailPanel } from "./TaskDetailPanel";
 import { TaskCompletionButton } from "./TaskCompletionButton";
 import { TaskCompletionTitle } from "./TaskCompletionTitle";
 import { animateTaskCompletion } from "./task-completion-motion";
-import { PomodoroDock } from "./PomodoroDock";
+import { FocusBar } from "./FocusBar";
 import { assignPomodoroTask, readPomodoroState, writePomodoroState } from "./pomodoro";
 import { personalTasks, personalTodoTasks } from "./personal-task-storage";
 import { noteSubtitle } from "./task-note";
 import { currentSubtask } from "./current-subtask";
 import { computeNextStepHandoff, parentToAutoComplete, type NextStepHandoff } from "./next-step-handoff";
 import { NextStepBanner } from "./NextStepBanner";
-import { DesktopReview } from "./DesktopReview";
 import { ProjectsView } from "./ProjectsView";
 import { planning } from "./storage";
 import { App as NativeApp } from "@capacitor/app";
@@ -130,28 +131,21 @@ function message(error: unknown): string {
 }
 
 export function App() {
-  const [personalAgent, setPersonalAgent] = useState<{mode:"decompose"|"next"|"task";projectId?:string|undefined;taskId?:string|undefined;initialInput?:string|undefined;independentOnly?:boolean}|null>(null);
+  const [personalAgent, setPersonalAgent] = useState<{
+    mode: "decompose" | "next" | "task";
+    projectId?: string | undefined;
+    taskId?: string | undefined;
+    initialInput?: string | undefined;
+    independentOnly?: boolean;
+  } | null>(null);
   const [workTaskId, setWorkTaskId] = useState<string | null>(null);
   const [workProjectId, setWorkProjectId] = useState<string | null>(null);
   const [workTabRevision, setWorkTabRevision] = useState(0);
   const [workStartTab, setWorkStartTab] = useState<"today" | "trash" | "repeat">("today");
   const [timelineTab, setTimelineTab] = useState("today");
-  const [workReviewId, setWorkReviewId] = useState<string | null>(null);
-  useEffect(() => {
-    const open = (e: Event) => {
-      setWorkReviewId((e as CustomEvent<string>).detail);
-      setWorkTaskId(null);
-      setWorkProjectId(null);
-      setPersonalAgent(null);
-      setView("day");
-    };
-    window.addEventListener("praxis-work-review", open);
-    return () => window.removeEventListener("praxis-work-review", open);
-  }, []);
   useEffect(() => {
     const open = (e: Event) => {
       setWorkProjectId(null);
-      setWorkReviewId(null);
       setPersonalAgent(null);
       setWorkTaskId((e as CustomEvent<string>).detail);
     };
@@ -173,7 +167,7 @@ export function App() {
     () => setProjectRevision((n) => n + 1),
     [],
   );
-  const [view, setView] = useState<"todos" | "day" | "projects" | "review">(
+  const [view, setView] = useState<"todos" | "day" | "projects">(
     "day",
   );
   const beforeProjectForm = useRef(view);
@@ -446,7 +440,6 @@ export function App() {
       setProjectNavigation((n) => n + 1);
       setSelectedId(null);
       setWorkTaskId(null);
-      setWorkReviewId(null);
       setWorkProjectId(null);
       setProjectId(id);
       setView("projects");
@@ -470,7 +463,6 @@ export function App() {
       setPersonalAgent(null);
       setProjectForm(null);
       setWorkTaskId(null);
-      setWorkReviewId(null);
       setWorkProjectId((event as CustomEvent<string>).detail);
       setView("day");
     };
@@ -485,7 +477,7 @@ export function App() {
   function openTodos() {
     if(projectBusy || planningBusy || inboxBusy || (view==="day" && planLocked)) return;
     setPersonalAgent(null);
-    setSelectedId(null);setWorkTaskId(null);setWorkProjectId(null);setWorkReviewId(null);setView("todos");
+    setSelectedId(null);setWorkTaskId(null);setWorkProjectId(null);setView("todos");
   }
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -896,7 +888,6 @@ export function App() {
     setSelectedId(null);
     setWorkTaskId(null);
     setWorkProjectId(null);
-    setWorkReviewId(null);
     setWorkStartTab("today");
     setWorkTabRevision((n) => n + 1);
     setView("day");
@@ -1155,7 +1146,13 @@ export function App() {
     const activeDayTaskCount = items.filter(
       (item) => item.status !== "completed" && item.status !== "cancelled",
     ).length;
-    const totalDayCount = doneDayCount + activeDayTaskCount;
+    const independentCount = periodBuckets.reduce((count, bucket) => count + bucket.independent.length, 0);
+    const totalDayCount = doneDayCount + activeDayTaskCount + independentCount;
+    const suggested =
+      content && isToday && !loading && !loadError && !dayHandoff &&
+      !activeDayTaskCount && !independentCount
+        ? recommendBacklog(content.data, items, day.date, content.zone, 1)[0]?.actionTask
+        : undefined;
     const canAutoArrange = items.some(
       (task) =>
         task.executionDate === displayedDate &&
@@ -1177,19 +1174,21 @@ export function App() {
           </div>
           {desktopAvailable && (
             <div className="page-header-actions">
+              {canAutoArrange && (
+                <button
+                  type="button"
+                  className="chip-btn"
+                  title="按时间安排早中晚"
+                  disabled={planLocked}
+                  onClick={() => void autoArrangeDay(content)}
+                >
+                  <PraxisIcon name="clock" size={13} />
+                  <span>自动排时段</span>
+                </button>
+              )}
               <button
                 type="button"
-                className="chip-btn"
-                title="按时间安排早中晚"
-                disabled={planLocked || !canAutoArrange}
-                onClick={() => void autoArrangeDay(content)}
-              >
-                <PraxisIcon name="clock" size={13} />
-                <span>自动排时段</span>
-              </button>
-              <button
-                type="button"
-                className={`chip-btn${personalAgent?.mode === "next" ? " active" : ""}`}
+                className={`chip-btn action-ai${personalAgent?.mode === "next" ? " active" : ""}`}
                 disabled={planLocked}
                 title="行动助手 · 现在做什么"
                 aria-pressed={personalAgent?.mode === "next"}
@@ -1203,6 +1202,27 @@ export function App() {
                 <PraxisIcon name="spark" size={13} />
                 <span>现在做什么</span>
               </button>
+              <TaskActionMenu label="更多日程工具" disabled={planLocked}>
+                {(close) => (
+                  <>
+                    {(["repeat", "trash"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => {
+                          close();
+                          setPersonalAgent(null);
+                          setSelectedId(null);
+                          setWorkStartTab(tab);
+                          setWorkTabRevision((n) => n + 1);
+                        }}
+                      >
+                        {tab === "repeat" ? "已有重复规则" : "回收站"}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </TaskActionMenu>
             </div>
           )}
         </header>
@@ -1313,6 +1333,19 @@ export function App() {
           )}
         </div>
 
+        {suggested && (
+          <DaySuggestion
+            task={suggested}
+            disabled={planLocked}
+            onAdd={() => void acceptSuggestion(suggested, day.timeZone, day.date).catch(() => {
+              // acceptSuggestion displays the failure in the daily view.
+            })}
+            onFocus={() => writePomodoroState(assignPomodoroTask(
+              readPomodoroState(), { id: suggested.id, title: suggested.title }, Date.now(),
+            ))}
+          />
+        )}
+
         {dayHandoff && (
           <NextStepBanner
             handoff={dayHandoff}
@@ -1361,6 +1394,10 @@ export function App() {
           <p className="loading" role="status">
             正在读取本机任务…
           </p>
+        ) : isToday && !activeDayTaskCount && !independentCount && !draggingId ? (
+          !suggested && !dayHandoff && !doneDayCount && (
+            <p className="day-empty">写下一件今天想做的事，或从杂事和项目中挑一件加入今日。</p>
+          )
         ) : (
           <div
             className={`day-periods${isToday ? " is-today-focused" : ""}${draggingId ? " is-dragging-active" : ""}`}
@@ -1617,25 +1654,6 @@ export function App() {
               <span className="nav-count num">{todosActiveCount}</span>
             )}
           </button>
-          {desktopAvailable && (
-            <button
-              type="button"
-              className={view === "review" ? "nav-item active" : "nav-item"}
-              aria-current={view === "review" ? "page" : undefined}
-              disabled={projectBusy || planningBusy || inboxBusy || (view === "day" && planLocked)}
-              onClick={() => {
-                setPersonalAgent(null);
-                setSelectedId(null);
-                setWorkTaskId(null);
-                setView("review");
-              }}
-            >
-              <span className="nav-left">
-                <PraxisIcon name="chart" size={16} />
-                <span>复盘</span>
-              </span>
-            </button>
-          )}
         </nav>
         {desktopAvailable && (
           <ProjectNavigation
@@ -1723,13 +1741,11 @@ export function App() {
           onZoneChange={applyWorkspaceZone}
           initialTab={workStartTab}
           initialProjectId={workProjectId}
-          initialReviewId={workReviewId}
+
           tabRevision={workTabRevision}
           onChanged={workChanged}
           onBusyChange={setInboxBusy}
         />
-      ) : view === "review" ? (
-        <DesktopReview today={day.date} timeZone={day.timeZone} onBusyChange={setInboxBusy} />
       ) : view === "projects" ? (
         <ProjectsView
           onOpenPersonalAgent={(mode, projectId, initialInput) => {
@@ -1839,7 +1855,6 @@ export function App() {
             setProjectNavigation((n) => n + 1);
             setSelectedId(null);
             setWorkTaskId(null);
-            setWorkReviewId(null);
             setWorkProjectId(null);
             setProjectId(id);
             setView("projects");
@@ -1867,7 +1882,7 @@ export function App() {
           onBusyChange={setDetailBusy}
         />
       )}
-      <PomodoroDock visible={view !== "review"} />
+      <FocusBar />
       {taskMenu &&
         createPortal(
           <div

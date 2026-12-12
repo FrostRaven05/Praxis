@@ -26,7 +26,7 @@ function isUnblocked(task: WorkTask, byId: Map<string, WorkTask>): boolean {
   if (!deps?.length) return true;
   return deps.every((depId) => {
     const pred = byId.get(depId);
-    return !pred || pred.status === "completed";
+    return pred?.status === "completed";
   });
 }
 
@@ -45,7 +45,7 @@ function isActionableLeaf(
   byId: Map<string, WorkTask>,
   inactiveProjects: Set<string>,
 ): boolean {
-  if (terminal(task) || ["waiting", "blocked"].includes(task.status))
+  if (terminal(task) || task.waiting || ["waiting", "blocked"].includes(task.status))
     return false;
   if (task.projectId && inactiveProjects.has(task.projectId)) return false;
   if (hasOpenChild(task.id, tasks)) return false;
@@ -111,6 +111,14 @@ export function computeNextStepHandoff(
   const isOnToday = (task: WorkTask) =>
     scheduledToday.has(task.id) || timeDay(task.plan, zone) === todayDate;
 
+  const scheduledLater = new Set(snapshot.legacyPlans
+    .filter((p) => p.date > todayDate)
+    .map((p) => p.taskId));
+  const canStart = (task: WorkTask) =>
+    !scheduledLater.has(task.id) &&
+    (timeDay(task.plan, zone) ?? "") <= todayDate &&
+    isActionableLeaf(task, tasks, byId, inactiveProjects);
+
   // 1. Next sibling subtask under the same parent
   if (original.parentId) {
     const parent = byId.get(original.parentId);
@@ -123,7 +131,7 @@ export function computeNextStepHandoff(
       )
       .sort(sortOrder);
     const nextReadySibling = siblings.find((t) =>
-      isActionableLeaf(t, tasks, byId, inactiveProjects),
+      canStart(t),
     );
     if (nextReadySibling) {
       const projectName = nextReadySibling.projectId
@@ -167,7 +175,7 @@ export function computeNextStepHandoff(
       (t) =>
         t.id !== completedTaskId &&
         Boolean(t.dependencies?.includes(completedTaskId)) &&
-        isActionableLeaf(t, tasks, byId, inactiveProjects),
+        canStart(t),
     )
     .sort(sortOrder);
   if (unlocked.length > 0) {
@@ -192,7 +200,7 @@ export function computeNextStepHandoff(
         (t) =>
           t.id !== completedTaskId &&
           t.projectId === original.projectId &&
-          isActionableLeaf(t, tasks, byId, inactiveProjects),
+          canStart(t),
       )
       .sort(sortOrder);
     if (candidates.length > 0) {

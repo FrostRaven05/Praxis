@@ -562,7 +562,7 @@ export function installFixture(mode) {
             waitingFor: t.waitingFor,
             projectId: t.projectId,
             parentId: t.parentId,
-            executionDate: null,
+            executionDate: t.mobileData?.executionDate ?? null,
             completedAt: t.completedAt,
             dueDate: t.deadline
               ? t.deadline.kind === "date"
@@ -628,7 +628,7 @@ export function installFixture(mode) {
         }
         throw error;
       }
-      return { workspaceId: "local", entities: [], pendingOperations: 0 };
+      return f.mobileSnapshot();
     },
     entityState: async () => ({
       active: false,

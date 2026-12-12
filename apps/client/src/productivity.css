@@ -179,7 +179,7 @@
   background: var(--paper-raised);
   color: var(--ink-2);
   padding: 4px 12px;
-  min-height: 28px;
+  min-height: 36px;
   font-size: 12px;
   font-weight: 500;
 }
